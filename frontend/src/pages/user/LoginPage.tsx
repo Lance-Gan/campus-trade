@@ -103,6 +103,14 @@ export default function LoginPage() {
             onClick={() => navigate('/register')}
           >
             Don't have an account? Register
+        </Button>
+
+          <Button
+            fullWidth
+            sx={{ mt: 1 }}
+            onClick={() => navigate('/')}
+          >
+            Back to Home
           </Button>
         </Box>
       </Paper>

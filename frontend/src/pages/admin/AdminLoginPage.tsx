@@ -97,6 +97,14 @@ export default function AdminLoginPage() {
           >
             {isSubmitting ? 'Logging in...' : 'Log in to Admin Panel'}
           </Button>
+
+          <Button
+            fullWidth
+            sx={{ mt: 1 }}
+            onClick={() => navigate('/')}
+          >
+            Back to Home
+          </Button>
         </Box>
       </Paper>
     </Container>

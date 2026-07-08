@@ -114,6 +114,14 @@ export default function RegisterPage() {
           >
             Already have an account? Login
           </Button>
+
+          <Button
+            fullWidth
+            sx={{ mt: 1 }}
+            onClick={() => navigate('/')}
+          >
+            Back to Home
+          </Button>
         </Box>
       </Paper>
     </Container>
