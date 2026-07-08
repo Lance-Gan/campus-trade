@@ -9,6 +9,7 @@ import AdminLoginPage from './pages/admin/AdminLoginPage'
 import HomePage from './pages/user/HomePage'
 import LoginPage from './pages/user/LoginPage'
 import RegisterPage from './pages/user/RegisterPage'
+import AdminCategoryPage from './pages/admin/AdminCategoryPage'
 
 export default function App() {
   return (
@@ -210,15 +211,7 @@ export default function App() {
             }
           />
 
-          <Route
-            path="categories"
-            element={
-              <PlaceholderPage
-                title="Category Management"
-                description="Category CRUD will be implemented later."
-              />
-            }
-          />
+          <Route path="categories" element={<AdminCategoryPage />} />
 
           <Route
             path="goods"

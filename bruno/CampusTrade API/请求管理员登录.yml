@@ -1,0 +1,25 @@
+info:
+  name: 请求管理员登录
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:8080/api/auth/admin/login
+  body:
+    type: json
+    data: |-
+      {
+
+        "username": "admin",
+
+        "password": "123456"
+
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

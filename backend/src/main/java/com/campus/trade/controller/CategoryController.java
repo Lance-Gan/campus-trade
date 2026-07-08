@@ -1,9 +1,8 @@
 package com.campus.trade.controller;
 
 import com.campus.trade.common.Result;
-import com.campus.trade.entity.Category;
-import com.campus.trade.enums.Status;
-import com.campus.trade.repository.CategoryRepository;
+import com.campus.trade.dto.CategoryResponse;
+import com.campus.trade.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,11 +13,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CategoryController {
 
-    private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
 
     @GetMapping("/api/categories")
-    public Result<List<Category>> list() {
-        List<Category> categories = categoryRepository.findByStatusOrderBySortOrderAsc(Status.ACTIVE);
-        return Result.success(categories);
+    public Result<List<CategoryResponse>> list() {
+        return Result.success(categoryService.listActiveCategories());
     }
 }

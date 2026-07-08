@@ -1,0 +1,22 @@
+info:
+  name: 用户登录
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8080/api/auth/user/login
+  body:
+    type: json
+    data: |-
+      {
+        "username": "testuser",
+        "password": "123456"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,26 @@
+info:
+  name: 测试新增分类
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: http://localhost:8080/api/admin/categories
+  headers:
+    - name: Authorization
+      value: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhZG1pbiIsInVzZXJJZCI6MSwicm9sZSI6IkFETUlOIiwiaWF0IjoxNzgzNTIyNjAwLCJleHAiOjE3ODQxMjc0MDB9.Vo7WUApH0sWVaRqUSSoesSrnVRvATDuIkGzyunMsJk7TSuKv6Nc-L4uLJhm61rU-jUR_lc0tX14P_WwyfDR97Q
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Tickets",
+        "sortOrder": 9,
+        "status": "ACTIVE"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
