@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { getCategories } from '../../api/categoryApi'
-import { Box, Button, Chip, Container, Stack, Typography } from '@mui/material'
+import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
-import { clearLoginInfo, getUser, isLoggedIn } from '../../utils/auth'
+import { getCategories } from '../../api/categoryApi'
+import { isLoggedIn } from '../../utils/auth'
 
 export default function HomePage() {
   const navigate = useNavigate()
-  const user = getUser()
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['categories'],
@@ -15,60 +14,67 @@ export default function HomePage() {
 
   const categories = data?.data ?? []
 
-  const logout = () => {
-    clearLoginInfo()
-    navigate('/')
-    window.location.reload()
+  const handlePublishClick = () => {
+    if (isLoggedIn()) {
+      navigate('/publish')
+      return
+    }
+
+    navigate('/login')
   }
 
   return (
-    <Container sx={{ py: 4 }}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
-            CampusTrade Campus Second-Hand Trading Platform
-          </Typography>
+    <Stack spacing={3}>
+      <Paper sx={{ p: 4 }}>
+        <Typography variant="h3" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
+          CampusTrade Marketplace
+        </Typography>
 
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            React + TypeScript + Spring Boot 4.1.0 + JPA New Project
-          </Typography>
-        </Box>
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
+          A student-focused second-hand trading platform for campus life.
+        </Typography>
 
-        <Stack direction="row" spacing={1}>
-          {isLoggedIn() ? (
-            <>
-              <Chip label={`Hello, ${user?.nickname || user?.username}`} />
-              <Button variant="outlined" onClick={logout}>
-                Log Out
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => navigate('/login')}>Login</Button>
-              <Button variant="contained" onClick={() => navigate('/register')}>
-                Register
-              </Button>
-              <Button color="error" onClick={() => navigate('/admin/login')}>
-                Admin
-              </Button>
-            </>
-          )}
+        <Stack direction="row" spacing={2}>
+          <Button variant="contained" size="large" onClick={() => navigate('/goods')}>
+            Browse Goods
+          </Button>
+
+          <Button variant="outlined" size="large" onClick={handlePublishClick}>
+            Publish Goods
+          </Button>
         </Stack>
-      </Stack>
+      </Paper>
 
-      <Typography variant="h6" gutterBottom>
-        Product Categories
-      </Typography>
+      <Paper sx={{ p: 4 }}>
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
+          Categories
+        </Typography>
 
-      {isLoading && <Typography>Loading...</Typography>}
+        {isLoading && <Typography>Loading categories...</Typography>}
 
-      {error && <Typography color="error">Failed to load categories</Typography>}
+        {error && <Typography color="error">Failed to load categories.</Typography>}
 
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        {categories.map((item) => (
-          <Chip key={item.id} label={item.name} clickable />
-        ))}
-      </Box>
-    </Container>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+          {categories.map((item) => (
+            <Chip
+              key={item.id}
+              label={item.name}
+              clickable
+              onClick={() => navigate(`/goods?categoryId=${item.id}`)}
+            />
+          ))}
+        </Box>
+      </Paper>
+
+      <Paper sx={{ p: 4 }}>
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
+          Next Features
+        </Typography>
+
+        <Typography color="text.secondary">
+          Goods list, announcements, banners, and dashboard statistics will be added in later stages.
+        </Typography>
+      </Paper>
+    </Stack>
   )
 }
