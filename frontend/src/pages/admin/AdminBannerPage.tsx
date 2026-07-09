@@ -291,6 +291,7 @@ export default function AdminBannerPage() {
               type="number"
               fullWidth
               value={formData.sortOrder}
+              helperText="Lower numbers appear first. Same values are ordered by ID."
               onChange={(event) =>
                 setFormData((prev) => ({
                   ...prev,

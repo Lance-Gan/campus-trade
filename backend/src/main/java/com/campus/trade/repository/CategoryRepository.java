@@ -9,7 +9,7 @@ import java.util.Optional;
 
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
-    List<Category> findByStatusOrderBySortOrderAsc(Status status);
+    List<Category> findByStatusOrderBySortOrderAscIdAsc(Status status);
 
     List<Category> findAllByOrderBySortOrderAscIdAsc();
 

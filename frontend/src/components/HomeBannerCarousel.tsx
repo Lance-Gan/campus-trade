@@ -1,8 +1,10 @@
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, IconButton, Paper, Stack, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Banner } from '../api/bannerApi'
+
+const BANNER_AUTO_PLAY_INTERVAL_MS = 15000
 
 type HomeBannerCarouselProps = {
   banners: Banner[]
@@ -10,45 +12,77 @@ type HomeBannerCarouselProps = {
 
 export default function HomeBannerCarousel({ banners }: HomeBannerCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [timerVersion, setTimerVersion] = useState(0)
+
+  const displayIndex = useMemo(() => {
+    if (banners.length === 0) {
+      return 0
+    }
+
+    return Math.min(currentIndex, banners.length - 1)
+  }, [banners.length, currentIndex])
+
+  const currentBanner = banners[displayIndex]
 
   useEffect(() => {
     if (banners.length <= 1) {
       return
     }
 
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setCurrentIndex((prev) => (prev + 1) % banners.length)
-    }, 8000)
+    }, BANNER_AUTO_PLAY_INTERVAL_MS)
 
     return () => {
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
-  }, [banners.length])
+  }, [banners.length, currentIndex, timerVersion])
 
-  if (banners.length === 0) {
-    return null
+  const resetAutoPlayTimer = () => {
+    setTimerVersion((prev) => prev + 1)
   }
-
-  const currentBanner = banners[currentIndex]
 
   const goToPrevious = () => {
     setCurrentIndex((prev) => {
+      if (banners.length === 0) {
+        return 0
+      }
+
       if (prev === 0) {
         return banners.length - 1
       }
 
       return prev - 1
     })
+
+    resetAutoPlayTimer()
   }
 
   const goToNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % banners.length)
+    setCurrentIndex((prev) => {
+      if (banners.length === 0) {
+        return 0
+      }
+
+      return (prev + 1) % banners.length
+    })
+
+    resetAutoPlayTimer()
+  }
+
+  const selectBanner = (index: number) => {
+    setCurrentIndex(index)
+    resetAutoPlayTimer()
   }
 
   const openBannerLink = () => {
-    if (currentBanner.linkUrl) {
+    if (currentBanner?.linkUrl) {
       window.open(currentBanner.linkUrl, '_blank')
     }
+  }
+
+  if (!currentBanner) {
+    return null
   }
 
   return (
@@ -101,7 +135,10 @@ export default function HomeBannerCarousel({ banners }: HomeBannerCarouselProps)
 
       {(currentBanner.title || banners.length > 1) && (
         <Box sx={{ p: 2 }}>
-          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Stack
+            direction="row"
+            sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+          >
             <Typography variant="h6" component="h2" sx={{ fontWeight: 'bold' }}>
               {currentBanner.title || 'CampusTrade'}
             </Typography>
@@ -111,13 +148,13 @@ export default function HomeBannerCarousel({ banners }: HomeBannerCarouselProps)
                 {banners.map((banner, index) => (
                   <Box
                     key={banner.id}
-                    onClick={() => setCurrentIndex(index)}
+                    onClick={() => selectBanner(index)}
                     sx={{
                       width: 10,
                       height: 10,
                       borderRadius: '50%',
                       cursor: 'pointer',
-                      bgcolor: index === currentIndex ? 'text.primary' : 'divider',
+                      bgcolor: index === displayIndex ? 'text.primary' : 'divider',
                     }}
                   />
                 ))}

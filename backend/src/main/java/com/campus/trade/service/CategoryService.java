@@ -18,7 +18,7 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
 
     public List<CategoryResponse> listActiveCategories() {
-        return categoryRepository.findByStatusOrderBySortOrderAsc(Status.ACTIVE)
+        return categoryRepository.findByStatusOrderBySortOrderAscIdAsc(Status.ACTIVE)
                 .stream()
                 .map(this::toResponse)
                 .toList();

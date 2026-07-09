@@ -11,4 +11,8 @@ public interface BannerRepository extends JpaRepository<Banner, Long> {
     List<Banner> findByStatusOrderBySortOrderAscIdAsc(Status status);
 
     List<Banner> findAllByOrderBySortOrderAscIdAsc();
+
+    boolean existsByImageUrl(String imageUrl);
+
+    boolean existsByImageUrlAndIdNot(String imageUrl, Long id);
 }

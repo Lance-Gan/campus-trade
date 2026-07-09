@@ -37,6 +37,12 @@ public class BannerService {
 
     @Transactional
     public BannerResponse createBanner(BannerRequest request) {
+        String imageUrl = request.imageUrl().trim();
+
+        if (bannerRepository.existsByImageUrl(imageUrl)) {
+            throw new IllegalArgumentException("Banner image URL already exists.");
+        }
+
         Banner banner = new Banner();
         fillBanner(banner, request);
 
@@ -47,6 +53,12 @@ public class BannerService {
     @Transactional
     public BannerResponse updateBanner(Long id, BannerRequest request) {
         Banner banner = findBannerOrThrow(id);
+        String imageUrl = request.imageUrl().trim();
+
+        if (bannerRepository.existsByImageUrlAndIdNot(imageUrl, id)) {
+            throw new IllegalArgumentException("Banner image URL already exists.");
+        }
+
         fillBanner(banner, request);
 
         Banner savedBanner = bannerRepository.save(banner);
@@ -61,9 +73,9 @@ public class BannerService {
     }
 
     private void fillBanner(Banner banner, BannerRequest request) {
-        banner.setTitle(request.title());
+        banner.setTitle(request.title() == null ? "" : request.title().trim());
         banner.setImageUrl(request.imageUrl().trim());
-        banner.setLinkUrl(request.linkUrl());
+        banner.setLinkUrl(request.linkUrl() == null ? "" : request.linkUrl().trim());
         banner.setSortOrder(request.sortOrder());
         banner.setStatus(request.status());
     }

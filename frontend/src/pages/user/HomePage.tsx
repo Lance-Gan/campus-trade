@@ -6,6 +6,8 @@ import { isLoggedIn } from '../../utils/auth'
 import { getNotices } from '../../api/noticeApi'
 import { getBanners } from '../../api/bannerApi'
 import HomeBannerCarousel from '../../components/HomeBannerCarousel'
+import { getLatestGoods } from '../../api/goodsApi'
+import { formatDateTime } from '../../utils/format'
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -40,6 +42,11 @@ export default function HomePage() {
 
   const banners = bannerData ?? []
 
+  const { data: latestGoods } = useQuery({
+    queryKey: ['latestGoods'],
+    queryFn: getLatestGoods,
+  })
+
   return (
     <Stack spacing={3}>
       <HomeBannerCarousel banners={banners} />
@@ -61,37 +68,6 @@ export default function HomePage() {
             Publish Goods
           </Button>
         </Stack>
-      </Paper>
-
-      <Paper sx={{ p: 4 }}>
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Categories
-        </Typography>
-
-        {isLoading && <Typography>Loading categories...</Typography>}
-
-        {error && <Typography color="error">Failed to load categories.</Typography>}
-
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
-          {categories.map((item) => (
-            <Chip
-              key={item.id}
-              label={item.name}
-              clickable
-              onClick={() => navigate(`/goods?categoryId=${item.id}`)}
-            />
-          ))}
-        </Box>
-      </Paper>
-
-      <Paper sx={{ p: 4 }}>
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Next Features
-        </Typography>
-
-        <Typography color="text.secondary">
-          Goods list, announcements, banners, and dashboard statistics will be added in later stages.
-        </Typography>
       </Paper>
 
       <Paper sx={{ p: 4 }}>
@@ -118,6 +94,99 @@ export default function HomePage() {
           )}
         </Stack>
       </Paper>
+
+      <Paper sx={{ p: 4 }}>
+         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }}>
+            Latest Goods
+          </Typography>
+
+          <Button onClick={() => navigate('/goods')}>
+            View All
+          </Button>
+        </Stack>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+            gap: 2,
+          }}
+        >
+          {(latestGoods ?? []).map((item) => (
+            <Paper
+              key={item.id}
+              sx={{ overflow: 'hidden', cursor: 'pointer' }}
+              onClick={() => navigate(`/goods/${item.id}`)}
+            >
+              <Box
+                component="img"
+                src={item.mainImage || 'https://placehold.co/600x400?text=No+Image'}
+                alt={item.title}
+                sx={{
+                  width: '100%',
+                  height: 140,
+                  objectFit: 'cover',
+                  display: 'block',
+                }}
+              />
+
+              <Box sx={{ p: 2 }}>
+                <Typography sx={{ fontWeight: 'bold' }} noWrap>
+                  {item.title}
+                </Typography>
+
+                <Typography color="primary" sx={{ fontWeight: 'bold' }}>
+                  ${item.price}
+                </Typography>
+
+                <Typography variant="caption" color="text.secondary">
+                  {formatDateTime(item.createdAt)}
+                </Typography>
+              </Box>
+            </Paper>
+          ))}
+
+          {(latestGoods ?? []).length === 0 && (
+            <Typography color="text.secondary">
+              No goods yet.
+            </Typography>
+          )}
+        </Box>
+      </Paper>
+
+      <Paper sx={{ p: 4 }}>
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
+          Categories
+        </Typography>
+
+        {isLoading && <Typography>Loading categories...</Typography>}
+
+        {error && <Typography color="error">Failed to load categories.</Typography>}
+
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+          {categories.map((item) => (
+            <Chip
+              key={item.id}
+              label={item.name}
+              clickable
+              onClick={() => navigate(`/goods?categoryId=${item.id}`)}
+            />
+          ))}
+        </Box>
+      </Paper>
+
+
+      <Paper sx={{ p: 4 }}>
+        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
+          Next Features
+        </Typography>
+
+        <Typography color="text.secondary">
+          Goods list, announcements, banners, and dashboard statistics will be added in later stages.
+        </Typography>
+      </Paper>
+
     </Stack>
   )
 }

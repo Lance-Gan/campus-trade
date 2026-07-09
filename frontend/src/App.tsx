@@ -13,6 +13,9 @@ import AdminCategoryPage from './pages/admin/AdminCategoryPage'
 import AdminNoticePage from './pages/admin/AdminNoticePage'
 import NoticeDetailPage from './pages/user/NoticeDetailPage'
 import AdminBannerPage from './pages/admin/AdminBannerPage'
+import GoodsListPage from './pages/user/GoodsListPage'
+import GoodsDetailPage from './pages/user/GoodsDetailPage'
+import PublishGoodsPage from './pages/user/PublishGoodsPage'
 
 export default function App() {
   return (
@@ -21,35 +24,14 @@ export default function App() {
         <Route element={<UserLayout />}>
           <Route path="/" element={<HomePage />} />
 
-          <Route
-            path="/goods"
-            element={
-              <PlaceholderPage
-                title="Goods"
-                description="Goods list and search filters will be implemented in the goods stage."
-              />
-            }
-          />
+          <Route path="/goods" element={<GoodsListPage />} />
 
-          <Route
-            path="/goods/:id"
-            element={
-              <PlaceholderPage
-                title="Goods Detail"
-                description="Goods detail, seller information, favorite action, and order action will be implemented later."
-              />
-            }
-          />
+          <Route path="/goods/:id" element={<GoodsDetailPage />} />
 
-          <Route
-            path="/publish"
-            element={
-              <RequireLogin>
-                <PlaceholderPage
-                  title="Publish Goods"
-                  description="Goods publishing and image upload will be implemented later."
-                />
-              </RequireLogin>
+          <Route path="/publish" element={
+            <RequireLogin> 
+              <PublishGoodsPage /> 
+            </RequireLogin>
             }
           />
 
