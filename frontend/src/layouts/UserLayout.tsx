@@ -8,7 +8,7 @@ import {
   Typography,
 } from '@mui/material'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { clearLoginInfo, getUser, isLoggedIn } from '../utils/auth'
+import { clearLoginInfo, getUser, isAdmin, isLoggedIn } from '../utils/auth'
 
 export default function UserLayout() {
   const navigate = useNavigate()
@@ -65,9 +65,17 @@ export default function UserLayout() {
                   Hi, {user?.nickname || user?.username || 'User'}
                 </Typography>
 
-                <Button color="inherit" onClick={() => navigate('/user/profile')}>
-                  Profile
-                </Button>
+                {isAdmin() && (
+                  <Button color="inherit" onClick={() => navigate('/admin')}>
+                    Admin Dashboard
+                  </Button>
+                )}
+
+                {!isAdmin() && (
+                  <Button color="inherit" onClick={() => navigate('/user/profile')}>
+                    Profile
+                  </Button>
+                )}
 
                 <Button color="inherit" onClick={logout}>
                   Logout

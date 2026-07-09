@@ -9,6 +9,7 @@ public record CategoryResponse(
         String name,
         Integer sortOrder,
         Status status,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
 ) {
 }

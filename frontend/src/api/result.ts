@@ -1,3 +1,5 @@
+import axios from 'axios'
+
 export type Result<T> = {
   code: number
   message: string
@@ -13,6 +15,16 @@ export function unwrapResult<T>(result: Result<T>) {
 }
 
 export function getErrorMessage(error: unknown) {
+  if (axios.isAxiosError(error)) {
+    const responseData = error.response?.data as { message?: string } | undefined
+
+    if (responseData?.message) {
+      return responseData.message
+    }
+
+    return error.message || 'Request failed.'
+  }
+
   if (error instanceof Error) {
     return error.message
   }

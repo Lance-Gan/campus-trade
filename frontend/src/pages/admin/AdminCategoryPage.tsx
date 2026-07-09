@@ -29,6 +29,7 @@ import {
   type CategoryStatus,
 } from '../../api/adminCategoryApi'
 import { getErrorMessage } from '../../api/result'
+import { formatDateTime } from '../../utils/format'
 
 const defaultForm: CategoryFormData = {
   name: '',
@@ -188,6 +189,7 @@ export default function AdminCategoryPage() {
                 <TableCell>Sort Order</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Created At</TableCell>
+                <TableCell>Updated At</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -199,7 +201,8 @@ export default function AdminCategoryPage() {
                   <TableCell>{category.name}</TableCell>
                   <TableCell>{category.sortOrder}</TableCell>
                   <TableCell>{category.status}</TableCell>
-                  <TableCell>{category.createdAt}</TableCell>
+                  <TableCell>{formatDateTime(category.createdAt)}</TableCell>
+                  <TableCell>{formatDateTime(category.updatedAt)}</TableCell>
                   <TableCell align="right">
                     <Button size="small" onClick={() => openEditDialog(category)}>
                       Edit
@@ -219,7 +222,7 @@ export default function AdminCategoryPage() {
 
               {categories.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={7}>
                     <Typography color="text.secondary">No categories found.</Typography>
                   </TableCell>
                 </TableRow>

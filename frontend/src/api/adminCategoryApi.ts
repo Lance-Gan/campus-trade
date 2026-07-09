@@ -9,6 +9,7 @@ export type AdminCategory = {
   sortOrder: number
   status: CategoryStatus
   createdAt: string
+  updatedAt: string
 }
 
 export type CategoryFormData = {

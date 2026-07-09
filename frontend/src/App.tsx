@@ -10,6 +10,9 @@ import HomePage from './pages/user/HomePage'
 import LoginPage from './pages/user/LoginPage'
 import RegisterPage from './pages/user/RegisterPage'
 import AdminCategoryPage from './pages/admin/AdminCategoryPage'
+import AdminNoticePage from './pages/admin/AdminNoticePage'
+import NoticeDetailPage from './pages/user/NoticeDetailPage'
+import AdminBannerPage from './pages/admin/AdminBannerPage'
 
 export default function App() {
   return (
@@ -146,15 +149,7 @@ export default function App() {
             }
           />
 
-          <Route
-            path="/notices/:id"
-            element={
-              <PlaceholderPage
-                title="Notice Detail"
-                description="Notice detail will be implemented later."
-              />
-            }
-          />
+          <Route path="/notices/:id" element={<NoticeDetailPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
@@ -191,25 +186,9 @@ export default function App() {
             }
           />
 
-          <Route
-            path="notices"
-            element={
-              <PlaceholderPage
-                title="Notice Management"
-                description="Notice CRUD will be implemented later."
-              />
-            }
-          />
+          <Route path="notices" element={<AdminNoticePage />} />
 
-          <Route
-            path="banners"
-            element={
-              <PlaceholderPage
-                title="Banner Management"
-                description="Banner CRUD and image upload will be implemented later."
-              />
-            }
-          />
+          <Route path="banners" element={<AdminBannerPage />} />
 
           <Route path="categories" element={<AdminCategoryPage />} />
 

@@ -20,29 +20,38 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getDefaultMessage())
                 .orElse("Invalid request.");
 
-        return ResponseEntity.badRequest().body(Result.error(message));
+        return ResponseEntity
+                .badRequest()
+                .body(Result.error(400, message));
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Result<Void>> handleBadCredentialsException(BadCredentialsException e) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(e.getMessage()));
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(Result.error(401, e.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Result<Void>> handleIllegalArgumentException(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(Result.error(e.getMessage()));
+        return ResponseEntity
+                .badRequest()
+                .body(Result.error(400, e.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Result<Void>> handleIllegalStateException(IllegalStateException e) {
-        return ResponseEntity.badRequest().body(Result.error(e.getMessage()));
+        return ResponseEntity
+                .badRequest()
+                .body(Result.error(400, e.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleException(Exception e) {
         e.printStackTrace();
+
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Result.error("Internal server error."));
+                .body(Result.error(500, "Internal server error."));
     }
 }

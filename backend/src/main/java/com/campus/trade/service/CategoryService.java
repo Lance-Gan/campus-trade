@@ -88,7 +88,8 @@ public class CategoryService {
                 category.getName(),
                 category.getSortOrder(),
                 category.getStatus(),
-                category.getCreatedAt()
+                category.getCreatedAt(),
+                category.getUpdatedAt()
         );
     }
 }
