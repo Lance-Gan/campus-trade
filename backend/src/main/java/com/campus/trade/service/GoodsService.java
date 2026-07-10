@@ -20,6 +20,7 @@ import com.campus.trade.security.CurrentUser;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.campus.trade.entity.GoodsView;
 import com.campus.trade.repository.GoodsViewRepository;
+import com.campus.trade.repository.CollectRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ public class GoodsService {
     private final CategoryRepository categoryRepository;
     private final SysUserRepository sysUserRepository;
     private final GoodsViewRepository goodsViewRepository;
+    private final CollectRepository collectRepository;
 
 
     public List<GoodsResponse> listPublicGoods(String keyword, Long categoryId) {
@@ -40,6 +42,7 @@ public class GoodsService {
             List<Predicate> predicates = new ArrayList<>();
 
             predicates.add(criteriaBuilder.equal(root.get("status"), GoodsStatus.ON_SALE));
+            predicates.add(criteriaBuilder.isFalse(root.get("sellerHidden")));
 
             if (keyword != null && !keyword.isBlank()) {
                 String likeKeyword = "%" + keyword.trim() + "%";
@@ -99,6 +102,7 @@ public class GoodsService {
         goods.setMainImage(request.mainImage() == null ? "" : request.mainImage().trim());
         goods.setStatus(GoodsStatus.PENDING);
         goods.setViewCount(0);
+        goods.setSellerHidden(false);
 
         Goods savedGoods = goodsRepository.save(goods);
         return toResponse(savedGoods);
@@ -170,11 +174,12 @@ public class GoodsService {
             throw new IllegalStateException("Sold goods cannot be deleted.");
         }
 
-        if (goods.getStatus() == GoodsStatus.ADMIN_REMOVED) {
-            throw new IllegalStateException("Admin removed goods cannot be deleted.");
+        goods.setSellerHidden(true);
+
+        if (goods.getStatus() != GoodsStatus.ADMIN_REMOVED) {
+            goods.setStatus(GoodsStatus.DELETED);
         }
 
-        goods.setStatus(GoodsStatus.DELETED);
         goodsRepository.save(goods);
     }
 
@@ -222,7 +227,7 @@ public class GoodsService {
     }
 
     public List<GoodsResponse> listLatestGoods() {
-        return goodsRepository.findTop8ByStatusOrderByCreatedAtDesc(GoodsStatus.ON_SALE)
+        return goodsRepository.findTop8ByStatusAndSellerHiddenFalseOrderByCreatedAtDesc(GoodsStatus.ON_SALE)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -235,10 +240,7 @@ public class GoodsService {
             throw new IllegalArgumentException("Only users can view their own goods.");
         }
 
-        return goodsRepository.findBySellerIdAndStatusNotOrderByUpdatedAtDescIdDesc(
-                        currentUser.id(),
-                        GoodsStatus.DELETED
-                )
+        return goodsRepository.findBySellerIdAndSellerHiddenFalseOrderByUpdatedAtDescIdDesc(currentUser.id())
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -295,6 +297,8 @@ public class GoodsService {
                 })
                 .orElse("-");
 
+        long collectCount = collectRepository.countByGoodsId(goods.getId());
+
         return new GoodsResponse(
                 goods.getId(),
                 goods.getSellerId(),
@@ -307,6 +311,8 @@ public class GoodsService {
                 goods.getMainImage(),
                 goods.getStatus(),
                 goods.getViewCount(),
+                collectCount,
+                goods.getSellerHidden(),
                 goods.getCreatedAt(),
                 goods.getUpdatedAt()
         );

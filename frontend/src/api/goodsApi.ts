@@ -24,6 +24,8 @@ export type Goods = {
   viewCount: number
   createdAt: string
   updatedAt: string
+  collectCount: number
+  sellerHidden: boolean
 }
 
 export type GoodsQuery = {

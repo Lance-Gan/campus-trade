@@ -18,6 +18,8 @@ import GoodsDetailPage from './pages/user/GoodsDetailPage'
 import PublishGoodsPage from './pages/user/PublishGoodsPage'
 import MyGoodsPage from './pages/user/MyGoodsPage'
 import AdminGoodsPage from './pages/admin/AdminGoodsPage'
+import MyCollectsPage from './pages/user/MyCollectsPage'
+import AdminCollectPage from './pages/admin/AdminCollectPage'
 
 export default function App() {
   return (
@@ -74,10 +76,7 @@ export default function App() {
             path="/user/collects"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="My Collects"
-                  description="Favorite goods will be implemented later."
-                />
+                <MyCollectsPage />
               </RequireLogin>
             }
           />
@@ -175,15 +174,7 @@ export default function App() {
 
           <Route path="goods" element={<AdminGoodsPage />} />
 
-          <Route
-            path="collects"
-            element={
-              <PlaceholderPage
-                title="Collect Management"
-                description="Collect records will be implemented later."
-              />
-            }
-          />
+          <Route path="collects" element={<AdminCollectPage />} />
 
           <Route
             path="addresses"

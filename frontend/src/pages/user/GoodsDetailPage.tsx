@@ -7,10 +7,15 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getGoodsDetail, type GoodsStatus } from '../../api/goodsApi'
 import { formatDateTime } from '../../utils/format'
+import FavoriteIcon from '@mui/icons-material/Favorite'
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cancelCollect, checkCollected, collectGoods } from '../../api/collectApi'
+import { getErrorMessage } from '../../api/result'
+import { isLoggedIn } from '../../utils/auth'
 
 function getStatusColor(status: GoodsStatus) {
   switch (status) {
@@ -51,6 +56,7 @@ export default function GoodsDetailPage() {
   const params = useParams()
 
   const goodsId = Number(params.id)
+  const queryClient = useQueryClient()
   const isValidGoodsId = Number.isFinite(goodsId)
 
   const { data, isLoading, error } = useQuery({
@@ -58,6 +64,42 @@ export default function GoodsDetailPage() {
     queryFn: () => getGoodsDetail(goodsId),
     enabled: isValidGoodsId,
   })
+  
+  const { data: collected, error: collectCheckError,} = useQuery({
+    queryKey: ['collectCheck', goodsId],
+    queryFn: () => checkCollected(goodsId),
+    enabled: Number.isFinite(goodsId) && isLoggedIn(),
+  })
+
+  const collectMutation = useMutation({
+    mutationFn: collectGoods,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collectCheck', goodsId] })
+      queryClient.invalidateQueries({ queryKey: ['myCollects'] })
+    },
+  })
+
+  const cancelCollectMutation = useMutation({
+    mutationFn: cancelCollect,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collectCheck', goodsId] })
+      queryClient.invalidateQueries({ queryKey: ['myCollects'] })
+    },
+  })
+
+  const toggleCollect = () => {
+    if (!isLoggedIn()) {
+      navigate('/login')
+      return
+    }
+
+    if (collected) {
+      cancelCollectMutation.mutate(goodsId)
+      return
+    }
+    
+    collectMutation.mutate(goodsId)
+  }
 
   if (!isValidGoodsId) {
     return <Alert severity="error">Invalid goods id.</Alert>
@@ -123,6 +165,10 @@ export default function GoodsDetailPage() {
             </Typography>
 
             <Typography color="text.secondary">
+              Collected by: {data.collectCount} users
+            </Typography>
+
+            <Typography color="text.secondary">
               Published: {formatDateTime(data.createdAt)}
             </Typography>
 
@@ -130,13 +176,29 @@ export default function GoodsDetailPage() {
               Updated: {formatDateTime(data.updatedAt)}
             </Typography>
 
+            {(collectMutation.error || cancelCollectMutation.error || collectCheckError) && (
+              <Alert severity="error">
+                {getErrorMessage(
+                collectMutation.error ||
+                    cancelCollectMutation.error ||
+                    collectCheckError
+                )}
+              </Alert>
+            )}
+
             <Stack direction="row" spacing={2}>
               <Button variant="contained" size="large" disabled>
                 Contact Seller
               </Button>
 
-              <Button variant="outlined" size="large" disabled>
-                Add to Favorites
+              <Button
+                variant={collected ? 'contained' : 'outlined'}
+                size="large"
+                startIcon={collected ? <FavoriteIcon /> : <FavoriteBorderIcon />}
+                disabled={collectMutation.isPending || cancelCollectMutation.isPending}
+                onClick={toggleCollect}
+              >
+                {collected ? 'Collected' : 'Collect'}
               </Button>
             </Stack>
 

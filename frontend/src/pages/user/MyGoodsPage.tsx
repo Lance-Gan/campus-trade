@@ -18,6 +18,8 @@ import {
   TableRow,
   TextField,
   Typography,
+  IconButton,
+  Menu,
 } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -37,6 +39,7 @@ import { getErrorMessage } from '../../api/result'
 import { goodsSchema, type GoodsFormValues } from '../../schemas/goodsSchemas'
 import { formatDateTime } from '../../utils/format'
 import { useState } from 'react'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
 
 const defaultValues: GoodsFormValues = {
   categoryId: 0,
@@ -72,6 +75,8 @@ export default function MyGoodsPage() {
 
   const [open, setOpen] = useState(false)
   const [editingGoods, setEditingGoods] = useState<Goods | null>(null)
+  const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null)
+  const [selectedGoods, setSelectedGoods] = useState<Goods | null>(null)
 
   const {
     register,
@@ -139,6 +144,15 @@ export default function MyGoodsPage() {
     },
   })
 
+  const openActionMenu = (event: React.MouseEvent<HTMLElement>, goods: Goods) => {
+    setMenuAnchorEl(event.currentTarget)
+    setSelectedGoods(goods)
+  }
+
+  const closeActionMenu = () => {
+    setMenuAnchorEl(null)
+    setSelectedGoods(null)
+  }
 
   const handleRelist = (goods: Goods) => {
     const confirmed = window.confirm(`Submit "${goods.title}" for review again?`)
@@ -248,109 +262,164 @@ export default function MyGoodsPage() {
         {error && <Alert severity="error">Failed to load my goods.</Alert>}
 
         {!isLoading && !error && (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Image</TableCell>
-                <TableCell>Title</TableCell>
-                <TableCell>Category</TableCell>
-                <TableCell>Price</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Views</TableCell>
-                <TableCell>Updated At</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
+            <>
+                <Table>
+                <TableHead>
+                    <TableRow>
+                    <TableCell>Image</TableCell>
+                    <TableCell sx={{ width: '25%' }}>Title</TableCell>
+                    <TableCell>Price</TableCell>
+                    <TableCell>Status</TableCell>
+                    <TableCell>Stats</TableCell>
+                    <TableCell>Updated At</TableCell>
+                    <TableCell align="right">Actions</TableCell>
+                    </TableRow>
+                </TableHead>
 
-            <TableBody>
-              {goods.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Box
-                      component="img"
-                      src={item.mainImage || 'https://placehold.co/120x80?text=No+Image'}
-                      alt={item.title}
-                      sx={{
-                        width: 96,
-                        height: 64,
-                        objectFit: 'cover',
-                        borderRadius: 1,
-                      }}
-                    />
-                  </TableCell>
+                <TableBody>
+                    {goods.map((item) => (
+                    <TableRow key={item.id}>
+                        <TableCell>
+                        <Box
+                            component="img"
+                            src={item.mainImage || 'https://placehold.co/120x80?text=No+Image'}
+                            alt={item.title}
+                            sx={{
+                            width: 96,
+                            height: 64,
+                            objectFit: 'cover',
+                            borderRadius: 1,
+                            }}
+                        />
+                        </TableCell>
 
-                  <TableCell>{item.title}</TableCell>
-                  <TableCell>{item.categoryName}</TableCell>
-                  <TableCell>${item.price}</TableCell>
+                        <TableCell>
+                        <Typography sx={{ fontWeight: 'bold' }} noWrap>
+                            {item.title}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
 
-                  <TableCell>
-                    <Chip
-                      label={item.status}
-                      color={getStatusColor(item.status)}
-                      size="small"
-                    />
-                  </TableCell>
+                            {item.categoryName}
+                        </Typography>
+                        </TableCell>
 
-                  <TableCell>{item.viewCount}</TableCell>
-                  <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
+                        <TableCell>${item.price}</TableCell>
 
-                  <TableCell align="right">
-                    <Button
-                      size="small"
-                      disabled={item.status !== 'ON_SALE'}
-                      onClick={() => navigate(`/goods/${item.id}`)}
+                        <TableCell>
+                        <Chip
+                            label={item.status}
+                            color={getStatusColor(item.status)}
+                            size="small"
+                        />
+                        </TableCell>
+
+                        <TableCell>
+                        <Typography variant="body2">
+                            Views: {item.viewCount}
+                        </Typography>
+
+                        <Typography variant="body2" color="text.secondary">
+                            Collects: {item.collectCount}
+                        </Typography>
+                        </TableCell>
+
+                        <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
+
+                        <TableCell align="right">
+                        <IconButton onClick={(event) => openActionMenu(event, item)}>
+                            <MoreVertIcon />
+                        </IconButton>
+                        </TableCell>
+
+                    </TableRow>
+                    ))}
+
+                    {goods.length === 0 && (
+                    <TableRow>
+                        <TableCell colSpan={7}>
+                        <Typography color="text.secondary">
+                            No goods found.
+                        </Typography>
+                        </TableCell>
+                    </TableRow>
+                    )}
+                </TableBody>
+                </Table>
+
+                <Menu
+                  anchorEl={menuAnchorEl}
+                  open={Boolean(menuAnchorEl)}
+                  onClose={closeActionMenu}
+                >
+                  <MenuItem
+                    disabled={!selectedGoods || selectedGoods.status !== 'ON_SALE'}
+                    onClick={() => {
+                    if (selectedGoods) {
+                        navigate(`/goods/${selectedGoods.id}`)
+                    }
+                    closeActionMenu()
+                    }}
+                  >
+                    View
+                  </MenuItem>
+
+                  <MenuItem
+                    disabled={
+                    !selectedGoods ||
+                    selectedGoods.status === 'SOLD' ||
+                    selectedGoods.status === 'ADMIN_REMOVED'
+                    }
+                    onClick={() => {
+                    if (selectedGoods) {
+                        openEditDialog(selectedGoods)
+                    }
+                    closeActionMenu()
+                    }}
+                  >
+                    Edit
+                  </MenuItem>
+
+                  <MenuItem
+                    disabled={!selectedGoods || selectedGoods.status !== 'ON_SALE'}
+                    onClick={() => {
+                    if (selectedGoods) {
+                        handleOffShelf(selectedGoods)
+                    }
+                    closeActionMenu()
+                    }}
+                  >
+                    Off Shelf
+                  </MenuItem>
+
+                  <MenuItem
+                    disabled={
+                    !selectedGoods ||
+                    (selectedGoods.status !== 'OFF_SHELF' && selectedGoods.status !== 'REJECTED')
+                    }
+                    onClick={() => {
+                    if (selectedGoods) {
+                        handleRelist(selectedGoods)
+                    }
+                    closeActionMenu()
+                    }}
+                  >
+                    Relist
+                  </MenuItem>
+
+                  <MenuItem
+                    disabled={!selectedGoods || selectedGoods.status === 'SOLD'}
+                    onClick={() => {
+                        if (selectedGoods) {
+                        handleDelete(selectedGoods)
+                        }
+                        closeActionMenu()
+                    }}
+                    sx={{ color: 'error.main' }}
                     >
-                      View
-                    </Button>
-
-                    <Button
-                      size="small"
-                      disabled={item.status === 'SOLD' || item.status === 'ADMIN_REMOVED'}
-                      onClick={() => openEditDialog(item)}
-                    >
-                        Edit
-                    </Button>
-
-                    <Button
-                      size="small"
-                      color="warning"
-                      disabled={item.status !== 'ON_SALE'}
-                      onClick={() => handleOffShelf(item)}
-                    >
-                        Off Shelf
-                    </Button>
-
-                    <Button
-                      size="small"
-                      disabled={item.status !== 'OFF_SHELF' && item.status !== 'REJECTED'}
-                      onClick={() => handleRelist(item)}
-                    >
-                        Relist
-                    </Button>
-
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={item.status === 'SOLD' || item.status === 'ADMIN_REMOVED'}
-                      onClick={() => handleDelete(item)}
-                    >
-                      Delete
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {goods.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8}>
-                    <Typography color="text.secondary">
-                      No goods found.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                    Delete
+                    </MenuItem>
+                </Menu>
+            </>
         )}
       </Paper>
 

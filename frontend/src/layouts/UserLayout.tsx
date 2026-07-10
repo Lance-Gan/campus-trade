@@ -78,6 +78,12 @@ export default function UserLayout() {
                 )}
 
                 {!isAdmin() && (
+                  <Button color="inherit" onClick={() => navigate('/user/collects')}>
+                    My Collects
+                  </Button>
+                )}
+
+                {!isAdmin() && (
                   <Button color="inherit" onClick={() => navigate('/user/profile')}>
                     Profile
                   </Button>

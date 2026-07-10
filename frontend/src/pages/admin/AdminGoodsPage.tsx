@@ -231,7 +231,24 @@ export default function AdminGoodsPage() {
                     />
                   </TableCell>
 
-                  <TableCell>{item.title}</TableCell>
+                  <TableCell>
+                    <Button
+                        variant="text"
+                        sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
+                        onClick={() => {
+                        if (item.status === 'ON_SALE') {
+                            window.open(`/goods/${item.id}`, '_blank')
+                        }
+                        }}
+                    >
+                        {item.title}
+                    </Button>
+
+                    <Typography variant="body2" color="text.secondary">
+                        Views: {item.viewCount} · Collects: {item.collectCount}
+                    </Typography>
+                  </TableCell>
+                  
                   <TableCell>{item.sellerName}</TableCell>
                   <TableCell>{item.categoryName}</TableCell>
                   <TableCell>${item.price}</TableCell>

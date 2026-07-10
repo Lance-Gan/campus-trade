@@ -9,9 +9,9 @@ import java.util.List;
 
 public interface GoodsRepository extends JpaRepository<Goods, Long>, JpaSpecificationExecutor<Goods> {
 
-    List<Goods> findTop8ByStatusOrderByCreatedAtDesc(GoodsStatus status);
+    List<Goods> findTop8ByStatusAndSellerHiddenFalseOrderByCreatedAtDesc(GoodsStatus status);
 
-    List<Goods> findBySellerIdAndStatusNotOrderByUpdatedAtDescIdDesc(Long sellerId, GoodsStatus status);
+    List<Goods> findBySellerIdAndSellerHiddenFalseOrderByUpdatedAtDescIdDesc(Long sellerId);
 
     List<Goods> findAllByOrderByUpdatedAtDescIdDesc();
 }

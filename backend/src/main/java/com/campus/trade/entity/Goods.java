@@ -48,4 +48,7 @@ public class Goods {
 
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "seller_hidden", nullable = false)
+    private Boolean sellerHidden;
 }

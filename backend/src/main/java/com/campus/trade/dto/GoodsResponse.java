@@ -17,6 +17,8 @@ public record GoodsResponse(
         String mainImage,
         GoodsStatus status,
         Integer viewCount,
+        Long collectCount,
+        Boolean sellerHidden,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
