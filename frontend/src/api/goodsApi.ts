@@ -1,7 +1,14 @@
 import { request } from './request'
 import { unwrapResult, type Result } from './result'
 
-export type GoodsStatus = 'PENDING' | 'ON_SALE' | 'SOLD' | 'OFF_SHELF' | 'REJECTED'
+export type GoodsStatus =
+  | 'PENDING'
+  | 'ON_SALE'
+  | 'SOLD'
+  | 'OFF_SHELF'
+  | 'REJECTED'
+  | 'ADMIN_REMOVED'
+  | 'DELETED'
 
 export type Goods = {
   id: number
@@ -52,5 +59,29 @@ export async function getGoodsDetail(id: number) {
 
 export async function getLatestGoods() {
   const result = await request.get<unknown, Result<Goods[]>>('/api/goods/latest')
+  return unwrapResult(result)
+}
+
+export async function getMyGoods() {
+  const result = await request.get<unknown, Result<Goods[]>>('/api/goods/my')
+  return unwrapResult(result)
+}
+
+export async function updateGoods(id: number, data: GoodsFormData) {
+  const result = await request.put<unknown, Result<Goods>>(`/api/goods/${id}`, data)
+  return unwrapResult(result)
+}
+
+export async function offShelfGoods(id: number) {
+  const result = await request.put<unknown, Result<null>>(`/api/goods/${id}/off-shelf`)
+  return unwrapResult(result)
+}
+export async function relistGoods(id: number) {
+  const result = await request.put<unknown, Result<Goods>>(`/api/goods/${id}/relist`)
+  return unwrapResult(result)
+}
+
+export async function deleteGoods(id: number) {
+  const result = await request.delete<unknown, Result<null>>(`/api/goods/${id}`)
   return unwrapResult(result)
 }

@@ -1,0 +1,15 @@
+info:
+  name: 测试管理员商品列表
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: http://localhost:8080/api/admin/goods
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

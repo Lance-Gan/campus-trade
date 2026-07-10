@@ -18,6 +18,8 @@ import com.campus.trade.enums.Role;
 import com.campus.trade.enums.Status;
 import com.campus.trade.security.CurrentUser;
 import org.springframework.security.core.context.SecurityContextHolder;
+import com.campus.trade.entity.GoodsView;
+import com.campus.trade.repository.GoodsViewRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,6 +32,8 @@ public class GoodsService {
     private final GoodsRepository goodsRepository;
     private final CategoryRepository categoryRepository;
     private final SysUserRepository sysUserRepository;
+    private final GoodsViewRepository goodsViewRepository;
+
 
     public List<GoodsResponse> listPublicGoods(String keyword, Long categoryId) {
         Specification<Goods> specification = (root, query, criteriaBuilder) -> {
@@ -64,16 +68,15 @@ public class GoodsService {
 
     @Transactional
     public GoodsResponse getPublicGoodsDetail(Long id) {
-        Goods goods = goodsRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Goods not found."));
+        Goods goods = findGoodsOrThrow(id);
 
         if (goods.getStatus() != GoodsStatus.ON_SALE) {
             throw new IllegalArgumentException("Goods not found.");
         }
 
-        goods.setViewCount(goods.getViewCount() + 1);
-        Goods savedGoods = goodsRepository.save(goods);
+        increaseViewCountIfNeeded(goods);
 
+        Goods savedGoods = goodsRepository.save(goods);
         return toResponse(savedGoods);
     }
 
@@ -85,12 +88,7 @@ public class GoodsService {
             throw new IllegalArgumentException("Only users can publish goods.");
         }
 
-        Category category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new IllegalArgumentException("Category not found."));
-
-        if (category.getStatus() != Status.ACTIVE) {
-            throw new IllegalArgumentException("Category is disabled.");
-        }
+        Category category = findActiveCategory(request.categoryId());
 
         Goods goods = new Goods();
         goods.setSellerId(currentUser.id());
@@ -99,28 +97,184 @@ public class GoodsService {
         goods.setDescription(request.description() == null ? "" : request.description().trim());
         goods.setPrice(request.price());
         goods.setMainImage(request.mainImage() == null ? "" : request.mainImage().trim());
-        goods.setStatus(GoodsStatus.ON_SALE);
+        goods.setStatus(GoodsStatus.PENDING);
         goods.setViewCount(0);
 
         Goods savedGoods = goodsRepository.save(goods);
         return toResponse(savedGoods);
     }
 
-    private CurrentUser getCurrentUser() {
-        Object principal = SecurityContextHolder
-                .getContext()
-                .getAuthentication()
-                .getPrincipal();
+    @Transactional
+    public GoodsResponse updateMyGoods(Long id, GoodsRequest request) {
+        CurrentUser currentUser = getCurrentUser();
 
-        if (!(principal instanceof CurrentUser currentUser)) {
-            throw new IllegalStateException("Current user is not authenticated.");
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can update goods.");
         }
 
-        return currentUser;
+        Goods goods = findGoodsOrThrow(id);
+        ensureOwner(goods, currentUser);
+
+        if (goods.getStatus() == GoodsStatus.SOLD) {
+            throw new IllegalStateException("Sold goods cannot be updated.");
+        }
+
+        Category category = findActiveCategory(request.categoryId());
+
+        goods.setCategoryId(category.getId());
+        goods.setTitle(request.title().trim());
+        goods.setDescription(request.description() == null ? "" : request.description().trim());
+        goods.setPrice(request.price());
+        goods.setMainImage(request.mainImage() == null ? "" : request.mainImage().trim());
+        goods.setStatus(GoodsStatus.PENDING);
+
+        Goods savedGoods = goodsRepository.save(goods);
+        return toResponse(savedGoods);
+    }
+
+    @Transactional
+    public void offShelfMyGoods(Long id) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can off-shelf goods.");
+        }
+
+        Goods goods = findGoodsOrThrow(id);
+        ensureOwner(goods, currentUser);
+
+        if (goods.getStatus() == GoodsStatus.SOLD) {
+            throw new IllegalStateException("Sold goods cannot be off-shelved.");
+        }
+
+        if (goods.getStatus() == GoodsStatus.ADMIN_REMOVED) {
+            throw new IllegalStateException("Admin removed goods cannot be changed.");
+        }
+
+        goods.setStatus(GoodsStatus.OFF_SHELF);
+        goodsRepository.save(goods);
+    }
+
+    @Transactional
+    public void deleteMyGoods(Long id) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can delete goods.");
+        }
+
+        Goods goods = findGoodsOrThrow(id);
+        ensureOwner(goods, currentUser);
+
+        if (goods.getStatus() == GoodsStatus.SOLD) {
+            throw new IllegalStateException("Sold goods cannot be deleted.");
+        }
+
+        if (goods.getStatus() == GoodsStatus.ADMIN_REMOVED) {
+            throw new IllegalStateException("Admin removed goods cannot be deleted.");
+        }
+
+        goods.setStatus(GoodsStatus.DELETED);
+        goodsRepository.save(goods);
+    }
+
+    @Transactional
+    public GoodsResponse updateGoodsStatusForAdmin(Long id, GoodsStatus status) {
+        Goods goods = findGoodsOrThrow(id);
+
+        if (goods.getStatus() == GoodsStatus.DELETED) {
+            throw new IllegalStateException("Deleted goods cannot be changed.");
+        }
+
+        goods.setStatus(status);
+
+        Goods savedGoods = goodsRepository.save(goods);
+        return toResponse(savedGoods);
+    }
+
+    @Transactional
+    public GoodsResponse relistMyGoods(Long id) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can relist goods.");
+        }
+
+        Goods goods = findGoodsOrThrow(id);
+        ensureOwner(goods, currentUser);
+
+        if (goods.getStatus() == GoodsStatus.ADMIN_REMOVED) {
+            throw new IllegalStateException("Admin removed goods cannot be relisted.");
+        }
+
+        if (goods.getStatus() == GoodsStatus.SOLD) {
+            throw new IllegalStateException("Sold goods cannot be relisted.");
+        }
+
+        if (goods.getStatus() == GoodsStatus.DELETED) {
+            throw new IllegalStateException("Deleted goods cannot be relisted.");
+        }
+
+        goods.setStatus(GoodsStatus.PENDING);
+
+        Goods savedGoods = goodsRepository.save(goods);
+        return toResponse(savedGoods);
     }
 
     public List<GoodsResponse> listLatestGoods() {
         return goodsRepository.findTop8ByStatusOrderByCreatedAtDesc(GoodsStatus.ON_SALE)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public List<GoodsResponse> listMyGoods() {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can view their own goods.");
+        }
+
+        return goodsRepository.findBySellerIdAndStatusNotOrderByUpdatedAtDescIdDesc(
+                        currentUser.id(),
+                        GoodsStatus.DELETED
+                )
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public List<GoodsResponse> listGoodsForAdmin(String keyword, Long categoryId, GoodsStatus status) {
+        Specification<Goods> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (keyword != null && !keyword.isBlank()) {
+                String likeKeyword = "%" + keyword.trim() + "%";
+                predicates.add(
+                        criteriaBuilder.or(
+                                criteriaBuilder.like(root.get("title"), likeKeyword),
+                                criteriaBuilder.like(root.get("description"), likeKeyword)
+                        )
+                );
+            }
+
+            if (categoryId != null) {
+                predicates.add(criteriaBuilder.equal(root.get("categoryId"), categoryId));
+            }
+
+            if (status != null) {
+                predicates.add(criteriaBuilder.equal(root.get("status"), status));
+            }
+
+            query.orderBy(
+                    criteriaBuilder.desc(root.get("updatedAt")),
+                    criteriaBuilder.desc(root.get("id"))
+            );
+
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return goodsRepository.findAll(specification)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -156,5 +310,93 @@ public class GoodsService {
                 goods.getCreatedAt(),
                 goods.getUpdatedAt()
         );
+    }
+
+    private CurrentUser getCurrentUser() {
+        Object principal = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        if (!(principal instanceof CurrentUser currentUser)) {
+            throw new IllegalStateException("Current user is not authenticated.");
+        }
+
+        return currentUser;
+    }
+
+    private Goods findGoodsOrThrow(Long id) {
+        return goodsRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Goods not found."));
+    }
+
+    private Category findActiveCategory(Long categoryId) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new IllegalArgumentException("Category not found."));
+
+        if (category.getStatus() != Status.ACTIVE) {
+            throw new IllegalArgumentException("Category is disabled.");
+        }
+
+        return category;
+    }
+
+    private void ensureOwner(Goods goods, CurrentUser currentUser) {
+        if (!goods.getSellerId().equals(currentUser.id())) {
+            throw new IllegalArgumentException("You can only manage your own goods.");
+        }
+    }
+
+    private void increaseViewCountIfNeeded(Goods goods) {
+        CurrentUser currentUser = getOptionalCurrentUser();
+
+        if (currentUser == null) {
+            return;
+        }
+
+        if (currentUser.role() != Role.USER) {
+            return;
+        }
+
+        if (goods.getSellerId().equals(currentUser.id())) {
+            return;
+        }
+
+        boolean alreadyViewed = goodsViewRepository.existsByGoodsIdAndViewerId(
+                goods.getId(),
+                currentUser.id()
+        );
+
+        if (alreadyViewed) {
+            return;
+        }
+
+        GoodsView goodsView = new GoodsView();
+        goodsView.setGoodsId(goods.getId());
+        goodsView.setViewerId(currentUser.id());
+        goodsViewRepository.save(goodsView);
+
+        goods.setViewCount(goods.getViewCount() + 1);
+    }
+
+    private CurrentUser getOptionalCurrentUser() {
+        Object authentication = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (authentication == null) {
+            return null;
+        }
+
+        Object principal = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        if (principal instanceof CurrentUser currentUser) {
+            return currentUser;
+        }
+
+        return null;
     }
 }

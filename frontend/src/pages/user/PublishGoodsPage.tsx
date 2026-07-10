@@ -54,10 +54,11 @@ export default function PublishGoodsPage() {
 
   const mutation = useMutation({
     mutationFn: createGoods,
-    onSuccess: (goods) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['goods'] })
       queryClient.invalidateQueries({ queryKey: ['latestGoods'] })
-      navigate(`/goods/${goods.id}`)
+      queryClient.invalidateQueries({ queryKey: ['myGoods'] })
+      navigate('/user/goods')
     },
   })
 
@@ -81,7 +82,7 @@ export default function PublishGoodsPage() {
         </Typography>
 
         <Typography color="text.secondary">
-          Create a second-hand goods listing for other students.
+          Create a second-hand goods listing. New listings may need admin review before appearing publicly.
         </Typography>
       </Paper>
 

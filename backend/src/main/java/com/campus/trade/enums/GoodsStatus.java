@@ -5,5 +5,7 @@ public enum GoodsStatus {
     ON_SALE,
     SOLD,
     OFF_SHELF,
-    REJECTED
+    REJECTED,
+    ADMIN_REMOVED,
+    DELETED
 }

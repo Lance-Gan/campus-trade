@@ -16,6 +16,8 @@ import AdminBannerPage from './pages/admin/AdminBannerPage'
 import GoodsListPage from './pages/user/GoodsListPage'
 import GoodsDetailPage from './pages/user/GoodsDetailPage'
 import PublishGoodsPage from './pages/user/PublishGoodsPage'
+import MyGoodsPage from './pages/user/MyGoodsPage'
+import AdminGoodsPage from './pages/admin/AdminGoodsPage'
 
 export default function App() {
   return (
@@ -63,10 +65,7 @@ export default function App() {
             path="/user/goods"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="My Goods"
-                  description="User published goods will be implemented later."
-                />
+                <MyGoodsPage />
               </RequireLogin>
             }
           />
@@ -174,15 +173,7 @@ export default function App() {
 
           <Route path="categories" element={<AdminCategoryPage />} />
 
-          <Route
-            path="goods"
-            element={
-              <PlaceholderPage
-                title="Goods Management"
-                description="Goods review and status management will be implemented later."
-              />
-            }
-          />
+          <Route path="goods" element={<AdminGoodsPage />} />
 
           <Route
             path="collects"
