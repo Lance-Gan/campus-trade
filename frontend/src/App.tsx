@@ -20,6 +20,11 @@ import MyGoodsPage from './pages/user/MyGoodsPage'
 import AdminGoodsPage from './pages/admin/AdminGoodsPage'
 import MyCollectsPage from './pages/user/MyCollectsPage'
 import AdminCollectPage from './pages/admin/AdminCollectPage'
+import MyAddressesPage from './pages/user/MyAddressesPage'
+import AdminAddressPage from './pages/admin/AdminAddressPage'
+import MyGoodsDetailPage from './pages/user/MyGoodsDetailPage'
+import AdminGoodsDetailPage from './pages/admin/AdminGoodsDetailPage'
+import ProfilePage from './pages/user/ProfilePage'
 
 export default function App() {
   return (
@@ -40,13 +45,10 @@ export default function App() {
           />
 
           <Route
-            path="/user/profile"
+            path="user/profile"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="Profile"
-                  description="User profile editing will be implemented later."
-                />
+                <ProfilePage />
               </RequireLogin>
             }
           />
@@ -73,6 +75,15 @@ export default function App() {
           />
 
           <Route
+            path="/user/goods/:id"
+            element={
+              <RequireLogin>
+                <MyGoodsDetailPage />
+              </RequireLogin>
+            }
+          />
+
+          <Route
             path="/user/collects"
             element={
               <RequireLogin>
@@ -85,10 +96,7 @@ export default function App() {
             path="/user/addresses"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="My Addresses"
-                  description="Address management will be implemented later."
-                />
+                <MyAddressesPage />
               </RequireLogin>
             }
           />
@@ -174,17 +182,11 @@ export default function App() {
 
           <Route path="goods" element={<AdminGoodsPage />} />
 
+          <Route path="goods/:id" element={<AdminGoodsDetailPage />} />
+
           <Route path="collects" element={<AdminCollectPage />} />
 
-          <Route
-            path="addresses"
-            element={
-              <PlaceholderPage
-                title="Address Management"
-                description="Address records will be implemented later."
-              />
-            }
-          />
+          <Route path="addresses" element={<AdminAddressPage />} />
 
           <Route
             path="orders"

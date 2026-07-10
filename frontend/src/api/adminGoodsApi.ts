@@ -24,3 +24,8 @@ export async function updateAdminGoodsStatus(id: number, data: GoodsStatusUpdate
   const result = await request.put<unknown, Result<Goods>>(`/api/admin/goods/${id}/status`, data)
   return unwrapResult(result)
 }
+
+export async function getAdminGoodsDetail(id: number) {
+  const result = await request.get<unknown, Result<Goods>>(`/api/admin/goods/${id}`)
+  return unwrapResult(result)
+}

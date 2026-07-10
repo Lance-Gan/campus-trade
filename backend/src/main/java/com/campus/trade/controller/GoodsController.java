@@ -35,6 +35,11 @@ public class GoodsController {
         return Result.success(goodsService.listMyGoods());
     }
 
+    @GetMapping("/my/{id}")
+    public Result<GoodsResponse> getMyGoodsDetail(@PathVariable Long id) {
+        return Result.success(goodsService.getMyGoodsDetail(id));
+    }
+
     @GetMapping("/{id}")
     public Result<GoodsResponse> get(@PathVariable Long id) {
         return Result.success(goodsService.getPublicGoodsDetail(id));

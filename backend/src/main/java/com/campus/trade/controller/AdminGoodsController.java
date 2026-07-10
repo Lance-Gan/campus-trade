@@ -34,4 +34,9 @@ public class AdminGoodsController {
     ) {
         return Result.success(goodsService.updateGoodsStatusForAdmin(id, request.status()));
     }
+
+    @GetMapping("/{id}")
+    public Result<GoodsResponse> get(@PathVariable Long id) {
+        return Result.success(goodsService.getGoodsDetailForAdmin(id));
+    }
 }

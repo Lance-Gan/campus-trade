@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelCollect, checkCollected, collectGoods } from '../../api/collectApi'
 import { getErrorMessage } from '../../api/result'
 import { isLoggedIn } from '../../utils/auth'
+import BackButton from '../../components/BackButton'
 
 function getStatusColor(status: GoodsStatus) {
   switch (status) {
@@ -115,9 +116,7 @@ export default function GoodsDetailPage() {
 
   return (
     <Stack spacing={3}>
-      <Button sx={{ alignSelf: 'flex-start' }} onClick={() => navigate('/goods')}>
-        Back to Goods
-      </Button>
+      <BackButton fallbackPath="/goods" />
 
       <Paper sx={{ p: 4 }}>
         <Box

@@ -16,6 +16,7 @@ import { formatDateTime } from '../../utils/format'
 import { Button, MenuItem, TextField } from '@mui/material'
 import { useState } from 'react'
 import { getCategories } from '../../api/categoryApi'
+import { useNavigate } from 'react-router-dom'
 
 export default function AdminCollectPage() {
   const {
@@ -31,6 +32,10 @@ export default function AdminCollectPage() {
 
   const [categoryId, setCategoryId] = useState(0)
 
+  const [keyword, setKeyword] = useState('')
+
+  const navigate = useNavigate()
+
   const { data: categoryResult } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
@@ -38,9 +43,18 @@ export default function AdminCollectPage() {
 
   const categories = categoryResult?.data ?? []
 
-  const filteredCollects = categoryId > 0
-  ? collects.filter((item) => item.categoryId === categoryId)
-  : collects
+  const normalizedKeyword = keyword.trim().toLowerCase()
+
+  const filteredCollects = collects.filter((item) => {
+    const matchesCategory = categoryId > 0 ? item.categoryId === categoryId : true
+
+    const matchesKeyword = normalizedKeyword
+      ? item.goodsTitle.toLowerCase().includes(normalizedKeyword) ||
+        item.username.toLowerCase().includes(normalizedKeyword)
+      : true
+
+    return matchesCategory && matchesKeyword
+})
 
   return (
     <Stack spacing={3}>
@@ -72,7 +86,21 @@ export default function AdminCollectPage() {
                 ))}
             </TextField>
 
-            <Button variant="outlined" onClick={() => setCategoryId(0)}>
+            <TextField
+                label="Search"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="Search goods or user"
+                sx={{ minWidth: 260 }}
+            />
+
+            <Button
+                variant="outlined"
+                onClick={() => {
+                    setCategoryId(0)
+                    setKeyword('')
+                }}
+            >
                 Reset
             </Button>
         </Stack>
@@ -101,19 +129,14 @@ export default function AdminCollectPage() {
 
                   <TableCell>
                     <Button
-                        variant="text"
-                        sx={{ textTransform: 'none' }}
-                        disabled={item.goodsStatus !== 'ON_SALE'}
-                        onClick={() => window.open(`/goods/${item.goodsId}`, '_blank')}
+                    variant="text"
+                    sx={{ textTransform: 'none' }}
+                    onClick={() => navigate(`/admin/goods/${item.goodsId}`)}
                     >
-                        {item.goodsTitle}
+                    {item.goodsTitle}
                     </Button>
-
-                    <Typography variant="body2" color="text.secondary">
-                        {item.categoryName}
-                    </Typography>
                   </TableCell>
-                  
+
                   <TableCell>{item.goodsStatus}</TableCell>
                   <TableCell>{formatDateTime(item.createdAt)}</TableCell>
                 </TableRow>

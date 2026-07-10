@@ -87,3 +87,8 @@ export async function deleteGoods(id: number) {
   const result = await request.delete<unknown, Result<null>>(`/api/goods/${id}`)
   return unwrapResult(result)
 }
+
+export async function getMyGoodsDetail(id: number) {
+  const result = await request.get<unknown, Result<Goods>>(`/api/goods/my/${id}`)
+  return unwrapResult(result)
+}

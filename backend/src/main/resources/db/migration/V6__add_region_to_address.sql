@@ -1,0 +1,2 @@
+ALTER TABLE address
+    ADD COLUMN region VARCHAR(120) NOT NULL DEFAULT '';

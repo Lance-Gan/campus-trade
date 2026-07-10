@@ -170,13 +170,9 @@ public class GoodsService {
         Goods goods = findGoodsOrThrow(id);
         ensureOwner(goods, currentUser);
 
-        if (goods.getStatus() == GoodsStatus.SOLD) {
-            throw new IllegalStateException("Sold goods cannot be deleted.");
-        }
-
         goods.setSellerHidden(true);
 
-        if (goods.getStatus() != GoodsStatus.ADMIN_REMOVED) {
+        if (goods.getStatus() != GoodsStatus.ADMIN_REMOVED && goods.getStatus() != GoodsStatus.SOLD) {
             goods.setStatus(GoodsStatus.DELETED);
         }
 
@@ -280,6 +276,28 @@ public class GoodsService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    public GoodsResponse getMyGoodsDetail(Long id) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can view their own goods detail.");
+        }
+
+        Goods goods = findGoodsOrThrow(id);
+        ensureOwner(goods, currentUser);
+
+        if (Boolean.TRUE.equals(goods.getSellerHidden())) {
+            throw new IllegalArgumentException("Goods not found.");
+        }
+
+        return toResponse(goods);
+    }
+
+    public GoodsResponse getGoodsDetailForAdmin(Long id) {
+        Goods goods = findGoodsOrThrow(id);
+        return toResponse(goods);
     }
 
     private GoodsResponse toResponse(Goods goods) {

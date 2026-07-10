@@ -25,6 +25,7 @@ import { getCategories } from '../../api/categoryApi'
 import type { GoodsStatus } from '../../api/goodsApi'
 import { getErrorMessage } from '../../api/result'
 import { formatDateTime } from '../../utils/format'
+import { useNavigate } from 'react-router-dom'
 
 const statusOptions: GoodsStatus[] = [
   'PENDING',
@@ -63,6 +64,7 @@ export default function AdminGoodsPage() {
   const [categoryIdInput, setCategoryIdInput] = useState(0)
   const [statusInput, setStatusInput] = useState('ALL')
   const [query, setQuery] = useState<AdminGoodsQuery>({})
+  const navigate = useNavigate()
 
   const {
     data: goods,
@@ -79,6 +81,7 @@ export default function AdminGoodsPage() {
   })
 
   const categories = categoryResult?.data ?? []
+
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: GoodsStatus }) =>
@@ -235,11 +238,7 @@ export default function AdminGoodsPage() {
                     <Button
                         variant="text"
                         sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
-                        onClick={() => {
-                        if (item.status === 'ON_SALE') {
-                            window.open(`/goods/${item.id}`, '_blank')
-                        }
-                        }}
+                        onClick={() => navigate(`/admin/goods/${item.id}`)}
                     >
                         {item.title}
                     </Button>
@@ -248,7 +247,7 @@ export default function AdminGoodsPage() {
                         Views: {item.viewCount} · Collects: {item.collectCount}
                     </Typography>
                   </TableCell>
-                  
+
                   <TableCell>{item.sellerName}</TableCell>
                   <TableCell>{item.categoryName}</TableCell>
                   <TableCell>${item.price}</TableCell>

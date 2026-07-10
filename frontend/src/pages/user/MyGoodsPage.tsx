@@ -284,19 +284,32 @@ export default function MyGoodsPage() {
                             component="img"
                             src={item.mainImage || 'https://placehold.co/120x80?text=No+Image'}
                             alt={item.title}
+                            onClick={() => navigate(`/user/goods/${item.id}`)}
                             sx={{
-                            width: 96,
-                            height: 64,
-                            objectFit: 'cover',
-                            borderRadius: 1,
-                            }}
+                                width: 96,
+                                height: 64,
+                                objectFit: 'cover',
+                                borderRadius: 1,
+                                cursor: 'pointer',
+                          }}
                         />
                         </TableCell>
 
                         <TableCell>
-                        <Typography sx={{ fontWeight: 'bold' }} noWrap>
+                        <Typography
+                            sx={{
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                '&:hover': {
+                                textDecoration: 'underline',
+                                },
+                            }}
+                            noWrap
+                            onClick={() => navigate(`/user/goods/${item.id}`)}
+                        >
                             {item.title}
                         </Typography>
+
                         <Typography variant="body2" color="text.secondary">
 
                             {item.categoryName}
@@ -351,17 +364,6 @@ export default function MyGoodsPage() {
                   open={Boolean(menuAnchorEl)}
                   onClose={closeActionMenu}
                 >
-                  <MenuItem
-                    disabled={!selectedGoods || selectedGoods.status !== 'ON_SALE'}
-                    onClick={() => {
-                    if (selectedGoods) {
-                        navigate(`/goods/${selectedGoods.id}`)
-                    }
-                    closeActionMenu()
-                    }}
-                  >
-                    View
-                  </MenuItem>
 
                   <MenuItem
                     disabled={
