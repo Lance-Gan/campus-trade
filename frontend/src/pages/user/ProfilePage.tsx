@@ -96,6 +96,39 @@ export default function ProfilePage() {
             </Button>
           </CardContent>
         </Card>
+
+        <Card sx={{ flex: 1 }}>
+            <CardContent>
+
+            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
+                Purchases
+            </Typography>
+
+            <Typography color="text.secondary" sx={{ mb: 2 }}>
+                View the orders you have placed.
+            </Typography>
+
+            <Button variant="contained" onClick={() => navigate('/user/orders/buy')}>
+                Open Purchases
+            </Button>
+            </CardContent>
+        </Card>
+
+        <Card sx={{ flex: 1 }}>
+            <CardContent>
+            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
+                Sales
+            </Typography>
+
+            <Typography color="text.secondary" sx={{ mb: 2 }}>
+                View the orders from buyers.
+            </Typography>
+
+            <Button variant="contained" onClick={() => navigate('/user/orders/sell')}>
+                Open Sales
+            </Button>
+            </CardContent>
+        </Card>
       </Stack>
     </Stack>
   )

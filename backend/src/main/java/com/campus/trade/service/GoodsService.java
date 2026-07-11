@@ -172,13 +172,16 @@ public class GoodsService {
 
         goods.setSellerHidden(true);
 
-        if (goods.getStatus() != GoodsStatus.ADMIN_REMOVED && goods.getStatus() != GoodsStatus.SOLD) {
+        if (
+                goods.getStatus() != GoodsStatus.ADMIN_REMOVED &&
+                        goods.getStatus() != GoodsStatus.SOLD &&
+                        goods.getStatus() != GoodsStatus.RESERVED
+        ) {
             goods.setStatus(GoodsStatus.DELETED);
         }
 
         goodsRepository.save(goods);
     }
-
     @Transactional
     public GoodsResponse updateGoodsStatusForAdmin(Long id, GoodsStatus status) {
         Goods goods = findGoodsOrThrow(id);

@@ -4,7 +4,7 @@ import { Box, IconButton, Paper, Stack, Typography } from '@mui/material'
 import { useEffect, useMemo, useState } from 'react'
 import type { Banner } from '../api/bannerApi'
 
-const BANNER_AUTO_PLAY_INTERVAL_MS = 15000
+const BANNER_AUTO_PLAY_INTERVAL_MS = 10000
 
 type HomeBannerCarouselProps = {
   banners: Banner[]

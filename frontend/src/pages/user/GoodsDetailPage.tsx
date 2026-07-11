@@ -15,8 +15,12 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelCollect, checkCollected, collectGoods } from '../../api/collectApi'
 import { getErrorMessage } from '../../api/result'
-import { isLoggedIn } from '../../utils/auth'
+import { getUser, isLoggedIn } from '../../utils/auth'
 import BackButton from '../../components/BackButton'
+import { useState } from 'react'
+import ImagePreviewDialog from '../../components/ImagePreviewDialog'
+
+
 
 function getStatusColor(status: GoodsStatus) {
   switch (status) {
@@ -55,6 +59,8 @@ function getStatusLabel(status: GoodsStatus) {
 export default function GoodsDetailPage() {
   const navigate = useNavigate()
   const params = useParams()
+  const [imagePreviewOpen, setImagePreviewOpen] = useState(false)
+  const currentUser = getUser()
 
   const goodsId = Number(params.id)
   const queryClient = useQueryClient()
@@ -114,6 +120,11 @@ export default function GoodsDetailPage() {
     return <Alert severity="error">Failed to load goods detail.</Alert>
   }
 
+  const isSeller = currentUser?.userId === data.sellerId
+  const canBuy =
+    data.status === 'ON_SALE' &&
+    !isSeller
+
   return (
     <Stack spacing={3}>
       <BackButton fallbackPath="/goods" />
@@ -128,13 +139,15 @@ export default function GoodsDetailPage() {
         >
           <Box
             component="img"
-            src={data.mainImage || 'https://placehold.co/800x600?text=No+Image'}
+            src={data.mainImage || 'https://placehold.co/900x500?text=No+Image'}
             alt={data.title}
+            onClick={() => setImagePreviewOpen(true)}
             sx={{
-              width: '100%',
-              maxHeight: 480,
-              objectFit: 'cover',
-              borderRadius: 2,
+                width: '100%',
+                maxHeight: 420,
+                objectFit: 'cover',
+                borderRadius: 2,
+                cursor: 'zoom-in',
             }}
           />
 
@@ -199,6 +212,22 @@ export default function GoodsDetailPage() {
               >
                 {collected ? 'Collected' : 'Collect'}
               </Button>
+                {canBuy && (
+                  <Button
+                    variant="contained"
+                    size="large"
+                    onClick={() => {
+                    if (!isLoggedIn()) {
+                        navigate('/login')
+                        return
+                    }
+
+                    navigate(`/orders/confirm/${data.id}`)
+                    }}
+                  >
+                    Buy Now
+                  </Button>
+                )}
             </Stack>
 
             <Typography variant="body2" color="text.secondary">
@@ -217,6 +246,12 @@ export default function GoodsDetailPage() {
           {data.description || 'No description.'}
         </Typography>
       </Paper>
+      <ImagePreviewDialog
+        open={imagePreviewOpen}
+        imageUrl={data.mainImage || 'https://placehold.co/900x500?text=No+Image'}
+        alt={data.title}
+        onClose={() => setImagePreviewOpen(false)}
+        />
     </Stack>
   )
 }

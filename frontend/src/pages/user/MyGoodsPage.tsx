@@ -49,12 +49,14 @@ const defaultValues: GoodsFormValues = {
   mainImage: '',
 }
 
-function getStatusColor(status: GoodsStatus) {
+function getStatusColor(
+  status: GoodsStatus
+): 'success' | 'warning' | 'error' | 'info' | 'default' {
   if (status === 'ON_SALE') {
     return 'success'
   }
 
-  if (status === 'PENDING') {
+  if (status === 'PENDING' || status === 'RESERVED') {
     return 'warning'
   }
 
@@ -409,17 +411,17 @@ export default function MyGoodsPage() {
                   </MenuItem>
 
                   <MenuItem
-                    disabled={!selectedGoods || selectedGoods.status === 'SOLD'}
+                    disabled={!selectedGoods}
                     onClick={() => {
                         if (selectedGoods) {
                         handleDelete(selectedGoods)
                         }
+
                         closeActionMenu()
                     }}
-                    sx={{ color: 'error.main' }}
-                    >
+                  >
                     Delete
-                    </MenuItem>
+                  </MenuItem>
                 </Menu>
             </>
         )}

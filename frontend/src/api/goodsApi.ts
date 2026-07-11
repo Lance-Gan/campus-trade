@@ -4,6 +4,7 @@ import { unwrapResult, type Result } from './result'
 export type GoodsStatus =
   | 'PENDING'
   | 'ON_SALE'
+  | 'RESERVED'
   | 'SOLD'
   | 'OFF_SHELF'
   | 'REJECTED'

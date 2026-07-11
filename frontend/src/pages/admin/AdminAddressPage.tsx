@@ -13,6 +13,13 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { getAdminAddresses } from '../../api/addressApi'
 import { formatDateTime } from '../../utils/format'
+import { useState } from 'react'
+import SearchBar from '../../components/SearchBar'
+import {
+  addressSearchOptions,
+  matchesAddressSearch,
+  type AddressSearchField,
+} from '../../utils/addressSearch'
 
 export default function AdminAddressPage() {
   const {
@@ -25,6 +32,11 @@ export default function AdminAddressPage() {
   })
 
   const addresses = data ?? []
+  const [searchField, setSearchField] = useState<AddressSearchField>('USER')
+  const [keyword, setKeyword] = useState('')
+  const filteredAddresses = addresses.filter((address) =>
+    matchesAddressSearch(address, searchField, keyword)
+)
 
   return (
     <Stack spacing={3}>
@@ -36,6 +48,18 @@ export default function AdminAddressPage() {
         <Typography color="text.secondary">
           View user address records across the marketplace.
         </Typography>
+        <SearchBar
+        field={searchField}
+        keyword={keyword}
+        options={addressSearchOptions}
+        placeholder="Enter address keyword"
+        onFieldChange={setSearchField}
+        onKeywordChange={setKeyword}
+        onReset={() => {
+            setSearchField('USER')
+            setKeyword('')
+        }}
+        />
       </Box>
 
       <Paper sx={{ p: 3 }}>
@@ -58,7 +82,7 @@ export default function AdminAddressPage() {
             </TableHead>
 
             <TableBody>
-                {addresses.map((address) => (
+                {filteredAddresses.map((address) => (
                     <TableRow key={address.id}>
                     <TableCell>{address.id}</TableCell>
                     <TableCell>{address.username}</TableCell>
@@ -88,7 +112,7 @@ export default function AdminAddressPage() {
                     <TableCell>{formatDateTime(address.updatedAt)}</TableCell>
                     </TableRow>
                 ))}
-              {addresses.length === 0 && (
+              {filteredAddresses.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7}>
                     <Typography color="text.secondary">

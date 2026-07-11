@@ -37,16 +37,18 @@ const statusOptions: GoodsStatus[] = [
   'DELETED',
 ]
 
-function getStatusColor(status: GoodsStatus) {
+function getStatusColor(
+  status: GoodsStatus
+): 'success' | 'warning' | 'error' | 'info' | 'default' {
   if (status === 'ON_SALE') {
     return 'success'
   }
 
-  if (status === 'PENDING') {
+  if (status === 'PENDING' || status === 'RESERVED') {
     return 'warning'
   }
 
-  if (status === 'REJECTED') {
+  if (status === 'REJECTED' || status === 'ADMIN_REMOVED') {
     return 'error'
   }
 

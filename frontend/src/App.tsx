@@ -25,6 +25,12 @@ import AdminAddressPage from './pages/admin/AdminAddressPage'
 import MyGoodsDetailPage from './pages/user/MyGoodsDetailPage'
 import AdminGoodsDetailPage from './pages/admin/AdminGoodsDetailPage'
 import ProfilePage from './pages/user/ProfilePage'
+import OrderConfirmPage from './pages/user/OrderConfirmPage'
+import BuyOrdersPage from './pages/user/BuyOrdersPage'
+import SellOrdersPage from './pages/user/SellOrdersPage'
+import AdminOrderPage from './pages/admin/AdminOrderPage'
+import OrderDetailPage from './pages/user/OrderDetailPage'
+import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage'
 
 export default function App() {
   return (
@@ -102,13 +108,19 @@ export default function App() {
           />
 
           <Route
+            path="/orders/confirm/:goodsId"
+            element={
+              <RequireLogin>
+                <OrderConfirmPage />
+              </RequireLogin>
+            }
+          />
+
+          <Route
             path="/user/orders/buy"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="Bought Orders"
-                  description="Buyer order list will be implemented later."
-                />
+                <BuyOrdersPage />
               </RequireLogin>
             }
           />
@@ -117,10 +129,16 @@ export default function App() {
             path="/user/orders/sell"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="Sold Orders"
-                  description="Seller order list will be implemented later."
-                />
+                <SellOrdersPage />
+              </RequireLogin>
+            }
+          />
+
+          <Route
+            path="/user/orders/:id"
+            element={
+              <RequireLogin>
+                <OrderDetailPage />
               </RequireLogin>
             }
           />
@@ -188,15 +206,9 @@ export default function App() {
 
           <Route path="addresses" element={<AdminAddressPage />} />
 
-          <Route
-            path="orders"
-            element={
-              <PlaceholderPage
-                title="Order Management"
-                description="Order management will be implemented later."
-              />
-            }
-          />
+          <Route path="orders" element={<AdminOrderPage />} />
+          
+          <Route path="orders/:id" element={<AdminOrderDetailPage />} />
 
           <Route
             path="chats"

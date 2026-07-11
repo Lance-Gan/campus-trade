@@ -11,10 +11,13 @@ import { useParams } from 'react-router-dom'
 import { getMyGoodsDetail } from '../../api/goodsApi'
 import BackButton from '../../components/BackButton'
 import { formatDateTime } from '../../utils/format'
+import { useState } from 'react'
+import ImagePreviewDialog from '../../components/ImagePreviewDialog'
 
 export default function MyGoodsDetailPage() {
   const { id } = useParams()
   const goodsId = Number(id)
+  const [imagePreviewOpen, setImagePreviewOpen] = useState(false)
 
   const {
     data,
@@ -44,11 +47,13 @@ export default function MyGoodsDetailPage() {
             component="img"
             src={data.mainImage || 'https://placehold.co/900x500?text=No+Image'}
             alt={data.title}
+            onClick={() => setImagePreviewOpen(true)}
             sx={{
-              width: '100%',
-              maxHeight: 420,
-              objectFit: 'cover',
-              borderRadius: 2,
+                width: '100%',
+                maxHeight: 420,
+                objectFit: 'cover',
+                borderRadius: 2,
+                cursor: 'zoom-in',
             }}
           />
 
@@ -85,6 +90,13 @@ export default function MyGoodsDetailPage() {
           </Typography>
         </Stack>
       </Paper>
+
+      <ImagePreviewDialog
+        open={imagePreviewOpen}
+        imageUrl={data.mainImage || 'https://placehold.co/900x500?text=No+Image'}
+        alt={data.title}
+        onClose={() => setImagePreviewOpen(false)}
+      />
     </Stack>
   )
 }
