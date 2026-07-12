@@ -1,0 +1,228 @@
+package com.campus.trade.service;
+
+import com.campus.trade.dto.ChatMessageRequest;
+import com.campus.trade.dto.ChatMessageResponse;
+import com.campus.trade.dto.ChatSessionResponse;
+import com.campus.trade.entity.ChatMessage;
+import com.campus.trade.entity.Goods;
+import com.campus.trade.entity.SysUser;
+import com.campus.trade.enums.ChatMessageType;
+import com.campus.trade.enums.ChatReadStatus;
+import com.campus.trade.enums.Role;
+import com.campus.trade.repository.ChatMessageRepository;
+import com.campus.trade.repository.GoodsRepository;
+import com.campus.trade.repository.SysUserRepository;
+import com.campus.trade.security.CurrentUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class ChatService {
+
+    private final ChatMessageRepository chatMessageRepository;
+    private final SysUserRepository sysUserRepository;
+    private final GoodsRepository goodsRepository;
+
+    public List<ChatSessionResponse> listSessions() {
+        CurrentUser currentUser = getCurrentUser();
+
+        List<ChatMessage> messages = chatMessageRepository.findAllForUser(currentUser.id());
+
+        Map<SessionKey, ChatMessage> latestMessageMap = new LinkedHashMap<>();
+
+        for (ChatMessage message : messages) {
+            Long targetUserId = message.getSenderId().equals(currentUser.id())
+                    ? message.getReceiverId()
+                    : message.getSenderId();
+
+            SessionKey key = new SessionKey(targetUserId, message.getGoodsId());
+            latestMessageMap.putIfAbsent(key, message);
+        }
+
+        return latestMessageMap.entrySet()
+                .stream()
+                .map(entry -> toSessionResponse(currentUser.id(), entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Transactional
+    public ChatMessageResponse sendMessage(ChatMessageRequest request) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.id().equals(request.receiverId())) {
+            throw new IllegalArgumentException("You cannot send messages to yourself.");
+        }
+
+        SysUser receiver = sysUserRepository.findById(request.receiverId())
+                .orElseThrow(() -> new IllegalArgumentException("Receiver not found."));
+
+        validateMessage(request);
+
+        if (request.goodsId() != null && !goodsRepository.existsById(request.goodsId())) {
+            throw new IllegalArgumentException("Goods not found.");
+        }
+
+        ChatMessage message = new ChatMessage();
+        message.setSenderId(currentUser.id());
+        message.setReceiverId(receiver.getId());
+        message.setGoodsId(request.goodsId());
+        message.setContent(request.content() == null ? "" : request.content().trim());
+        message.setMessageType(request.messageType());
+        message.setImageUrl(request.imageUrl() == null ? "" : request.imageUrl().trim());
+        message.setReadStatus(ChatReadStatus.UNREAD);
+
+        ChatMessage savedMessage = chatMessageRepository.save(message);
+        return toMessageResponse(savedMessage, currentUser.id());
+    }
+
+    @Transactional
+    public List<ChatMessageResponse> getHistory(Long targetUserId, Long goodsId) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (!sysUserRepository.existsById(targetUserId)) {
+            throw new IllegalArgumentException("Target user not found.");
+        }
+
+        chatMessageRepository.markConversationAsRead(
+                currentUser.id(),
+                targetUserId,
+                goodsId,
+                ChatReadStatus.READ,
+                ChatReadStatus.UNREAD
+        );
+
+        return chatMessageRepository.findConversation(currentUser.id(), targetUserId, goodsId)
+                .stream()
+                .map(message -> toMessageResponse(message, currentUser.id()))
+                .toList();
+    }
+
+    @Transactional
+    public void markAsRead(Long targetUserId, Long goodsId) {
+        CurrentUser currentUser = getCurrentUser();
+
+        chatMessageRepository.markConversationAsRead(
+                currentUser.id(),
+                targetUserId,
+                goodsId,
+                ChatReadStatus.READ,
+                ChatReadStatus.UNREAD
+        );
+    }
+
+    public long countUnreadMessages() {
+        CurrentUser currentUser = getCurrentUser();
+        return chatMessageRepository.countByReceiverIdAndReadStatus(
+                currentUser.id(),
+                ChatReadStatus.UNREAD
+        );
+    }
+
+    private void validateMessage(ChatMessageRequest request) {
+        if (request.messageType() == ChatMessageType.TEXT) {
+            if (request.content() == null || request.content().trim().isBlank()) {
+                throw new IllegalArgumentException("Message content is required.");
+            }
+        }
+
+        if (request.messageType() == ChatMessageType.IMAGE) {
+            if (request.imageUrl() == null || request.imageUrl().trim().isBlank()) {
+                throw new IllegalArgumentException("Image URL is required.");
+            }
+        }
+    }
+
+    private ChatSessionResponse toSessionResponse(
+            Long currentUserId,
+            SessionKey key,
+            ChatMessage latestMessage
+    ) {
+        String targetUsername = getUserDisplayName(key.targetUserId());
+        String goodsTitle = getGoodsTitle(key.goodsId());
+
+        long unreadCount = chatMessageRepository.countUnreadInConversation(
+                currentUserId,
+                key.targetUserId(),
+                key.goodsId(),
+                ChatReadStatus.UNREAD
+        );
+
+        String lastMessage = latestMessage.getMessageType() == ChatMessageType.IMAGE
+                ? "Image message"
+                : latestMessage.getContent();
+
+        return new ChatSessionResponse(
+                key.targetUserId(),
+                targetUsername,
+                key.goodsId(),
+                goodsTitle,
+                lastMessage,
+                latestMessage.getMessageType(),
+                unreadCount,
+                latestMessage.getCreatedAt()
+        );
+    }
+
+    private ChatMessageResponse toMessageResponse(ChatMessage message, Long currentUserId) {
+        return new ChatMessageResponse(
+                message.getId(),
+                message.getSenderId(),
+                getUserDisplayName(message.getSenderId()),
+                message.getReceiverId(),
+                getUserDisplayName(message.getReceiverId()),
+                message.getGoodsId(),
+                getGoodsTitle(message.getGoodsId()),
+                message.getMessageType(),
+                message.getContent(),
+                message.getImageUrl(),
+                message.getReadStatus(),
+                message.getSenderId().equals(currentUserId),
+                message.getCreatedAt()
+        );
+    }
+
+    private String getUserDisplayName(Long userId) {
+        return sysUserRepository.findById(userId)
+                .map(user -> {
+                    if (user.getNickname() != null && !user.getNickname().isBlank()) {
+                        return user.getNickname();
+                    }
+
+                    return user.getUsername();
+                })
+                .orElse("-");
+    }
+
+    private String getGoodsTitle(Long goodsId) {
+        if (goodsId == null) {
+            return "";
+        }
+
+        return goodsRepository.findById(goodsId)
+                .map(Goods::getTitle)
+                .orElse("-");
+    }
+
+    private CurrentUser getCurrentUser() {
+        Object principal = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        if (principal instanceof CurrentUser currentUser && currentUser.role() == Role.USER) {
+            return currentUser;
+        }
+
+        throw new IllegalArgumentException("Only users can use chat.");
+    }
+
+    private record SessionKey(Long targetUserId, Long goodsId) {
+    }
+}

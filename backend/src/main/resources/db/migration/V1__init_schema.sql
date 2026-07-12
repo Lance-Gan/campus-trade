@@ -106,19 +106,3 @@ CREATE TABLE orders (
                         CONSTRAINT fk_orders_seller FOREIGN KEY (seller_id) REFERENCES sys_user(id),
                         CONSTRAINT fk_orders_address FOREIGN KEY (address_id) REFERENCES address(id)
 );
-
-CREATE TABLE chat_message (
-                              id BIGINT PRIMARY KEY AUTO_INCREMENT,
-                              sender_id BIGINT NOT NULL,
-                              receiver_id BIGINT NOT NULL,
-                              goods_id BIGINT,
-                              content TEXT,
-                              message_type VARCHAR(30) NOT NULL DEFAULT 'TEXT',
-                              image_url VARCHAR(500),
-                              read_status VARCHAR(30) NOT NULL DEFAULT 'UNREAD',
-                              created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-                              CONSTRAINT fk_chat_sender FOREIGN KEY (sender_id) REFERENCES sys_user(id),
-                              CONSTRAINT fk_chat_receiver FOREIGN KEY (receiver_id) REFERENCES sys_user(id),
-                              CONSTRAINT fk_chat_goods FOREIGN KEY (goods_id) REFERENCES goods(id)
-);

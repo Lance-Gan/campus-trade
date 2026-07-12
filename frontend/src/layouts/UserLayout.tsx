@@ -9,6 +9,9 @@ import {
 } from '@mui/material'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { clearLoginInfo, getUser, isAdmin, isLoggedIn } from '../utils/auth'
+import { Badge } from '@mui/material'
+import { useQuery } from '@tanstack/react-query'
+import { getUnreadChatCount } from '../api/chatApi'
 
 export default function UserLayout() {
   const navigate = useNavigate()
@@ -19,6 +22,13 @@ export default function UserLayout() {
     navigate('/')
     window.location.reload()
   }
+  const unreadChatQuery = useQuery({
+  queryKey: ['unreadChatCount'],
+  queryFn: getUnreadChatCount,
+  enabled: isLoggedIn() && !isAdmin(),
+})
+
+  const unreadChatCount = unreadChatQuery.data ?? 0
 
   return (
     <Box>
@@ -49,8 +59,27 @@ export default function UserLayout() {
               Publish
             </Button>
 
-            <Button color="inherit" onClick={() => navigate('/chat')}>
-              Chat
+            <Button
+              color="inherit"
+              onClick={() => navigate('/chat')}
+              aria-label={
+                unreadChatCount > 0
+                  ? `Chat, ${unreadChatCount} unread messages`
+                  : 'Chat'
+              }
+            >
+              <Badge
+                color="error"
+                variant="dot"
+                invisible={unreadChatCount === 0}
+                overlap="rectangular"
+                anchorOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+              >
+                Chat
+              </Badge>
             </Button>
           </Stack>
 

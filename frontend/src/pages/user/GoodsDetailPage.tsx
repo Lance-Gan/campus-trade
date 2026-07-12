@@ -199,9 +199,22 @@ export default function GoodsDetailPage() {
             )}
 
             <Stack direction="row" spacing={2}>
-              <Button variant="contained" size="large" disabled>
-                Contact Seller
-              </Button>
+              {!isSeller && (
+                <Button
+                    variant="outlined"
+                    size="large"
+                    onClick={() => {
+                    if (!isLoggedIn()) {
+                        navigate('/login')
+                        return
+                    }
+
+                    navigate(`/chat?targetUserId=${data.sellerId}&goodsId=${data.id}`)
+                    }}
+                >
+                    Contact Seller
+                </Button>
+                )}
 
               <Button
                 variant={collected ? 'contained' : 'outlined'}

@@ -1,0 +1,15 @@
+info:
+  name: 用户 A 给用户 B 发送消息
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: http://localhost:8080/api/chat/messages
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

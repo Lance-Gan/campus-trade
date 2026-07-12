@@ -31,6 +31,7 @@ import SellOrdersPage from './pages/user/SellOrdersPage'
 import AdminOrderPage from './pages/admin/AdminOrderPage'
 import OrderDetailPage from './pages/user/OrderDetailPage'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage'
+import ChatPage from './pages/user/ChatPage'
 
 export default function App() {
   return (
@@ -147,10 +148,7 @@ export default function App() {
             path="/chat"
             element={
               <RequireLogin>
-                <PlaceholderPage
-                  title="Chat"
-                  description="Realtime chat will be implemented later with WebSocket."
-                />
+                <ChatPage />
               </RequireLogin>
             }
           />
@@ -207,7 +205,7 @@ export default function App() {
           <Route path="addresses" element={<AdminAddressPage />} />
 
           <Route path="orders" element={<AdminOrderPage />} />
-          
+
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
 
           <Route

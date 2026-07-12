@@ -4,6 +4,7 @@ import {
   Chip,
   Paper,
   Stack,
+  Button,
   Typography,
 } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -94,7 +95,7 @@ export default function OrderDetailPage() {
 
   const isBuyer = user?.userId === data.buyerId
   const isSeller = user?.userId === data.sellerId
-  
+
   const actionError =
     sellerConfirmMutation.error ||
     sellerDeliverMutation.error ||
@@ -179,6 +180,16 @@ export default function OrderDetailPage() {
                 {data.receiverAddress}
             </Typography>
             </Stack>
+
+            <Button
+                variant="outlined"
+                onClick={() => {
+                    const targetUserId = isBuyer ? data.sellerId : data.buyerId
+                    navigate(`/chat?targetUserId=${targetUserId}&goodsId=${data.goodsId}`)
+                }}
+                >
+                {isBuyer ? 'Contact Seller' : 'Contact Buyer'}
+            </Button>
 
             <OrderActionPanel
                 order={data}
