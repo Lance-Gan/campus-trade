@@ -1,4 +1,5 @@
 import { request } from './request'
+import { unwrapResult } from './result'
 
 export type Role = 'USER' | 'ADMIN'
 
@@ -48,4 +49,9 @@ export function loginAdmin(data: LoginRequest) {
 
 export function getMe() {
   return request.get<unknown, Result<MeResponse>>('/api/auth/me')
+}
+
+export async function logoutApi() {
+  const result = await request.post<unknown, Result<null>>('/api/auth/logout')
+  return unwrapResult(result)
 }

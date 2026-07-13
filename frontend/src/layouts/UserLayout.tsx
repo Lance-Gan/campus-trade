@@ -8,29 +8,38 @@ import {
   Typography,
 } from '@mui/material'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { clearLoginInfo, getUser, isAdmin, isLoggedIn } from '../utils/auth'
+import { clearLoginInfo, getUser, isAdmin, isLoggedIn, isUser } from '../utils/auth'
 import { Badge } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { getUnreadChatCount } from '../api/chatApi'
+import ChatSocketProvider from '../components/ChatSocketProvider'
+import { hasUnread } from '../utils/unread'
+import { logoutApi } from '../api/authApi'
 
 export default function UserLayout() {
   const navigate = useNavigate()
   const user = getUser()
 
-  const logout = () => {
-    clearLoginInfo()
-    navigate('/')
-    window.location.reload()
+  const logout = async () => {
+    try {
+      await logoutApi()
+    } finally {
+      clearLoginInfo()
+      navigate('/')
+      window.location.reload()
+    }
   }
+
   const unreadChatQuery = useQuery({
   queryKey: ['unreadChatCount'],
   queryFn: getUnreadChatCount,
-  enabled: isLoggedIn() && !isAdmin(),
+  enabled: isUser(),
 })
 
-  const unreadChatCount = unreadChatQuery.data ?? 0
+const unreadChatCount = unreadChatQuery.data ?? 0
 
   return (
+    <ChatSocketProvider>
     <Box>
       <AppBar position="static" color="default" elevation={1}>
         <Toolbar>
@@ -64,18 +73,29 @@ export default function UserLayout() {
               onClick={() => navigate('/chat')}
               aria-label={
                 unreadChatCount > 0
-                  ? `Chat, ${unreadChatCount} unread messages`
+                  ? `Chat, ${unreadChatCount > 99 ? '99+' : unreadChatCount} unread messages`
                   : 'Chat'
               }
             >
               <Badge
+                badgeContent={unreadChatCount}
+                max={99}
                 color="error"
-                variant="dot"
-                invisible={unreadChatCount === 0}
+                invisible={!hasUnread(unreadChatCount)}
                 overlap="rectangular"
                 anchorOrigin={{
                   vertical: 'top',
                   horizontal: 'right',
+                }}
+                sx={{
+                  '& .MuiBadge-badge': {
+                    minWidth: 16,
+                    height: 16,
+                    fontSize: 10,
+                    padding: '0 4px',
+                    top: 3,
+                    right: -6,
+                  },
                 }}
               >
                 Chat
@@ -159,5 +179,6 @@ export default function UserLayout() {
         </Container>
       </Box>
     </Box>
+    </ChatSocketProvider>
   )
 }

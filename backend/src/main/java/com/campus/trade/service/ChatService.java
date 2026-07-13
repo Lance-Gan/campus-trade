@@ -17,6 +17,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.campus.trade.enums.GoodsStatus;
+import com.campus.trade.dto.ChatContextResponse;
+import com.campus.trade.enums.GoodsStatus;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,31 +58,7 @@ public class ChatService {
     @Transactional
     public ChatMessageResponse sendMessage(ChatMessageRequest request) {
         CurrentUser currentUser = getCurrentUser();
-
-        if (currentUser.id().equals(request.receiverId())) {
-            throw new IllegalArgumentException("You cannot send messages to yourself.");
-        }
-
-        SysUser receiver = sysUserRepository.findById(request.receiverId())
-                .orElseThrow(() -> new IllegalArgumentException("Receiver not found."));
-
-        validateMessage(request);
-
-        if (request.goodsId() != null && !goodsRepository.existsById(request.goodsId())) {
-            throw new IllegalArgumentException("Goods not found.");
-        }
-
-        ChatMessage message = new ChatMessage();
-        message.setSenderId(currentUser.id());
-        message.setReceiverId(receiver.getId());
-        message.setGoodsId(request.goodsId());
-        message.setContent(request.content() == null ? "" : request.content().trim());
-        message.setMessageType(request.messageType());
-        message.setImageUrl(request.imageUrl() == null ? "" : request.imageUrl().trim());
-        message.setReadStatus(ChatReadStatus.UNREAD);
-
-        ChatMessage savedMessage = chatMessageRepository.save(message);
-        return toMessageResponse(savedMessage, currentUser.id());
+        return sendMessage(currentUser, request);
     }
 
     @Transactional
@@ -117,11 +96,79 @@ public class ChatService {
         );
     }
 
+    @Transactional
+    public ChatMessageResponse sendMessage(CurrentUser currentUser, ChatMessageRequest request) {
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can use chat.");
+        }
+
+        if (currentUser.id().equals(request.receiverId())) {
+            throw new IllegalArgumentException("You cannot send messages to yourself.");
+        }
+
+        SysUser receiver = sysUserRepository.findById(request.receiverId())
+                .orElseThrow(() -> new IllegalArgumentException("Receiver not found."));
+
+        validateMessage(request);
+
+        if (request.goodsId() != null && !goodsRepository.existsById(request.goodsId())) {
+            throw new IllegalArgumentException("Goods not found.");
+        }
+
+        ChatMessage message = new ChatMessage();
+        message.setSenderId(currentUser.id());
+        message.setReceiverId(receiver.getId());
+        message.setGoodsId(request.goodsId());
+        message.setContent(request.content() == null ? "" : request.content().trim());
+        message.setMessageType(request.messageType());
+        message.setImageUrl(request.imageUrl() == null ? "" : request.imageUrl().trim());
+        message.setReadStatus(ChatReadStatus.UNREAD);
+
+        ChatMessage savedMessage = chatMessageRepository.save(message);
+        return toMessageResponse(savedMessage, currentUser.id());
+    }
+
     public long countUnreadMessages() {
         CurrentUser currentUser = getCurrentUser();
         return chatMessageRepository.countByReceiverIdAndReadStatus(
                 currentUser.id(),
                 ChatReadStatus.UNREAD
+        );
+    }
+
+    public long countUnreadMessagesForUser(Long userId) {
+        return chatMessageRepository.countByReceiverIdAndReadStatus(
+                userId,
+                ChatReadStatus.UNREAD
+        );
+    }
+
+    public ChatContextResponse getContext(Long targetUserId, Long goodsId) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.id().equals(targetUserId)) {
+            throw new IllegalArgumentException("You cannot chat with yourself.");
+        }
+
+        String targetUsername = sysUserRepository.findById(targetUserId)
+                .map(user -> {
+                    if (user.getNickname() != null && !user.getNickname().isBlank()) {
+                        return user.getNickname();
+                    }
+
+                    return user.getUsername();
+                })
+                .orElseThrow(() -> new IllegalArgumentException("Target user not found."));
+
+        GoodsInfo goodsInfo = getGoodsInfo(goodsId);
+
+        return new ChatContextResponse(
+                targetUserId,
+                targetUsername,
+                goodsId,
+                goodsInfo.title(),
+                goodsInfo.status(),
+                goodsInfo.visible()
         );
     }
 
@@ -145,7 +192,7 @@ public class ChatService {
             ChatMessage latestMessage
     ) {
         String targetUsername = getUserDisplayName(key.targetUserId());
-        String goodsTitle = getGoodsTitle(key.goodsId());
+        GoodsInfo goodsInfo = getGoodsInfo(key.goodsId());
 
         long unreadCount = chatMessageRepository.countUnreadInConversation(
                 currentUserId,
@@ -162,7 +209,9 @@ public class ChatService {
                 key.targetUserId(),
                 targetUsername,
                 key.goodsId(),
-                goodsTitle,
+                goodsInfo.title(),
+                goodsInfo.status(),
+                goodsInfo.visible(),
                 lastMessage,
                 latestMessage.getMessageType(),
                 unreadCount,
@@ -224,5 +273,27 @@ public class ChatService {
     }
 
     private record SessionKey(Long targetUserId, Long goodsId) {
+    }
+
+    private GoodsInfo getGoodsInfo(Long goodsId) {
+        if (goodsId == null) {
+            return new GoodsInfo("", null, false);
+        }
+
+        return goodsRepository.findById(goodsId)
+                .map(goods -> new GoodsInfo(
+                        goods.getTitle(),
+                        goods.getStatus(),
+                        goods.getStatus() == GoodsStatus.ON_SALE &&
+                                !Boolean.TRUE.equals(goods.getSellerHidden())
+                ))
+                .orElse(new GoodsInfo("-", null, false));
+    }
+
+    private record GoodsInfo(
+            String title,
+            GoodsStatus status,
+            Boolean visible
+    ) {
     }
 }

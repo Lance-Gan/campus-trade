@@ -8,6 +8,7 @@ import com.campus.trade.service.ChatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.campus.trade.dto.ChatContextResponse;
 
 import java.util.List;
 
@@ -48,5 +49,13 @@ public class ChatController {
     ) {
         chatService.markAsRead(targetUserId, goodsId);
         return Result.success();
+    }
+
+    @GetMapping("/context")
+    public Result<ChatContextResponse> context(
+            @RequestParam Long targetUserId,
+            @RequestParam(required = false) Long goodsId
+    ) {
+        return Result.success(chatService.getContext(targetUserId, goodsId));
     }
 }

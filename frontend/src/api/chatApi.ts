@@ -1,5 +1,6 @@
 import { request } from './request'
 import { unwrapResult, type Result } from './result'
+import type { GoodsStatus } from './goodsApi'
 
 export type ChatMessageType = 'TEXT' | 'IMAGE'
 export type ChatReadStatus = 'UNREAD' | 'READ'
@@ -9,6 +10,8 @@ export type ChatSession = {
   targetUsername: string
   goodsId: number | null
   goodsTitle: string
+  goodsStatus: GoodsStatus | null
+  goodsVisible: boolean
   lastMessage: string
   lastMessageType: ChatMessageType
   unreadCount: number
@@ -37,6 +40,15 @@ export type ChatMessageFormData = {
   content: string
   messageType: ChatMessageType
   imageUrl: string
+}
+
+export type ChatContext = {
+  targetUserId: number
+  targetUsername: string
+  goodsId: number | null
+  goodsTitle: string
+  goodsStatus: GoodsStatus | null
+  goodsVisible: boolean
 }
 
 export async function getChatSessions() {
@@ -77,6 +89,17 @@ export async function markChatAsRead(targetUserId: number, goodsId?: number | nu
       },
     }
   )
+
+  return unwrapResult(result)
+}
+
+export async function getChatContext(targetUserId: number, goodsId?: number | null) {
+  const result = await request.get<unknown, Result<ChatContext>>('/api/chat/context', {
+    params: {
+      targetUserId,
+      goodsId: goodsId || undefined,
+    },
+  })
 
   return unwrapResult(result)
 }

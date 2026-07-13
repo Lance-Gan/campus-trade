@@ -30,9 +30,13 @@ export function clearLoginInfo() {
 }
 
 export function isLoggedIn() {
-  return Boolean(getToken())
+  return getUser() !== null
 }
 
 export function isAdmin() {
   return getRole() === 'ADMIN'
+}
+
+export function isUser() {
+  return getUser()?.role === 'USER'
 }

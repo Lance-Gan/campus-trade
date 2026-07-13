@@ -4,6 +4,7 @@ import {
   Badge,
   Box,
   Button,
+  Chip,
   Divider,
   List,
   ListItemButton,
@@ -14,37 +15,69 @@ import {
   Typography,
 } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  getChatContext,
   getChatHistory,
   getChatSessions,
-  getUnreadChatCount,
   sendChatMessage,
+  markChatAsRead,
   type ChatSession,
 } from '../../api/chatApi'
 import { getErrorMessage } from '../../api/result'
+import { useChatSocket } from '../../contexts/chatSocketContext'
+import { getUser } from '../../utils/auth'
 import { formatDateTime } from '../../utils/format'
 
-export default function ChatPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
+const NEAR_BOTTOM_DISTANCE = 80
 
-  const initialTargetUserId = Number(searchParams.get('targetUserId') || 0)
-  const initialGoodsId = searchParams.get('goodsId')
-    ? Number(searchParams.get('goodsId'))
+export default function ChatPage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { lastEvent, sendMessageBySocket } = useChatSocket()
+
+  const initialTargetUserId = Number(
+    searchParams.get('targetUserId') ?? 0,
+  )
+
+  const initialGoodsIdParam = searchParams.get('goodsId')
+
+  const initialGoodsId = initialGoodsIdParam
+    ? Number(initialGoodsIdParam)
     : null
 
-  const [selectedTargetUserId, setSelectedTargetUserId] = useState(initialTargetUserId)
-  const [selectedGoodsId, setSelectedGoodsId] = useState<number | null>(initialGoodsId)
-  const [content, setContent] = useState('')
-  const unreadCountQuery = useQuery({
-  queryKey: ['unreadChatCount'],
-  queryFn: getUnreadChatCount,
-})
+  const [selectedTargetUserId, setSelectedTargetUserId] =
+    useState(initialTargetUserId)
 
-const totalUnreadCount = unreadCountQuery.data ?? 0
+  const [selectedGoodsId, setSelectedGoodsId] =
+    useState<number | null>(initialGoodsId)
+
+  const [content, setContent] = useState('')
+  const [newMessageCount, setNewMessageCount] = useState(0)
+
+  const messageListRef = useRef<HTMLDivElement | null>(null)
+  const messageEndRef = useRef<HTMLDivElement | null>(null)
+
+  const selectedTargetUserIdRef = useRef(
+    selectedTargetUserId,
+  )
+
+  const selectedGoodsIdRef = useRef(selectedGoodsId)
+
+  const shouldScrollToBottomRef = useRef(true)
+
+  const shouldScrollAfterConversationChangeRef =
+    useRef(true)
+
+  const currentUserId = getUser()?.userId ?? null
 
   const sessionsQuery = useQuery({
     queryKey: ['chatSessions'],
@@ -52,87 +85,427 @@ const totalUnreadCount = unreadCountQuery.data ?? 0
   })
 
   const historyQuery = useQuery({
-    queryKey: ['chatHistory', selectedTargetUserId, selectedGoodsId],
-    queryFn: () => getChatHistory(selectedTargetUserId, selectedGoodsId),
+    queryKey: [
+      'chatHistory',
+      selectedTargetUserId,
+      selectedGoodsId,
+    ],
+    queryFn: () =>
+      getChatHistory(
+        selectedTargetUserId,
+        selectedGoodsId,
+      ),
     enabled: selectedTargetUserId > 0,
   })
+
+  const contextQuery = useQuery({
+    queryKey: ['chatContext', selectedTargetUserId, selectedGoodsId],
+    queryFn: () => getChatContext(selectedTargetUserId, selectedGoodsId),
+    enabled: selectedTargetUserId > 0,
+    })
+
+  const readMutation = useMutation({
+    mutationFn: ({ targetUserId, goodsId,}: {
+        targetUserId: number
+        goodsId: number | null
+    }) => markChatAsRead(targetUserId, goodsId),
+
+    onSuccess: () => {
+        void queryClient.invalidateQueries({
+        queryKey: ['chatSessions'],
+        })
+
+        void queryClient.invalidateQueries({
+        queryKey: ['unreadChatCount'],
+        })
+    },
+
+    onError: () => {
+        void queryClient.invalidateQueries({
+        queryKey: ['chatSessions'],
+        })
+
+        void queryClient.invalidateQueries({
+        queryKey: ['unreadChatCount'],
+        })
+    },
+    })
+
+    const { mutate: markChatAsReadOnServer,} = readMutation
 
   const sendMutation = useMutation({
     mutationFn: sendChatMessage,
     onSuccess: () => {
       setContent('')
-      queryClient.invalidateQueries({
-        queryKey: ['chatHistory', selectedTargetUserId, selectedGoodsId],
+      setNewMessageCount(0)
+      shouldScrollToBottomRef.current = true
+
+      void queryClient.invalidateQueries({
+        queryKey: [
+          'chatHistory',
+          selectedTargetUserId,
+          selectedGoodsId,
+        ],
       })
-      queryClient.invalidateQueries({ queryKey: ['chatSessions'] })
-      queryClient.invalidateQueries({ queryKey: ['unreadChatCount'] })
+
+      void queryClient.invalidateQueries({
+        queryKey: ['chatSessions'],
+      })
+
+      void queryClient.invalidateQueries({
+        queryKey: ['unreadChatCount'],
+      })
     },
   })
 
   const sessions = useMemo(
-  () => sessionsQuery.data ?? [],
-  [sessionsQuery.data]
-)
+    () => sessionsQuery.data ?? [],
+    [sessionsQuery.data],
+  )
 
   const messages = historyQuery.data ?? []
 
   const selectedSession = useMemo(() => {
     return sessions.find((session) => {
-      const sameUser = session.targetUserId === selectedTargetUserId
-      const sameGoods = (session.goodsId || null) === selectedGoodsId
+      const sameUser =
+        session.targetUserId === selectedTargetUserId
+
+      const sameGoods =
+        (session.goodsId ?? null) === selectedGoodsId
+
       return sameUser && sameGoods
     })
-  }, [sessions, selectedTargetUserId, selectedGoodsId])
+  }, [
+    sessions,
+    selectedTargetUserId,
+    selectedGoodsId,
+  ])
 
-  const selectSession = (session: ChatSession) => {
-    setSelectedTargetUserId(session.targetUserId)
-    setSelectedGoodsId(session.goodsId || null)
+  const activeConversation = selectedSession ?? contextQuery.data
 
-    const params: Record<string, string> = {
-      targetUserId: String(session.targetUserId),
+  const isMessageListNearBottom = useCallback(() => {
+    const element = messageListRef.current
+
+    if (!element) {
+      return true
     }
 
-    if (session.goodsId) {
-      params.goodsId = String(session.goodsId)
-    }
+    const distanceToBottom =
+      element.scrollHeight -
+      element.scrollTop -
+      element.clientHeight
 
-    setSearchParams(params)
-  }
+    return distanceToBottom < NEAR_BOTTOM_DISTANCE
+  }, [])
 
-  const submitMessage = () => {
-    if (!selectedTargetUserId || !content.trim()) {
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      messageEndRef.current?.scrollIntoView({
+        behavior,
+        block: 'end',
+      })
+
+      setNewMessageCount(0)
+    },
+    [],
+  )
+
+  const handleMessageListScroll = useCallback(() => {
+    if (!isMessageListNearBottom()) {
       return
     }
 
-    sendMutation.mutate({
+    setNewMessageCount(0)
+  }, [isMessageListNearBottom])
+
+  const clearUnreadLocally = useCallback(( targetUserId: number, goodsId: number | null,) => {
+        const sessionsBeforeUpdate =
+        queryClient.getQueryData<ChatSession[]>([
+            'chatSessions',
+        ]) ?? []
+
+        const currentSession =
+        sessionsBeforeUpdate.find((session) => {
+            const sameUser =
+            session.targetUserId === targetUserId
+
+            const sameGoods =
+            (session.goodsId ?? null) === goodsId
+
+            return sameUser && sameGoods
+        })
+
+        const unreadCountToClear =
+        currentSession?.unreadCount ?? 0
+
+        if (unreadCountToClear > 0) {
+        queryClient.setQueryData<number>(
+            ['unreadChatCount'],
+            (oldValue) => {
+            const currentValue = oldValue ?? 0
+
+            return Math.max(
+                0,
+                currentValue - unreadCountToClear,
+            )
+            },
+        )
+        }
+
+        queryClient.setQueryData<ChatSession[]>(
+        ['chatSessions'],
+        (oldValue) => {
+            return (oldValue ?? []).map((session) => {
+            const sameUser =
+                session.targetUserId === targetUserId
+
+            const sameGoods =
+                (session.goodsId ?? null) === goodsId
+
+            if (!sameUser || !sameGoods) {
+                return session
+            }
+
+            return {
+                ...session,
+                unreadCount: 0,
+            }
+            })
+        },
+        )
+    },
+    [queryClient],)
+
+  const markConversationAsReadNow = useCallback(( targetUserId: number, goodsId: number | null,) => {
+    clearUnreadLocally(
+      targetUserId,
+      goodsId,
+    )
+
+    markChatAsReadOnServer({
+      targetUserId,
+      goodsId,
+    })
+  },
+  [
+    clearUnreadLocally,
+    markChatAsReadOnServer,
+  ],
+)
+
+  const selectSession = (session: ChatSession) => {
+    const goodsId = session.goodsId ?? null
+
+    setSelectedTargetUserId(session.targetUserId)
+    setSelectedGoodsId(goodsId)
+
+    const params: Record<string, string> = {
+        targetUserId: String(session.targetUserId),
+    }
+
+    if (session.goodsId) {
+        params.goodsId = String(session.goodsId)
+    }
+
+    setSearchParams(params)
+    markConversationAsReadNow(session.targetUserId, goodsId)
+    }
+
+  const selectedSessionTargetUserId =
+    selectedSession?.targetUserId ?? 0
+
+  const selectedSessionGoodsId =
+    selectedSession?.goodsId ?? null
+
+  const selectedSessionUnreadCount =
+    selectedSession?.unreadCount ?? 0
+
+  const submitMessage = () => {
+    const trimmedContent = content.trim()
+
+    if (
+      selectedTargetUserId <= 0 ||
+      !trimmedContent
+    ) {
+      return
+    }
+
+    const messageData = {
       receiverId: selectedTargetUserId,
       goodsId: selectedGoodsId,
-      content: content.trim(),
-      messageType: 'TEXT',
+      content: trimmedContent,
+      messageType: 'TEXT' as const,
       imageUrl: '',
-    })
+    }
+
+    shouldScrollToBottomRef.current = true
+    setNewMessageCount(0)
+
+    const sentBySocket =
+      sendMessageBySocket(messageData)
+
+    if (sentBySocket) {
+      setContent('')
+      return
+    }
+
+    sendMutation.mutate(messageData)
   }
 
-  const error = sessionsQuery.error || historyQuery.error || sendMutation.error
+  useEffect(() => {
+    selectedTargetUserIdRef.current =
+      selectedTargetUserId
+
+    selectedGoodsIdRef.current =
+      selectedGoodsId
+  }, [
+    selectedTargetUserId,
+    selectedGoodsId,
+  ])
+
+  useEffect(() => {
+    if (
+      !lastEvent ||
+      lastEvent.type !== 'NEW_MESSAGE'
+    ) {
+      return
+    }
+
+    const incomingMessage = lastEvent.message
+
+    const currentTargetUserId =
+      selectedTargetUserIdRef.current
+
+    const currentGoodsId =
+      selectedGoodsIdRef.current
+
+    const sameConversation =
+      currentTargetUserId > 0 &&
+      (
+        incomingMessage.senderId ===
+          currentTargetUserId ||
+        incomingMessage.receiverId ===
+          currentTargetUserId
+      ) &&
+      (incomingMessage.goodsId ?? null) ===
+        currentGoodsId
+
+    if (!sameConversation) {
+      return
+    }
+
+    void queryClient.invalidateQueries({
+      queryKey: [
+        'chatHistory',
+        currentTargetUserId,
+        currentGoodsId,
+      ],
+    })
+
+    const isMine =
+      currentUserId !== null &&
+      incomingMessage.senderId === currentUserId
+
+    if (
+      isMine ||
+      isMessageListNearBottom()
+    ) {
+      shouldScrollToBottomRef.current = true
+      return
+    }
+
+    window.queueMicrotask(() => {
+      setNewMessageCount(
+        (previousCount) => previousCount + 1,
+      )
+    })
+  }, [
+    currentUserId,
+    isMessageListNearBottom,
+    lastEvent,
+    queryClient,
+  ])
+
+  useEffect(() => {
+    if (!historyQuery.isSuccess) {
+      return
+    }
+
+    const shouldScrollAfterConversationChange =
+      shouldScrollAfterConversationChangeRef.current
+
+    if (
+      !shouldScrollAfterConversationChange &&
+      !shouldScrollToBottomRef.current
+    ) {
+      return
+    }
+
+    const frameId =
+      window.requestAnimationFrame(() => {
+        scrollToBottom(
+          shouldScrollAfterConversationChange
+            ? 'auto'
+            : 'smooth',
+        )
+
+        shouldScrollAfterConversationChangeRef.current =
+          false
+
+        shouldScrollToBottomRef.current = false
+      })
+
+    return () => {
+      window.cancelAnimationFrame(frameId)
+    }
+  }, [
+    historyQuery.dataUpdatedAt,
+    historyQuery.isSuccess,
+    scrollToBottom,
+  ])
+
+  useEffect(() => {
+    if (
+        !historyQuery.isSuccess ||
+        selectedTargetUserId <= 0 ||
+        selectedSessionTargetUserId <= 0 ||
+        selectedSessionUnreadCount <= 0
+    ) {
+        return
+    }
+
+    markConversationAsReadNow(
+        selectedSessionTargetUserId,
+        selectedSessionGoodsId,
+    )
+    }, [
+    historyQuery.isSuccess,
+    selectedTargetUserId,
+    selectedSessionTargetUserId,
+    selectedSessionGoodsId,
+    selectedSessionUnreadCount,
+    markConversationAsReadNow,
+    ])
+
+  const error =
+    sessionsQuery.error ||
+    historyQuery.error ||
+    sendMutation.error
 
   return (
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
-        <Stack direction="row" sx={{alignItems: "center", justifyContent: "space-between"}}>
-            <Box>
-                <Typography variant="h4" sx={{fontWeight: "bold"}} gutterBottom>
-                Chat
-                </Typography>
+        <Typography
+          variant="h4"
+          sx={{ fontWeight: 'bold' }}
+          gutterBottom
+        >
+          Chat
+        </Typography>
 
-                <Typography color="text.secondary">
-                Send messages to buyers and sellers.
-                </Typography>
-            </Box>
-
-            <Typography color="text.secondary">
-                Total unread messages: {totalUnreadCount}
-            </Typography>
-        </Stack>
+        <Typography color="text.secondary">
+          Send messages to buyers and sellers.
+        </Typography>
       </Paper>
 
       {error && (
@@ -141,10 +514,29 @@ const totalUnreadCount = unreadCountQuery.data ?? 0
         </Alert>
       )}
 
-      <Stack direction="row" spacing={2} sx={{alignItems: "stretch"}}>
-        <Paper sx={{ width: 320, minHeight: 560, overflow: 'hidden' }}>
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{
+          alignItems: 'stretch',
+          height: 'calc(100vh - 220px)',
+          minHeight: 560,
+        }}
+      >
+        <Paper
+          sx={{
+            width: 320,
+            height: '100%',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
           <Box sx={{ p: 2 }}>
-            <Typography variant="h6" sx={{fontWeight: "bold"}}>
+            <Typography
+              variant="h6"
+              sx={{ fontWeight: 'bold' }}
+            >
               Conversations
             </Typography>
           </Box>
@@ -152,147 +544,346 @@ const totalUnreadCount = unreadCountQuery.data ?? 0
           <Divider />
 
           {sessionsQuery.isLoading && (
-            <Typography sx={{ p: 2 }} color="text.secondary">
+            <Typography
+              sx={{ p: 2 }}
+              color="text.secondary"
+            >
               Loading conversations...
             </Typography>
           )}
 
-          {!sessionsQuery.isLoading && sessions.length === 0 && (
-            <Typography sx={{ p: 2 }} color="text.secondary">
-              No conversations yet.
-            </Typography>
-          )}
-
-          <List disablePadding>
-            {sessions.map((session) => (
-              <ListItemButton
-                key={`${session.targetUserId}-${session.goodsId || 'none'}`}
-                selected={
-                  selectedTargetUserId === session.targetUserId &&
-                  selectedGoodsId === (session.goodsId || null)
-                }
-                onClick={() => selectSession(session)}
+          {!sessionsQuery.isLoading &&
+            sessions.length === 0 && (
+              <Typography
+                sx={{ p: 2 }}
+                color="text.secondary"
               >
-                <ListItemText
-                  primary={
-                    <Stack direction="row" sx={{justifyContent: "space-between"}}>
-                      <Typography sx={{fontWeight: "bold"}}>
-                        {session.targetUsername}
-                      </Typography>
+                No conversations yet.
+              </Typography>
+            )}
 
-                      {session.unreadCount > 0 && (
-                        <Badge badgeContent={session.unreadCount} color="error" />
-                      )}
-                    </Stack>
+          <Box
+            sx={{
+              flexGrow: 1,
+              overflowY: 'auto',
+            }}
+          >
+            <List disablePadding>
+              {sessions.map((session) => (
+                <ListItemButton
+                  key={`${session.targetUserId}-${session.goodsId ?? 'none'}`}
+                  selected={
+                    selectedTargetUserId ===
+                      session.targetUserId &&
+                    selectedGoodsId ===
+                      (session.goodsId ?? null)
                   }
-                  secondary={
-                    <>
-                      {session.goodsTitle && (
-                        <Typography component="span" sx={{display: "block", color: "text.secondary"}}>
-                            {session.goodsTitle}
+                  onClick={() =>
+                    selectSession(session)
+                  }
+                >
+                  <ListItemText
+                    disableTypography
+                    primary={
+                      <Stack
+                        direction="row"
+                        sx={{alignItems: "center",
+                        justifyContent: "space-between"}}
+                        spacing={1}
+                      >
+                        <Typography
+                          sx={{ fontWeight: 'bold' }}
+                          noWrap
+                        >
+                          {session.targetUsername}
                         </Typography>
-                      )}
-                    </>
-                  }
-                />
-              </ListItemButton>
-            ))}
-          </List>
+
+                        <Box
+                          sx={{
+                            width: 32,
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {session.unreadCount > 0 && (
+                            <Badge
+                              badgeContent={
+                                session.unreadCount
+                              }
+                              max={99}
+                              color="error"
+                              sx={{
+                                '& .MuiBadge-badge': {
+                                  minWidth: 16,
+                                  height: 16,
+                                  fontSize: 10,
+                                  padding: '0 4px',
+                                },
+                              }}
+                            >
+                              <Box
+                                sx={{
+                                  width: 1,
+                                  height: 1,
+                                }}
+                              />
+                            </Badge>
+                          )}
+                        </Box>
+                      </Stack>
+                    }
+                    secondary={
+                      <Stack
+                        spacing={0.5}
+                        sx={{
+                          mt: 0.5,
+                          minWidth: 0,
+                        }}
+                      >
+                        {session.goodsTitle && (
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{alignItems: "center",
+                            minWidth: 0 }}
+                          >
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              noWrap
+                              sx={{
+                                minWidth: 0,
+                                flexGrow: 1,
+                              }}
+                            >
+                              {session.goodsTitle}
+                            </Typography>
+
+                            {session.goodsStatus && (
+                              <Chip
+                                label={
+                                  session.goodsStatus
+                                }
+                                size="small"
+                                color={
+                                  session.goodsVisible
+                                    ? 'success'
+                                    : 'default'
+                                }
+                                sx={{
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                          </Stack>
+                        )}
+
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          noWrap
+                        >
+                          {session.lastMessage ||
+                            'No message'}
+                        </Typography>
+                      </Stack>
+                    }
+                  />
+                </ListItemButton>
+              ))}
+            </List>
+          </Box>
         </Paper>
 
-        <Paper sx={{ flexGrow: 1, minHeight: 560, display: 'flex', flexDirection: 'column' }}>
+        <Paper
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
           <Box sx={{ p: 2 }}>
             <Typography variant="h6" sx={{fontWeight: "bold"}}>
-              {selectedSession?.targetUsername || 'Conversation'}
+                {activeConversation?.targetUsername || 'Conversation'}
             </Typography>
 
-            {selectedSession?.goodsId && selectedSession.goodsTitle ? (
-                <Typography
-                    color="primary"
-                    sx={{
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                    }}
-                    onClick={() => navigate(`/goods/${selectedSession.goodsId}`)}
-                >
-                    {selectedSession.goodsTitle}
-                </Typography>
+            {activeConversation?.goodsTitle ? (
+                <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
+                    <Typography color="text.secondary">
+                    {activeConversation.goodsTitle}
+                    </Typography>
+
+                    {activeConversation.goodsStatus && (
+                    <Chip
+                        label={activeConversation.goodsStatus}
+                        size="small"
+                        color={activeConversation.goodsVisible ? 'success' : 'default'}
+                    />
+                    )}
+
+                    {activeConversation.goodsVisible && activeConversation.goodsId && (
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => navigate(`/goods/${activeConversation.goodsId}`)}
+                    >
+                        View Goods
+                    </Button>
+                    )}
+                </Stack>
                 ) : (
                 <Typography color="text.secondary">
                     Select a conversation or send a new message.
                 </Typography>
-            )}
+                )}
           </Box>
 
           <Divider />
 
-          <Box sx={{ flexGrow: 1, p: 2, overflowY: 'auto' }}>
-            {!selectedTargetUserId && (
-              <Typography color="text.secondary">
-                Select a conversation on the left.
-              </Typography>
-            )}
+          <Box
+            sx={{
+              flexGrow: 1,
+              minHeight: 0,
+              position: 'relative',
+            }}
+          >
+            <Box
+              ref={messageListRef}
+              onScroll={handleMessageListScroll}
+              sx={{
+                height: '100%',
+                p: 2,
+                overflowY: 'auto',
+              }}
+            >
+              {!selectedTargetUserId && (
+                <Typography color="text.secondary">
+                  Select a conversation on the left.
+                </Typography>
+              )}
 
-            {selectedTargetUserId > 0 && historyQuery.isLoading && (
-              <Typography color="text.secondary">
-                Loading messages...
-              </Typography>
-            )}
+              {selectedTargetUserId > 0 &&
+                historyQuery.isLoading && (
+                  <Typography color="text.secondary">
+                    Loading messages...
+                  </Typography>
+                )}
 
-            {selectedTargetUserId > 0 && !historyQuery.isLoading && messages.length === 0 && (
-              <Typography color="text.secondary">
-                No messages yet.
-              </Typography>
-            )}
+              {selectedTargetUserId > 0 &&
+                !historyQuery.isLoading &&
+                messages.length === 0 && (
+                  <Typography color="text.secondary">
+                    No messages yet.
+                  </Typography>
+                )}
 
-            <Stack spacing={1.5}>
-              {messages.map((message) => (
-                <Box
-                  key={message.id}
-                  sx={{
-                    display: 'flex',
-                    justifyContent: message.mine ? 'flex-end' : 'flex-start',
-                  }}
-                >
+              <Stack spacing={1.5}>
+                {messages.map((message) => (
                   <Box
+                    key={message.id}
                     sx={{
-                      maxWidth: '70%',
-                      p: 1.5,
-                      borderRadius: 2,
-                      bgcolor: message.mine ? 'primary.main' : 'grey.100',
-                      color: message.mine ? 'primary.contrastText' : 'text.primary',
+                      display: 'flex',
+                      justifyContent: message.mine
+                        ? 'flex-end'
+                        : 'flex-start',
                     }}
                   >
-                    <Typography sx={{ whiteSpace: 'pre-wrap' }}>
-                      {message.content}
-                    </Typography>
+                    <Box
+                      sx={{
+                        maxWidth: '70%',
+                        p: 1.5,
+                        borderRadius: 2,
+                        bgcolor: message.mine
+                          ? 'primary.main'
+                          : 'grey.100',
+                        color: message.mine
+                          ? 'primary.contrastText'
+                          : 'text.primary',
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {message.content}
+                      </Typography>
 
-                    <Typography variant="caption" sx={{ opacity: 0.75 }}>
-                      {formatDateTime(message.createdAt)}
-                    </Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{ opacity: 0.75 }}
+                      >
+                        {formatDateTime(
+                          message.createdAt,
+                        )}
+                      </Typography>
+                    </Box>
                   </Box>
-                </Box>
-              ))}
-            </Stack>
+                ))}
+              </Stack>
+
+              <div ref={messageEndRef} />
+            </Box>
+
+            {newMessageCount > 0 && (
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() =>
+                  scrollToBottom('smooth')
+                }
+                sx={{
+                  position: 'absolute',
+                  bottom: 16,
+                  left: '50%',
+                  zIndex: 2,
+                  transform: 'translateX(-50%)',
+                  borderRadius: 999,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {newMessageCount > 99
+                  ? '99+ new messages'
+                  : `${newMessageCount} new messages`}
+              </Button>
+            )}
           </Box>
 
           <Divider />
 
-          <Stack direction="row" spacing={1} sx={{ p: 2 }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ p: 2 }}
+          >
             <TextField
               fullWidth
               multiline
               maxRows={3}
               value={content}
               placeholder="Type a message"
-              disabled={!selectedTargetUserId || sendMutation.isPending}
-              onChange={(event) => setContent(event.target.value)}
+              disabled={
+                !selectedTargetUserId ||
+                sendMutation.isPending
+              }
+              onChange={(event) =>
+                setContent(event.target.value)
+              }
             />
 
             <Button
               variant="contained"
               endIcon={<SendIcon />}
-              disabled={!selectedTargetUserId || !content.trim() || sendMutation.isPending}
+              disabled={
+                !selectedTargetUserId ||
+                !content.trim() ||
+                sendMutation.isPending
+              }
               onClick={submitMessage}
             >
               Send

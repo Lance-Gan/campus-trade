@@ -35,6 +35,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/user/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/user/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/admin/login").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/notices").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/notices/*").permitAll()

@@ -1,6 +1,7 @@
 package com.campus.trade.dto;
 
 import com.campus.trade.enums.ChatMessageType;
+import com.campus.trade.enums.GoodsStatus;
 
 import java.time.LocalDateTime;
 
@@ -9,6 +10,8 @@ public record ChatSessionResponse(
         String targetUsername,
         Long goodsId,
         String goodsTitle,
+        GoodsStatus goodsStatus,
+        Boolean goodsVisible,
         String lastMessage,
         ChatMessageType lastMessageType,
         Long unreadCount,
