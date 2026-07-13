@@ -20,7 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.campus.trade.enums.GoodsStatus;
 import com.campus.trade.dto.ChatContextResponse;
 import com.campus.trade.enums.GoodsStatus;
+import com.campus.trade.entity.ChatConversationHidden;
+import com.campus.trade.repository.ChatConversationHiddenRepository;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,15 +36,23 @@ public class ChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final SysUserRepository sysUserRepository;
     private final GoodsRepository goodsRepository;
+    private final OnlineUserService onlineUserService;
+    private final ChatConversationHiddenRepository chatConversationHiddenRepository;
 
     public List<ChatSessionResponse> listSessions() {
         CurrentUser currentUser = getCurrentUser();
 
         List<ChatMessage> messages = chatMessageRepository.findAllForUser(currentUser.id());
 
+        Map<String, LocalDateTime> hiddenMap = getHiddenMap(currentUser.id());
+
+        List<ChatMessage> visibleMessages = messages.stream()
+                .filter(message -> !isMessageHiddenForUser(message, currentUser.id(), hiddenMap))
+                .toList();
+
         Map<SessionKey, ChatMessage> latestMessageMap = new LinkedHashMap<>();
 
-        for (ChatMessage message : messages) {
+        for (ChatMessage message : visibleMessages) {
             Long targetUserId = message.getSenderId().equals(currentUser.id())
                     ? message.getReceiverId()
                     : message.getSenderId();
@@ -65,9 +77,20 @@ public class ChatService {
     public List<ChatMessageResponse> getHistory(Long targetUserId, Long goodsId) {
         CurrentUser currentUser = getCurrentUser();
 
-        if (!sysUserRepository.existsById(targetUserId)) {
-            throw new IllegalArgumentException("Target user not found.");
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can use chat.");
         }
+
+        Long normalizedGoodsId = normalizeGoodsId(goodsId);
+
+        LocalDateTime hiddenAt = chatConversationHiddenRepository
+                .findByUserIdAndTargetUserIdAndGoodsId(
+                        currentUser.id(),
+                        targetUserId,
+                        normalizedGoodsId
+                )
+                .map(ChatConversationHidden::getHiddenAt)
+                .orElse(null);
 
         chatMessageRepository.markConversationAsRead(
                 currentUser.id(),
@@ -77,8 +100,13 @@ public class ChatService {
                 ChatReadStatus.UNREAD
         );
 
-        return chatMessageRepository.findConversation(currentUser.id(), targetUserId, goodsId)
+        return chatMessageRepository.findConversation(
+                        currentUser.id(),
+                        targetUserId,
+                        goodsId
+                )
                 .stream()
+                .filter(message -> hiddenAt == null || message.getCreatedAt().isAfter(hiddenAt))
                 .map(message -> toMessageResponse(message, currentUser.id()))
                 .toList();
     }
@@ -128,6 +156,36 @@ public class ChatService {
         return toMessageResponse(savedMessage, currentUser.id());
     }
 
+    @Transactional
+    public void hideConversation(Long targetUserId, Long goodsId) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can delete conversations.");
+        }
+
+        if (currentUser.id().equals(targetUserId)) {
+            throw new IllegalArgumentException("You cannot delete a conversation with yourself.");
+        }
+
+        Long normalizedGoodsId = normalizeGoodsId(goodsId);
+
+        ChatConversationHidden hidden = chatConversationHiddenRepository
+                .findByUserIdAndTargetUserIdAndGoodsId(
+                        currentUser.id(),
+                        targetUserId,
+                        normalizedGoodsId
+                )
+                .orElseGet(ChatConversationHidden::new);
+
+        hidden.setUserId(currentUser.id());
+        hidden.setTargetUserId(targetUserId);
+        hidden.setGoodsId(normalizedGoodsId);
+        hidden.setHiddenAt(LocalDateTime.now());
+
+        chatConversationHiddenRepository.save(hidden);
+    }
+
     public long countUnreadMessages() {
         CurrentUser currentUser = getCurrentUser();
         return chatMessageRepository.countByReceiverIdAndReadStatus(
@@ -165,6 +223,7 @@ public class ChatService {
         return new ChatContextResponse(
                 targetUserId,
                 targetUsername,
+                onlineUserService.isOnline(targetUserId),
                 goodsId,
                 goodsInfo.title(),
                 goodsInfo.status(),
@@ -208,6 +267,7 @@ public class ChatService {
         return new ChatSessionResponse(
                 key.targetUserId(),
                 targetUsername,
+                onlineUserService.isOnline(key.targetUserId()),
                 key.goodsId(),
                 goodsInfo.title(),
                 goodsInfo.status(),
@@ -295,5 +355,39 @@ public class ChatService {
             GoodsStatus status,
             Boolean visible
     ) {
+    }
+    private Long normalizeGoodsId(Long goodsId) {
+        return goodsId == null ? 0L : goodsId;
+    }
+
+    private Map<String, LocalDateTime> getHiddenMap(Long userId) {
+        Map<String, LocalDateTime> hiddenMap = new HashMap<>();
+
+        chatConversationHiddenRepository.findByUserId(userId)
+                .forEach(hidden -> hiddenMap.put(
+                        buildConversationKey(hidden.getTargetUserId(), hidden.getGoodsId()),
+                        hidden.getHiddenAt()
+                ));
+
+        return hiddenMap;
+    }
+
+    private boolean isMessageHiddenForUser(
+            ChatMessage message,
+            Long currentUserId,
+            Map<String, LocalDateTime> hiddenMap
+    ) {
+        Long targetUserId = message.getSenderId().equals(currentUserId)
+                ? message.getReceiverId()
+                : message.getSenderId();
+
+        Long normalizedGoodsId = normalizeGoodsId(message.getGoodsId());
+        LocalDateTime hiddenAt = hiddenMap.get(buildConversationKey(targetUserId, normalizedGoodsId));
+
+        return hiddenAt != null && !message.getCreatedAt().isAfter(hiddenAt);
+    }
+
+    private String buildConversationKey(Long targetUserId, Long normalizedGoodsId) {
+        return targetUserId + ":" + normalizedGoodsId;
     }
 }

@@ -35,6 +35,10 @@ import { getErrorMessage } from '../../api/result'
 import { useChatSocket } from '../../contexts/chatSocketContext'
 import { getUser } from '../../utils/auth'
 import { formatDateTime } from '../../utils/format'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
+import ConfirmActionDialog from '../../components/ConfirmActionDialog'
+import { deleteChatConversation } from '../../api/chatApi'
+import ChatReadStatusChip from '../../components/ChatReadStatusChip'
 
 const NEAR_BOTTOM_DISTANCE = 80
 
@@ -62,6 +66,7 @@ export default function ChatPage() {
 
   const [content, setContent] = useState('')
   const [newMessageCount, setNewMessageCount] = useState(0)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   const messageListRef = useRef<HTMLDivElement | null>(null)
   const messageEndRef = useRef<HTMLDivElement | null>(null)
@@ -82,6 +87,7 @@ export default function ChatPage() {
   const sessionsQuery = useQuery({
     queryKey: ['chatSessions'],
     queryFn: getChatSessions,
+    refetchInterval: 30000,
   })
 
   const historyQuery = useQuery({
@@ -102,7 +108,8 @@ export default function ChatPage() {
     queryKey: ['chatContext', selectedTargetUserId, selectedGoodsId],
     queryFn: () => getChatContext(selectedTargetUserId, selectedGoodsId),
     enabled: selectedTargetUserId > 0,
-    })
+    refetchInterval: 30000,
+  })
 
   const readMutation = useMutation({
     mutationFn: ({ targetUserId, goodsId,}: {
@@ -131,7 +138,33 @@ export default function ChatPage() {
     },
     })
 
-    const { mutate: markChatAsReadOnServer,} = readMutation
+  const deleteConversationMutation = useMutation({
+    mutationFn: () =>
+        deleteChatConversation(selectedTargetUserId, selectedGoodsId),
+    onSuccess: () => {
+        queryClient.setQueryData<ChatSession[]>(['chatSessions'], (oldValue) => {
+        return (oldValue ?? []).filter((session) => {
+            const sameUser = session.targetUserId === selectedTargetUserId
+            const sameGoods = (session.goodsId ?? null) === selectedGoodsId
+            return !(sameUser && sameGoods)
+        })
+        })
+
+        queryClient.removeQueries({
+        queryKey: ['chatHistory', selectedTargetUserId, selectedGoodsId],
+        })
+
+        queryClient.invalidateQueries({ queryKey: ['chatSessions'] })
+        queryClient.invalidateQueries({ queryKey: ['unreadChatCount'] })
+
+        setDeleteDialogOpen(false)
+        setSelectedTargetUserId(0)
+        setSelectedGoodsId(null)
+        setSearchParams({})
+    },
+    })
+
+  const { mutate: markChatAsReadOnServer,} = readMutation
 
   const sendMutation = useMutation({
     mutationFn: sendChatMessage,
@@ -591,12 +624,17 @@ export default function ChatPage() {
                         justifyContent: "space-between"}}
                         spacing={1}
                       >
-                        <Typography
-                          sx={{ fontWeight: 'bold' }}
-                          noWrap
-                        >
-                          {session.targetUsername}
-                        </Typography>
+                        <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
+                            <Typography sx={{fontWeight: "bold"}} noWrap>
+                                {session.targetUsername}
+                            </Typography>
+
+                            <Chip
+                                label={session.targetOnline ? 'Online' : 'Offline'}
+                                size="small"
+                                color={session.targetOnline ? 'success' : 'default'}
+                            />
+                        </Stack>
 
                         <Box
                           sx={{
@@ -708,9 +746,19 @@ export default function ChatPage() {
           }}
         >
           <Box sx={{ p: 2 }}>
-            <Typography variant="h6" sx={{fontWeight: "bold"}}>
-                {activeConversation?.targetUsername || 'Conversation'}
-            </Typography>
+            <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
+                <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                    {activeConversation?.targetUsername || 'Conversation'}
+                </Typography>
+
+                {activeConversation && (
+                    <Chip
+                    label={activeConversation.targetOnline ? 'Online' : 'Offline'}
+                    size="small"
+                    color={activeConversation.targetOnline ? 'success' : 'default'}
+                    />
+                )}
+            </Stack>
 
             {activeConversation?.goodsTitle ? (
                 <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
@@ -742,6 +790,17 @@ export default function ChatPage() {
                 </Typography>
                 )}
           </Box>
+
+          {activeConversation && (
+            <Button
+                size="small"
+                color="error"
+                startIcon={<DeleteOutlinedIcon />}
+                onClick={() => setDeleteDialogOpen(true)}
+            >
+                Delete
+            </Button>
+            )}
 
           <Divider />
 
@@ -814,14 +873,23 @@ export default function ChatPage() {
                         {message.content}
                       </Typography>
 
-                      <Typography
-                        variant="caption"
-                        sx={{ opacity: 0.75 }}
-                      >
-                        {formatDateTime(
-                          message.createdAt,
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{width: '100%',
+                            alignItems: 'center',
+                            justifyContent: message.mine
+                            ? 'flex-end'
+                            : 'flex-start',}}
+                        >
+                        <Typography variant="caption" color="text.secondary">
+                            {formatDateTime(message.createdAt)}
+                        </Typography>
+
+                        {message.mine && (
+                            <ChatReadStatusChip status={message.readStatus} />
                         )}
-                      </Typography>
+                        </Stack>
                     </Box>
                   </Box>
                 ))}
@@ -891,6 +959,16 @@ export default function ChatPage() {
           </Stack>
         </Paper>
       </Stack>
+      <ConfirmActionDialog
+        open={deleteDialogOpen}
+        title="Delete conversation"
+        message="This conversation will be hidden from your chat list. The other user will still be able to see their own chat history."
+        confirmText="Delete"
+        color="error"
+        loading={deleteConversationMutation.isPending}
+        onClose={() => setDeleteDialogOpen(false)}
+        onConfirm={() => deleteConversationMutation.mutate()}
+        />
     </Stack>
   )
 }

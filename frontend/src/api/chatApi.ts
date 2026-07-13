@@ -8,6 +8,7 @@ export type ChatReadStatus = 'UNREAD' | 'READ'
 export type ChatSession = {
   targetUserId: number
   targetUsername: string
+  targetOnline: boolean
   goodsId: number | null
   goodsTitle: string
   goodsStatus: GoodsStatus | null
@@ -45,6 +46,7 @@ export type ChatMessageFormData = {
 export type ChatContext = {
   targetUserId: number
   targetUsername: string
+  targetOnline: boolean
   goodsId: number | null
   goodsTitle: string
   goodsStatus: GoodsStatus | null
@@ -95,6 +97,20 @@ export async function markChatAsRead(targetUserId: number, goodsId?: number | nu
 
 export async function getChatContext(targetUserId: number, goodsId?: number | null) {
   const result = await request.get<unknown, Result<ChatContext>>('/api/chat/context', {
+    params: {
+      targetUserId,
+      goodsId: goodsId || undefined,
+    },
+  })
+
+  return unwrapResult(result)
+}
+
+export async function deleteChatConversation(
+  targetUserId: number,
+  goodsId?: number | null
+) {
+  const result = await request.delete<unknown, Result<null>>('/api/chat/conversations', {
     params: {
       targetUserId,
       goodsId: goodsId || undefined,

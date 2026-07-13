@@ -58,4 +58,13 @@ public class ChatController {
     ) {
         return Result.success(chatService.getContext(targetUserId, goodsId));
     }
+
+    @DeleteMapping("/conversations")
+    public Result<Void> deleteConversation(
+            @RequestParam Long targetUserId,
+            @RequestParam(required = false) Long goodsId
+    ) {
+        chatService.hideConversation(targetUserId, goodsId);
+        return Result.success();
+    }
 }

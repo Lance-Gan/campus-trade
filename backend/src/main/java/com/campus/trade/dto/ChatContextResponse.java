@@ -5,6 +5,7 @@ import com.campus.trade.enums.GoodsStatus;
 public record ChatContextResponse(
         Long targetUserId,
         String targetUsername,
+        Boolean targetOnline,
         Long goodsId,
         String goodsTitle,
         GoodsStatus goodsStatus,
