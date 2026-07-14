@@ -7,6 +7,8 @@ import com.campus.trade.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.campus.trade.dto.AvatarUpdateRequest;
+import com.campus.trade.dto.ChangePasswordRequest;
 
 @RestController
 @RequiredArgsConstructor
@@ -25,5 +27,20 @@ public class UserController {
             @Valid @RequestBody UserProfileUpdateRequest request
     ) {
         return Result.success(userService.updateMyProfile(request));
+    }
+
+    @PutMapping("/me/avatar")
+    public Result<UserProfileResponse> updateAvatar(
+            @Valid @RequestBody AvatarUpdateRequest request
+    ) {
+        return Result.success(userService.updateMyAvatar(request));
+    }
+
+    @PutMapping("/me/password")
+    public Result<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+        userService.changeMyPassword(request);
+        return Result.success();
     }
 }

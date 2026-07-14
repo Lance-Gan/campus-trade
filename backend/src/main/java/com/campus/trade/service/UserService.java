@@ -10,12 +10,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.campus.trade.dto.AvatarUpdateRequest;
+import com.campus.trade.dto.ChangePasswordRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
     private final SysUserRepository sysUserRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UserProfileResponse getMyProfile() {
         CurrentUser currentUser = getCurrentUser();
@@ -44,6 +48,43 @@ public class UserService {
 
         SysUser savedUser = sysUserRepository.save(user);
         return toProfileResponse(savedUser);
+    }
+
+    @Transactional
+    public UserProfileResponse updateMyAvatar(AvatarUpdateRequest request) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can update their avatar.");
+        }
+
+        SysUser user = findUserOrThrow(currentUser.id());
+        user.setAvatar(request.avatar().trim());
+
+        SysUser savedUser = sysUserRepository.save(user);
+        return toProfileResponse(savedUser);
+    }
+
+    @Transactional
+    public void changeMyPassword(ChangePasswordRequest request) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can change their password.");
+        }
+
+        SysUser user = findUserOrThrow(currentUser.id());
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("New password must be different from the current password.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        sysUserRepository.save(user);
     }
 
     private SysUser findUserOrThrow(Long id) {

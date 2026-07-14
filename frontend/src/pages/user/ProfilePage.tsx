@@ -9,7 +9,7 @@ import {
 } from '@mui/material'
 import {
   useState,
-  type ChangeEvent,
+  useRef,
 } from 'react'
 import {
   useMutation,
@@ -20,27 +20,35 @@ import {
   getMyProfile,
   updateMyAvatar,
   updateMyProfile,
+  changeMyPassword,
+  type ChangePasswordFormData,
   type UserProfileFormData,
 } from '../../api/userApi'
 import { uploadImage } from '../../api/fileApi'
 import { getErrorMessage } from '../../api/result'
 import ImagePreviewDialog from '../../components/ImagePreviewDialog'
 import { formatDateTime } from '../../utils/format'
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera'
 
 export default function ProfilePage() {
   const queryClient = useQueryClient()
 
-  const [formData, setFormData] =
-    useState<UserProfileFormData | null>(null)
+  const [formData, setFormData] = useState<UserProfileFormData | null>(null)
 
-  const [successMessage, setSuccessMessage] =
-    useState('')
+  const [successMessage, setSuccessMessage] = useState('')
 
-  const [errorMessage, setErrorMessage] =
-    useState('')
+  const [errorMessage, setErrorMessage] = useState('')
 
-  const [previewImageUrl, setPreviewImageUrl] =
-    useState('')
+  const [previewImageUrl, setPreviewImageUrl] = useState('')
+
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
+
+  const defaultPasswordForm: ChangePasswordFormData = {
+    currentPassword: '',
+    newPassword: '',
+    }
+
+  const [passwordForm, setPasswordForm] = useState<ChangePasswordFormData>(defaultPasswordForm)
 
   const {
     data,
@@ -88,59 +96,51 @@ export default function ProfilePage() {
     },
   })
 
-  const uploadAvatarMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const uploadedFile =
-        await uploadImage(
-          file,
-          'avatar',
-        )
-      return updateMyAvatar({
-        avatar: uploadedFile.url,
-      })
+
+  const passwordMutation = useMutation({
+    mutationFn: changeMyPassword,
+    onSuccess: () => {
+        setSuccessMessage('Password changed successfully.')
+        setErrorMessage('')
+        setPasswordForm(defaultPasswordForm)
     },
-
-    onSuccess: (updatedProfile) => {
-      queryClient.setQueryData(
-        ['myProfile'],
-        updatedProfile,
-      )
-
-      setSuccessMessage(
-        'Avatar updated successfully.',
-      )
-      setErrorMessage('')
-
-      void queryClient.invalidateQueries({
-        queryKey: ['myProfile'],
-      })
-    },
-
     onError: (error) => {
-      setSuccessMessage('')
-      setErrorMessage(
-        getErrorMessage(error),
-      )
+        setSuccessMessage('')
+        setErrorMessage(getErrorMessage(error))
     },
-  })
+    })
 
-  const handleAvatarChange = (
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file =
-      event.target.files?.[0]
+  const avatarMutation = useMutation({
+    mutationFn: async (file: File) => {
+        const uploadedFile = await uploadImage(file, 'avatars')
+        return updateMyAvatar(uploadedFile.url)
+    },
+    onSuccess: () => {
+        setSuccessMessage('Avatar updated successfully.')
+        setErrorMessage('')
+        queryClient.invalidateQueries({ queryKey: ['myProfile'] })
+    },
+    onError: (error) => {
+        setSuccessMessage('')
+        setErrorMessage(getErrorMessage(error))
+    },
+    })
 
-    event.target.value = ''
+  const handleSelectAvatar = () => {
+  avatarInputRef.current?.click()
+}
 
-    if (!file) {
-      return
-    }
+const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0]
 
-    setSuccessMessage('')
-    setErrorMessage('')
+  event.target.value = ''
 
-    uploadAvatarMutation.mutate(file)
+  if (!file) {
+    return
   }
+
+  avatarMutation.mutate(file)
+}
 
   const handleSubmit = () => {
     setSuccessMessage('')
@@ -157,6 +157,16 @@ export default function ProfilePage() {
         currentFormData.email.trim(),
     })
   }
+
+  const handleChangePassword = () => {
+    setSuccessMessage('')
+    setErrorMessage('')
+
+    passwordMutation.mutate({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+    })
+    }
 
   if (isLoading) {
     return (
@@ -211,88 +221,55 @@ export default function ProfilePage() {
                     },
                 }}
             >
-              <Avatar
-                src={
-                  data.avatar ||
-                  undefined
-                }
-                sx={{
-                  width: 72,
-                  height: 72,
-                  cursor: data.avatar
-                    ? 'zoom-in'
-                    : 'default',
-                }}
-                onClick={() => {
-                  if (!data.avatar) {
-                    return
-                  }
-
-                  setPreviewImageUrl(
-                    data.avatar,
-                  )
-                }}
-              >
-                {data.username
-                  .slice(0, 1)
-                  .toUpperCase()}
-              </Avatar>
-
-              <Stack spacing={1}>
-                <Typography
-                  variant="h6"
-                  sx={{fontWeight: "bold"}}
+              <Stack direction="row" spacing={2} sx={{alignItems:"center"}}>
+                <Avatar
+                    src={data.avatar}
+                    sx={{
+                    width: 80,
+                    height: 80,
+                    }}
                 >
-                  {data.username}
-                </Typography>
+                    {data.username.slice(0, 1).toUpperCase()}
+                </Avatar>
 
-                <Typography
-                  color="text.secondary"
-                >
-                  Status: {data.status}
-                </Typography>
+                <Stack spacing={1}>
+                    <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                    {data.username}
+                    </Typography>
 
-                <Typography
-                  color="text.secondary"
-                >
-                  Created:{' '}
-                  {formatDateTime(
-                    data.createdAt,
-                  )}
-                </Typography>
+                    <Typography color="text.secondary">
+                    Status: {data.status}
+                    </Typography>
 
-                <Button
-                  component="label"
-                  variant="outlined"
-                  size="small"
-                  disabled={
-                    uploadAvatarMutation
-                      .isPending
-                  }
-                >
-                  {uploadAvatarMutation
-                    .isPending
-                    ? 'Uploading...'
-                    : 'Choose Avatar'}
+                    <Typography color="text.secondary">
+                    Created: {formatDateTime(data.createdAt)}
+                    </Typography>
 
-                  <input
-                    hidden
+                    <input
+                    ref={avatarInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={
-                      handleAvatarChange
-                    }
-                  />
-                </Button>
+                    accept="image/*"
+                    hidden
+                    onChange={handleAvatarChange}
+                    />
 
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                >
-                  JPG, PNG, WebP or GIF.
-                  Maximum size: 5 MB.
-                </Typography>
-              </Stack>
+                    <Button
+                    variant="outlined"
+                    startIcon={<PhotoCameraIcon />}
+                    onClick={handleSelectAvatar}
+                    disabled={avatarMutation.isPending}
+                    >
+                    {avatarMutation.isPending ? 'Uploading...' : 'Change Avatar'}
+                    </Button>
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        >
+                        JPG, PNG, WebP or GIF.
+                        Maximum size: 5 MB.
+                    </Typography>
+                </Stack>
+                </Stack>
             </Stack>
 
             <TextField
@@ -343,7 +320,7 @@ export default function ProfilePage() {
               onClick={handleSubmit}
               disabled={
                 updateMutation.isPending ||
-                uploadAvatarMutation.isPending
+                avatarMutation.isPending
               }
             >
               {updateMutation.isPending
@@ -352,6 +329,51 @@ export default function ProfilePage() {
             </Button>
           </Stack>
         </Paper>
+
+        <Paper sx={{ p: 3 }}>
+            <Stack spacing={3}>
+                <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                Change Password
+                </Typography>
+
+                <TextField
+                label="Current Password"
+                type="password"
+                value={passwordForm.currentPassword}
+                onChange={(event) =>
+                    setPasswordForm((prev) => ({
+                    ...prev,
+                    currentPassword: event.target.value,
+                    }))
+                }
+                />
+
+                <TextField
+                label="New Password"
+                type="password"
+                value={passwordForm.newPassword}
+                onChange={(event) =>
+                    setPasswordForm((prev) => ({
+                    ...prev,
+                    newPassword: event.target.value,
+                    }))
+                }
+                />
+
+                <Button
+                variant="contained"
+                color="warning"
+                onClick={handleChangePassword}
+                disabled={
+                    passwordMutation.isPending ||
+                    !passwordForm.currentPassword ||
+                    !passwordForm.newPassword
+                }
+                >
+                {passwordMutation.isPending ? 'Changing...' : 'Change Password'}
+                </Button>
+            </Stack>
+            </Paper>
       </Stack>
 
       <ImagePreviewDialog

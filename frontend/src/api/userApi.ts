@@ -26,6 +26,11 @@ export type UserAvatarUpdateData = {
   avatar: string
 }
 
+export type ChangePasswordFormData = {
+  currentPassword: string
+  newPassword: string
+}
+
 export async function getMyProfile() {
   const result = await request.get< unknown, Result<UserProfile>>('/api/users/me')
 
@@ -37,7 +42,16 @@ export async function updateMyProfile(data: UserProfileFormData,) {
   return unwrapResult(result)
 }
 
-export async function updateMyAvatar( data: UserAvatarUpdateData,) {
-  const result = await request.put<unknown, Result<UserProfile>>( '/api/users/me/avatar', data,)
+export async function updateMyAvatar(avatar: string) {
+  const result = await request.put<unknown, Result<UserProfile>>('/api/users/me/avatar',{ avatar,})
+  return unwrapResult(result)
+}
+
+export async function changeMyPassword(data: ChangePasswordFormData) {
+  const result = await request.put<unknown, Result<null>>(
+    '/api/users/me/password',
+    data
+  )
+
   return unwrapResult(result)
 }
