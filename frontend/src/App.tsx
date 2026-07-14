@@ -33,6 +33,7 @@ import OrderDetailPage from './pages/user/OrderDetailPage'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage'
 import ChatPage from './pages/user/ChatPage'
 import AdminChatPage from './pages/admin/AdminChatPage'
+import AdminUserPage from './pages/admin/AdminUserPage'
 
 export default function App() {
   return (
@@ -171,15 +172,7 @@ export default function App() {
         >
           <Route index element={<AdminDashboardPage />} />
 
-          <Route
-            path="users"
-            element={
-              <PlaceholderPage
-                title="User Management"
-                description="Admin user management will be implemented later."
-              />
-            }
-          />
+          <Route path="users" element={<AdminUserPage />} />
 
           <Route
             path="admins"

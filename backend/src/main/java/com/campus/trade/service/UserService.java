@@ -13,6 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.campus.trade.dto.AvatarUpdateRequest;
 import com.campus.trade.dto.ChangePasswordRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.campus.trade.dto.AdminUserResponse;
+import com.campus.trade.enums.Status;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -87,6 +91,34 @@ public class UserService {
         sysUserRepository.save(user);
     }
 
+    @Transactional
+    public AdminUserResponse updateUserStatusForAdmin(Long id, Status status) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.ADMIN) {
+            throw new IllegalArgumentException("Only admins can update users.");
+        }
+
+        SysUser user = findUserOrThrow(id);
+        user.setStatus(status);
+
+        SysUser savedUser = sysUserRepository.save(user);
+        return toAdminUserResponse(savedUser);
+    }
+
+    public List<AdminUserResponse> listUsersForAdmin() {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.ADMIN) {
+            throw new IllegalArgumentException("Only admins can view users.");
+        }
+
+        return sysUserRepository.findAllByOrderByUpdatedAtDescIdDesc()
+                .stream()
+                .map(this::toAdminUserResponse)
+                .toList();
+    }
+
     private SysUser findUserOrThrow(Long id) {
         return sysUserRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
@@ -125,5 +157,19 @@ public class UserService {
         }
 
         throw new IllegalArgumentException("Login required.");
+    }
+
+    private AdminUserResponse toAdminUserResponse(SysUser user) {
+        return new AdminUserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getNickname(),
+                user.getAvatar(),
+                user.getPhone(),
+                user.getEmail(),
+                user.getStatus(),
+                user.getCreatedAt(),
+                user.getUpdatedAt()
+        );
     }
 }
