@@ -1,135 +1,371 @@
 import {
+  Alert,
+  Avatar,
   Button,
-  Card,
-  CardContent,
-  Divider,
   Paper,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material'
-import { useNavigate } from 'react-router-dom'
-import { getUser } from '../../utils/auth'
+import {
+  useState,
+  type ChangeEvent,
+} from 'react'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import {
+  getMyProfile,
+  updateMyAvatar,
+  updateMyProfile,
+  type UserProfileFormData,
+} from '../../api/userApi'
+import { uploadImage } from '../../api/fileApi'
+import { getErrorMessage } from '../../api/result'
+import ImagePreviewDialog from '../../components/ImagePreviewDialog'
+import { formatDateTime } from '../../utils/format'
 
 export default function ProfilePage() {
-  const navigate = useNavigate()
-  const user = getUser()
+  const queryClient = useQueryClient()
+
+  const [formData, setFormData] =
+    useState<UserProfileFormData | null>(null)
+
+  const [successMessage, setSuccessMessage] =
+    useState('')
+
+  const [errorMessage, setErrorMessage] =
+    useState('')
+
+  const [previewImageUrl, setPreviewImageUrl] =
+    useState('')
+
+  const {
+    data,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['myProfile'],
+    queryFn: getMyProfile,
+  })
+
+  const currentFormData: UserProfileFormData =
+    formData ?? {
+      nickname: data?.nickname || '',
+      phone: data?.phone || '',
+      email: data?.email || '',
+    }
+
+  const updateMutation = useMutation({
+    mutationFn: updateMyProfile,
+
+    onSuccess: (updatedProfile) => {
+
+      queryClient.setQueryData(
+        ['myProfile'],
+        updatedProfile,
+      )
+
+      setFormData(null)
+
+      setSuccessMessage(
+        'Profile updated successfully.',
+      )
+      setErrorMessage('')
+
+      void queryClient.invalidateQueries({
+        queryKey: ['myProfile'],
+      })
+    },
+
+    onError: (error) => {
+      setSuccessMessage('')
+      setErrorMessage(
+        getErrorMessage(error),
+      )
+    },
+  })
+
+  const uploadAvatarMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const uploadedFile =
+        await uploadImage(
+          file,
+          'avatar',
+        )
+      return updateMyAvatar({
+        avatar: uploadedFile.url,
+      })
+    },
+
+    onSuccess: (updatedProfile) => {
+      queryClient.setQueryData(
+        ['myProfile'],
+        updatedProfile,
+      )
+
+      setSuccessMessage(
+        'Avatar updated successfully.',
+      )
+      setErrorMessage('')
+
+      void queryClient.invalidateQueries({
+        queryKey: ['myProfile'],
+      })
+    },
+
+    onError: (error) => {
+      setSuccessMessage('')
+      setErrorMessage(
+        getErrorMessage(error),
+      )
+    },
+  })
+
+  const handleAvatarChange = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file =
+      event.target.files?.[0]
+
+    event.target.value = ''
+
+    if (!file) {
+      return
+    }
+
+    setSuccessMessage('')
+    setErrorMessage('')
+
+    uploadAvatarMutation.mutate(file)
+  }
+
+  const handleSubmit = () => {
+    setSuccessMessage('')
+    setErrorMessage('')
+
+    updateMutation.mutate({
+      nickname:
+        currentFormData.nickname.trim(),
+
+      phone:
+        currentFormData.phone.trim(),
+
+      email:
+        currentFormData.email.trim(),
+    })
+  }
+
+  if (isLoading) {
+    return (
+      <Typography>
+        Loading profile...
+      </Typography>
+    )
+  }
+
+  if (error || !data) {
+    return (
+      <Alert severity="error">
+        Failed to load profile.
+      </Alert>
+    )
+  }
 
   return (
-    <Stack spacing={3}>
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
+    <>
+      <Stack spacing={3}>
+        <Typography
+          variant="h4"
+          sx={{fontWeight: "bold"}}
+        >
           Profile
         </Typography>
 
-        <Typography color="text.secondary">
-          Manage your account, goods, collects, addresses, and orders.
-        </Typography>
-      </Paper>
+        {successMessage && (
+          <Alert severity="success">
+            {successMessage}
+          </Alert>
+        )}
 
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Account Information
-        </Typography>
+        {errorMessage && (
+          <Alert severity="error">
+            {errorMessage}
+          </Alert>
+        )}
 
-        <Divider sx={{ mb: 2 }} />
+        <Paper sx={{ p: 3 }}>
+          <Stack spacing={3}>
+            <Stack
+                direction={{
+                    xs: 'column',
+                    sm: 'row',
+                }}
+                spacing={2}
+                sx={{
+                    alignItems: {
+                    xs: 'flex-start',
+                    sm: 'center',
+                    },
+                }}
+            >
+              <Avatar
+                src={
+                  data.avatar ||
+                  undefined
+                }
+                sx={{
+                  width: 72,
+                  height: 72,
+                  cursor: data.avatar
+                    ? 'zoom-in'
+                    : 'default',
+                }}
+                onClick={() => {
+                  if (!data.avatar) {
+                    return
+                  }
 
-        <Stack spacing={1}>
-          <Typography>
-            <strong>Username:</strong> {user?.username || '-'}
-          </Typography>
+                  setPreviewImageUrl(
+                    data.avatar,
+                  )
+                }}
+              >
+                {data.username
+                  .slice(0, 1)
+                  .toUpperCase()}
+              </Avatar>
 
-          <Typography>
-            <strong>Nickname:</strong> {user?.nickname || '-'}
-          </Typography>
+              <Stack spacing={1}>
+                <Typography
+                  variant="h6"
+                  sx={{fontWeight: "bold"}}
+                >
+                  {data.username}
+                </Typography>
 
-          <Typography>
-            <strong>Role:</strong> {user?.role || '-'}
-          </Typography>
-        </Stack>
-      </Paper>
+                <Typography
+                  color="text.secondary"
+                >
+                  Status: {data.status}
+                </Typography>
 
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-        <Card sx={{ flex: 1 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-              My Goods
-            </Typography>
+                <Typography
+                  color="text.secondary"
+                >
+                  Created:{' '}
+                  {formatDateTime(
+                    data.createdAt,
+                  )}
+                </Typography>
 
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
-              View and manage the goods you have published.
-            </Typography>
+                <Button
+                  component="label"
+                  variant="outlined"
+                  size="small"
+                  disabled={
+                    uploadAvatarMutation
+                      .isPending
+                  }
+                >
+                  {uploadAvatarMutation
+                    .isPending
+                    ? 'Uploading...'
+                    : 'Choose Avatar'}
 
-            <Button variant="contained" onClick={() => navigate('/user/goods')}>
-              Open My Goods
+                  <input
+                    hidden
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={
+                      handleAvatarChange
+                    }
+                  />
+                </Button>
+
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                >
+                  JPG, PNG, WebP or GIF.
+                  Maximum size: 5 MB.
+                </Typography>
+              </Stack>
+            </Stack>
+
+            <TextField
+              label="Nickname"
+              value={
+                currentFormData.nickname
+              }
+              onChange={(event) => {
+                setFormData({
+                  ...currentFormData,
+                  nickname:
+                    event.target.value,
+                })
+              }}
+            />
+
+            <TextField
+              label="Phone"
+              value={
+                currentFormData.phone
+              }
+              onChange={(event) => {
+                setFormData({
+                  ...currentFormData,
+                  phone:
+                    event.target.value,
+                })
+              }}
+            />
+
+            <TextField
+              label="Email"
+              type="email"
+              value={
+                currentFormData.email
+              }
+              onChange={(event) => {
+                setFormData({
+                  ...currentFormData,
+                  email:
+                    event.target.value,
+                })
+              }}
+            />
+
+            <Button
+              variant="contained"
+              onClick={handleSubmit}
+              disabled={
+                updateMutation.isPending ||
+                uploadAvatarMutation.isPending
+              }
+            >
+              {updateMutation.isPending
+                ? 'Saving...'
+                : 'Save Changes'}
             </Button>
-          </CardContent>
-        </Card>
-
-        <Card sx={{ flex: 1 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-              My Collects
-            </Typography>
-
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
-              View the goods you have collected.
-            </Typography>
-
-            <Button variant="contained" onClick={() => navigate('/user/collects')}>
-              Open My Collects
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card sx={{ flex: 1 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-              My Addresses
-            </Typography>
-
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
-              Manage your delivery and contact addresses.
-            </Typography>
-
-            <Button variant="contained" onClick={() => navigate('/user/addresses')}>
-              Open My Addresses
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card sx={{ flex: 1 }}>
-            <CardContent>
-
-            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-                Purchases
-            </Typography>
-
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
-                View the orders you have placed.
-            </Typography>
-
-            <Button variant="contained" onClick={() => navigate('/user/orders/buy')}>
-                Open Purchases
-            </Button>
-            </CardContent>
-        </Card>
-
-        <Card sx={{ flex: 1 }}>
-            <CardContent>
-            <Typography variant="h6" sx={{ fontWeight: 'bold' }} gutterBottom>
-                Sales
-            </Typography>
-
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
-                View the orders from buyers.
-            </Typography>
-
-            <Button variant="contained" onClick={() => navigate('/user/orders/sell')}>
-                Open Sales
-            </Button>
-            </CardContent>
-        </Card>
+          </Stack>
+        </Paper>
       </Stack>
-    </Stack>
+
+      <ImagePreviewDialog
+        open={Boolean(
+          previewImageUrl,
+        )}
+        imageUrl={
+          previewImageUrl
+        }
+        alt="Profile avatar"
+        onClose={() =>
+          setPreviewImageUrl('')
+        }
+      />
+    </>
   )
 }

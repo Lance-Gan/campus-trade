@@ -1,0 +1,88 @@
+package com.campus.trade.service;
+
+import com.campus.trade.dto.UserProfileResponse;
+import com.campus.trade.dto.UserProfileUpdateRequest;
+import com.campus.trade.entity.SysUser;
+import com.campus.trade.enums.Role;
+import com.campus.trade.repository.SysUserRepository;
+import com.campus.trade.security.CurrentUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final SysUserRepository sysUserRepository;
+
+    public UserProfileResponse getMyProfile() {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can view their profile.");
+        }
+
+        SysUser user = findUserOrThrow(currentUser.id());
+        return toProfileResponse(user);
+    }
+
+    @Transactional
+    public UserProfileResponse updateMyProfile(UserProfileUpdateRequest request) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can update their profile.");
+        }
+
+        SysUser user = findUserOrThrow(currentUser.id());
+
+        user.setNickname(normalize(request.nickname()));
+        user.setPhone(normalize(request.phone()));
+        user.setEmail(normalize(request.email()));
+
+        SysUser savedUser = sysUserRepository.save(user);
+        return toProfileResponse(savedUser);
+    }
+
+    private SysUser findUserOrThrow(Long id) {
+        return sysUserRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        return value.trim();
+    }
+
+    private UserProfileResponse toProfileResponse(SysUser user) {
+        return new UserProfileResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getNickname(),
+                user.getAvatar(),
+                user.getPhone(),
+                user.getEmail(),
+                user.getStatus(),
+                user.getCreatedAt(),
+                user.getUpdatedAt()
+        );
+    }
+
+    private CurrentUser getCurrentUser() {
+        Object principal = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        if (principal instanceof CurrentUser currentUser) {
+            return currentUser;
+        }
+
+        throw new IllegalArgumentException("Login required.");
+    }
+}

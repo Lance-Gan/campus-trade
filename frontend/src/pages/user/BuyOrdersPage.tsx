@@ -26,6 +26,7 @@ import {
 } from '../../utils/orderSearch'
 import { getOrderStatusColor } from '../../utils/orderStatus'
 import { useConfirmDialog } from '../../hooks/useConfirmDialog'
+import UserOrderTabs from '../../components/UserOrderTabs'
 
 
 export default function BuyOrdersPage() {
@@ -90,15 +91,17 @@ export default function BuyOrdersPage() {
   return (
     <>
     <Stack spacing={3}>
-      <Paper sx={{ p: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
-          My Purchases
-        </Typography>
+        <Box>
+            <Typography variant="h4" sx={{fontWeight: "bold"}}>
+                Orders
+            </Typography>
 
-        <Typography color="text.secondary">
-          View goods you have ordered.
-        </Typography>
-      </Paper>
+            <Typography color="text.secondary">
+                Manage your purchases and sales.
+            </Typography>
+        </Box>
+
+        <UserOrderTabs />
 
       <SearchBar
         field={searchField}

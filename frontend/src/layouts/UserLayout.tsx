@@ -133,10 +133,11 @@ const unreadChatCount = unreadChatQuery.data ?? 0
                 )}
 
                 {!isAdmin() && (
-                <Button color="inherit" onClick={() => navigate('/user/orders/buy')}>
-                  Purchases
+                <Button color="inherit" onClick={() => navigate('/user/orders/buy')}
+                >
+                  Orders
                 </Button>
-                )}
+              )}
 
                 {!isAdmin() && (
                   <Button color="inherit" onClick={() => navigate('/user/profile')}>
