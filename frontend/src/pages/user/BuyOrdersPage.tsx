@@ -15,6 +15,7 @@ import {
   cancelOrder,
   deleteOrderRecord,
   getBuyOrders,
+  type Order,
 } from '../../api/orderApi'
 import SearchBar from '../../components/SearchBar'
 import { formatDateTime } from '../../utils/format'
@@ -24,6 +25,8 @@ import {
   type OrderSearchField,
 } from '../../utils/orderSearch'
 import { getOrderStatusColor } from '../../utils/orderStatus'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
+
 
 export default function BuyOrdersPage() {
   const {
@@ -40,7 +43,8 @@ export default function BuyOrdersPage() {
   const [keyword, setKeyword] = useState('')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [searchField, setSearchField] = useState<OrderSearchField>('ORDER_NO')   
+  const [searchField, setSearchField] = useState<OrderSearchField>('ORDER_NO')  
+  const {confirm,confirmDialog,} = useConfirmDialog() 
   
   const refreshOrders = () => {
   queryClient.invalidateQueries({ queryKey: ['buyOrders'] })
@@ -68,7 +72,23 @@ export default function BuyOrdersPage() {
       matchesOrderSearch(order, searchField, keyword)
     )
 
+    const handleDeleteOrderRecord = (order: Order,) => {
+        confirm({
+            title: 'Delete order record',
+            message:
+            `Delete order record ` +
+            `"${order.orderNo}" from Purchases? ` +
+            'The seller and administrators will still retain their records.',
+            confirmText: 'Delete',
+            color: 'error',
+            onConfirm: () => {
+            deleteMutation.mutate(order.id)
+            },
+        })
+        }
+
   return (
+    <>
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -166,7 +186,8 @@ export default function BuyOrdersPage() {
                         size="small"
                         color="error"
                         variant="outlined"
-                        onClick={() => deleteMutation.mutate(order.id)}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => handleDeleteOrderRecord(order)}
                         >
                         Delete Record
                         </Button>
@@ -187,5 +208,7 @@ export default function BuyOrdersPage() {
         </Stack>
       )}
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

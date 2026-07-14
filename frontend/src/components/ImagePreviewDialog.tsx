@@ -13,7 +13,8 @@ export default function ImagePreviewDialog({
   imageUrl,
   alt,
   onClose,
-}: ImagePreviewDialogProps) {
+}: 
+ImagePreviewDialogProps) {
   return (
     <Dialog
       open={open}

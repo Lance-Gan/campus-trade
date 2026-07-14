@@ -78,4 +78,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             @Param("readStatus") ChatReadStatus readStatus,
             @Param("unreadStatus") ChatReadStatus unreadStatus
     );
+
+    List<ChatMessage> findAllByOrderByCreatedAtDescIdDesc();
 }

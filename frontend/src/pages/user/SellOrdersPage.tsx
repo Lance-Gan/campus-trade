@@ -16,6 +16,7 @@ import {
   getSellOrders,
   sellerConfirmOrder,
   sellerDeliverOrder,
+  type Order
 } from '../../api/orderApi'
 import SearchBar from '../../components/SearchBar'
 import { formatDateTime } from '../../utils/format'
@@ -25,6 +26,7 @@ import {
   type OrderSearchField,
 } from '../../utils/orderSearch'
 import { getOrderStatusColor } from '../../utils/orderStatus'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 export default function SellOrdersPage() {
   const navigate = useNavigate()
@@ -32,6 +34,7 @@ export default function SellOrdersPage() {
 
   const [searchField, setSearchField] = useState<OrderSearchField>('ORDER_NO')
   const [keyword, setKeyword] = useState('')
+  const {confirm,confirmDialog,} = useConfirmDialog() 
 
   const {
     data,
@@ -75,7 +78,21 @@ export default function SellOrdersPage() {
     onSuccess: refreshOrders,
   })
 
+  const handleDeleteOrderRecord = (order: Order,) => {
+    confirm({
+        title: 'Delete order record',
+        message:
+        `Delete order record ` +
+        `"${order.orderNo}" from Sales? ` +
+        'The buyer and administrators will still retain their records.',
+        confirmText: 'Delete',
+        color: 'error',
+        onConfirm: () => {deleteMutation.mutate(order.id) },
+    })
+    }
+
   return (
+    <>
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -199,7 +216,8 @@ export default function SellOrdersPage() {
                         size="small"
                         color="error"
                         variant="outlined"
-                        onClick={() => deleteMutation.mutate(order.id)}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => handleDeleteOrderRecord(order)}
                         >
                         Delete Record
                         </Button>
@@ -220,5 +238,7 @@ export default function SellOrdersPage() {
         </Stack>
       )}
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

@@ -23,6 +23,7 @@ import { formatDateTime } from '../../utils/format'
 import { deleteOrderRecord } from '../../api/orderApi'
 import OrderActionPanel from '../../components/OrderActionPanel'
 import { getOrderStatusColor } from '../../utils/orderStatus'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 export default function OrderDetailPage() {
   const { id } = useParams()
@@ -30,6 +31,7 @@ export default function OrderDetailPage() {
   const user = getUser()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const {confirm,confirmDialog,} = useConfirmDialog() 
 
   const {
     data,
@@ -85,6 +87,23 @@ export default function OrderDetailPage() {
     },
   })
 
+  const handleDeleteOrderRecord = () => {
+    if (!data) {
+    return
+  }
+
+  confirm({
+    title: 'Delete order record',
+    message:
+      `Delete order record ` +
+      `"${data.orderNo}" from your list? ` +
+      'This does not physically delete the order.',
+    confirmText: 'Delete',
+    color: 'error',
+    onConfirm: () => { deleteMutation.mutate(data.id) },
+  })
+}
+
   if (isLoading) {
     return <Typography>Loading order detail...</Typography>
   }
@@ -106,6 +125,7 @@ export default function OrderDetailPage() {
  
 
   return (
+    <>
     <Stack spacing={3}>
       <BackButton fallbackPath="/user/orders/buy" />
 
@@ -206,7 +226,7 @@ export default function OrderDetailPage() {
                 onSellerDeliver={() => sellerDeliverMutation.mutate(data.id)}
                 onBuyerReceive={() => buyerReceiveMutation.mutate(data.id)}
                 onCancel={() => cancelMutation.mutate(data.id)}
-                onDeleteRecord={() => deleteMutation.mutate(data.id)}
+                onDeleteRecord={() => handleDeleteOrderRecord}
             />
         </Stack>
       </Paper>
@@ -227,5 +247,7 @@ export default function OrderDetailPage() {
         </Stack>
       </Paper>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

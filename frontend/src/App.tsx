@@ -32,6 +32,7 @@ import AdminOrderPage from './pages/admin/AdminOrderPage'
 import OrderDetailPage from './pages/user/OrderDetailPage'
 import AdminOrderDetailPage from './pages/admin/AdminOrderDetailPage'
 import ChatPage from './pages/user/ChatPage'
+import AdminChatPage from './pages/admin/AdminChatPage'
 
 export default function App() {
   return (
@@ -208,15 +209,7 @@ export default function App() {
 
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
 
-          <Route
-            path="chats"
-            element={
-              <PlaceholderPage
-                title="Chat Management"
-                description="Chat records will be implemented later."
-              />
-            }
-          />
+          <Route path="chats" element={<AdminChatPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

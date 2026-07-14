@@ -47,7 +47,7 @@ public class ChatController {
             @PathVariable Long targetUserId,
             @RequestParam(required = false) Long goodsId
     ) {
-        chatService.markAsRead(targetUserId, goodsId);
+        chatService.markAsReadAndNotify(targetUserId, goodsId);
         return Result.success();
     }
 

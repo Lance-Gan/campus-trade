@@ -22,6 +22,11 @@ import com.campus.trade.dto.ChatContextResponse;
 import com.campus.trade.enums.GoodsStatus;
 import com.campus.trade.entity.ChatConversationHidden;
 import com.campus.trade.repository.ChatConversationHiddenRepository;
+import com.campus.trade.dto.WebSocketReadEvent;
+import com.campus.trade.websocket.ChatWebSocketGateway;
+import com.campus.trade.dto.AdminChatMessageResponse;
+
+
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -38,6 +43,8 @@ public class ChatService {
     private final GoodsRepository goodsRepository;
     private final OnlineUserService onlineUserService;
     private final ChatConversationHiddenRepository chatConversationHiddenRepository;
+    private final ChatWebSocketGateway chatWebSocketGateway;
+
 
     public List<ChatSessionResponse> listSessions() {
         CurrentUser currentUser = getCurrentUser();
@@ -73,55 +80,57 @@ public class ChatService {
         return sendMessage(currentUser, request);
     }
 
-    @Transactional
-    public List<ChatMessageResponse> getHistory(Long targetUserId, Long goodsId) {
-        CurrentUser currentUser = getCurrentUser();
+    @Transactional(readOnly = true)
+    public List<ChatMessageResponse> getHistory(
+            Long targetUserId,
+            Long goodsId
+    ) {
+        CurrentUser currentUser =
+                getCurrentUser();
 
         if (currentUser.role() != Role.USER) {
-            throw new IllegalArgumentException("Only users can use chat.");
+            throw new IllegalArgumentException(
+                    "Only users can use chat."
+            );
         }
 
-        Long normalizedGoodsId = normalizeGoodsId(goodsId);
+        Long normalizedGoodsId =
+                normalizeGoodsId(goodsId);
 
-        LocalDateTime hiddenAt = chatConversationHiddenRepository
-                .findByUserIdAndTargetUserIdAndGoodsId(
-                        currentUser.id(),
-                        targetUserId,
-                        normalizedGoodsId
-                )
-                .map(ChatConversationHidden::getHiddenAt)
-                .orElse(null);
+        LocalDateTime hiddenAt =
+                chatConversationHiddenRepository
+                        .findByUserIdAndTargetUserIdAndGoodsId(
+                                currentUser.id(),
+                                targetUserId,
+                                normalizedGoodsId
+                        )
+                        .map(
+                                ChatConversationHidden::getHiddenAt
+                        )
+                        .orElse(null);
 
-        chatMessageRepository.markConversationAsRead(
-                currentUser.id(),
-                targetUserId,
-                goodsId,
-                ChatReadStatus.READ,
-                ChatReadStatus.UNREAD
-        );
-
-        return chatMessageRepository.findConversation(
+        return chatMessageRepository
+                .findConversation(
                         currentUser.id(),
                         targetUserId,
                         goodsId
                 )
                 .stream()
-                .filter(message -> hiddenAt == null || message.getCreatedAt().isAfter(hiddenAt))
-                .map(message -> toMessageResponse(message, currentUser.id()))
+                .filter(
+                        message ->
+                                hiddenAt == null ||
+                                        message
+                                                .getCreatedAt()
+                                                .isAfter(hiddenAt)
+                )
+                .map(
+                        message ->
+                                toMessageResponse(
+                                        message,
+                                        currentUser.id()
+                                )
+                )
                 .toList();
-    }
-
-    @Transactional
-    public void markAsRead(Long targetUserId, Long goodsId) {
-        CurrentUser currentUser = getCurrentUser();
-
-        chatMessageRepository.markConversationAsRead(
-                currentUser.id(),
-                targetUserId,
-                goodsId,
-                ChatReadStatus.READ,
-                ChatReadStatus.UNREAD
-        );
     }
 
     @Transactional
@@ -186,6 +195,37 @@ public class ChatService {
         chatConversationHiddenRepository.save(hidden);
     }
 
+    @Transactional
+    public void markAsReadAndNotify(Long targetUserId, Long goodsId) {
+        CurrentUser currentUser = getCurrentUser();
+
+        if (currentUser.role() != Role.USER) {
+            throw new IllegalArgumentException("Only users can use chat.");
+        }
+
+        chatMessageRepository.markConversationAsRead(
+                currentUser.id(),
+                targetUserId,
+                goodsId,
+                ChatReadStatus.READ,
+                ChatReadStatus.UNREAD
+        );
+
+        try {
+            chatWebSocketGateway.sendEventToUser(
+                    targetUserId,
+                    new WebSocketReadEvent(
+                            "MESSAGE_READ",
+                            currentUser.id(),
+                            targetUserId,
+                            goodsId
+                    )
+            );
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to send read event.");
+        }
+    }
+
     public long countUnreadMessages() {
         CurrentUser currentUser = getCurrentUser();
         return chatMessageRepository.countByReceiverIdAndReadStatus(
@@ -229,6 +269,17 @@ public class ChatService {
                 goodsInfo.status(),
                 goodsInfo.visible()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminChatMessageResponse> listAllMessagesForAdmin() {
+        getCurrentAdmin();
+
+        return chatMessageRepository
+                .findAllByOrderByCreatedAtDescIdDesc()
+                .stream()
+                .map(this::toAdminMessageResponse)
+                .toList();
     }
 
     private void validateMessage(ChatMessageRequest request) {
@@ -332,6 +383,24 @@ public class ChatService {
         throw new IllegalArgumentException("Only users can use chat.");
     }
 
+    private CurrentUser getCurrentAdmin() {
+        Object principal = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        if (
+                principal instanceof CurrentUser currentUser
+                        && currentUser.role() == Role.ADMIN
+        ) {
+            return currentUser;
+        }
+
+        throw new IllegalArgumentException(
+                "Only admins can view chat logs."
+        );
+    }
+
     private record SessionKey(Long targetUserId, Long goodsId) {
     }
 
@@ -389,5 +458,44 @@ public class ChatService {
 
     private String buildConversationKey(Long targetUserId, Long normalizedGoodsId) {
         return targetUserId + ":" + normalizedGoodsId;
+    }
+
+    private AdminChatMessageResponse toAdminMessageResponse(ChatMessage message) {
+        String senderName = sysUserRepository.findById(message.getSenderId())
+                .map(this::getDisplayName)
+                .orElse("-");
+
+        String receiverName = sysUserRepository.findById(message.getReceiverId())
+                .map(this::getDisplayName)
+                .orElse("-");
+
+        String goodsTitle = message.getGoodsId() == null
+                ? ""
+                : goodsRepository.findById(message.getGoodsId())
+                .map(Goods::getTitle)
+                .orElse("-");
+
+        return new AdminChatMessageResponse(
+                message.getId(),
+                message.getSenderId(),
+                senderName,
+                message.getReceiverId(),
+                receiverName,
+                message.getGoodsId(),
+                goodsTitle,
+                message.getMessageType(),
+                message.getContent(),
+                message.getImageUrl(),
+                message.getReadStatus(),
+                message.getCreatedAt()
+        );
+    }
+
+    private String getDisplayName(SysUser user) {
+        if (user.getNickname() != null && !user.getNickname().isBlank()) {
+            return user.getNickname();
+        }
+
+        return user.getUsername();
     }
 }

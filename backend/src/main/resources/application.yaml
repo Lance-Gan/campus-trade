@@ -37,8 +37,9 @@ app:
     secret: "campus-trade-development-secret-key-change-later-please-use-long-value"
     expiration: 604800000
 
-minio:
-  endpoint: http://localhost:9000
-  access-key: minioadmin
-  secret-key: minioadmin
-  bucket-name: campus-trade
+  minio:
+    endpoint: http://localhost:9000
+    public-url: http://localhost:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket-name: campus-trade

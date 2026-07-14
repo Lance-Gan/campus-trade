@@ -40,6 +40,7 @@ import { goodsSchema, type GoodsFormValues } from '../../schemas/goodsSchemas'
 import { formatDateTime } from '../../utils/format'
 import { useState } from 'react'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 const defaultValues: GoodsFormValues = {
   categoryId: 0,
@@ -79,6 +80,7 @@ export default function MyGoodsPage() {
   const [editingGoods, setEditingGoods] = useState<Goods | null>(null)
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null)
   const [selectedGoods, setSelectedGoods] = useState<Goods | null>(null)
+  const {confirm,confirmDialog,} = useConfirmDialog()
 
   const {
     register,
@@ -166,15 +168,17 @@ export default function MyGoodsPage() {
     relistMutation.mutate(goods.id)
     }
 
-  const handleDelete = (goods: Goods) => {
-    const confirmed = window.confirm(`Delete "${goods.title}" from your goods list?`)
-
-    if (!confirmed) {
-        return
-    }
-
-    deleteMutation.mutate(goods.id)
-    }
+  const handleDelete = ( goods: Goods,) => {
+  confirm({
+    title: 'Delete goods',
+    message:
+      `Delete "${goods.title}" from My Goods? ` +
+      'This will hide it from your goods list.',
+    confirmText: 'Delete',
+    color: 'error',
+    onConfirm: () => {deleteMutation.mutate(goods.id)},
+  })
+}
 
   const openEditDialog = (goods: Goods) => {
     setEditingGoods(goods)
@@ -226,6 +230,7 @@ export default function MyGoodsPage() {
   const goods = goodsList ?? []
 
   return (
+    <>
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -533,5 +538,7 @@ export default function MyGoodsPage() {
         </Box>
       </Dialog>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

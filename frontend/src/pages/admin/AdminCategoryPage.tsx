@@ -30,6 +30,7 @@ import {
 } from '../../api/adminCategoryApi'
 import { getErrorMessage } from '../../api/result'
 import { formatDateTime } from '../../utils/format'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 const defaultForm: CategoryFormData = {
   name: '',
@@ -44,6 +45,7 @@ export default function AdminCategoryPage() {
   const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(null)
   const [formData, setFormData] = useState<CategoryFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
+  const {confirm,confirmDialog,} = useConfirmDialog()
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['adminCategories'],
@@ -143,17 +145,20 @@ export default function AdminCategoryPage() {
     createMutation.mutate(payload)
   }
 
-  const handleDisable = (category: AdminCategory) => {
-    const confirmed = window.confirm(`Disable category "${category.name}"?`)
-
-    if (!confirmed) {
-      return
-    }
-
-    disableMutation.mutate(category.id)
-  }
+  const handleDisable = (category: AdminCategory,) => {
+  confirm({
+    title: 'Disable category',
+    message:
+      `Disable category "${category.name}"? ` +
+      'It will no longer appear to users.',
+    confirmText: 'Disable',
+    color: 'warning',
+    onConfirm: () => {disableMutation.mutate(category.id)},
+  })
+}
 
   return (
+    <>
     <Stack spacing={3}>
       <Box>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -300,5 +305,7 @@ export default function AdminCategoryPage() {
         </DialogActions>
       </Dialog>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

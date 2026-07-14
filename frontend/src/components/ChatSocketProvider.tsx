@@ -117,19 +117,24 @@ export default function ChatSocketProvider({
 
       const socket = createChatSocket(
         (event: ChatSocketEvent) => {
-          if (
-            event.type !== 'NEW_MESSAGE'
-          ) {
+            if (event.type === 'NEW_MESSAGE') {
+            setLastEvent(event)
+
+            void queryClient.invalidateQueries({
+                queryKey: ['chatSessions'],
+            })
+
+            void queryClient.invalidateQueries({
+                queryKey: ['unreadChatCount'],
+            })
+
             return
-          }
+            }
 
-          console.log(
-            '[ChatSocketProvider] NEW_MESSAGE',
-            event,
-          )
-
-          setLastEvent(event)
-          refreshChatData()
+            if (event.type === 'MESSAGE_READ') {
+            setLastEvent(event)
+            return
+            }
         },
         () => {
           console.error(

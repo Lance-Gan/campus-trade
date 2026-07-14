@@ -30,6 +30,7 @@ import {
   sendChatMessage,
   markChatAsRead,
   type ChatSession,
+  type ChatMessage
 } from '../../api/chatApi'
 import { getErrorMessage } from '../../api/result'
 import { useChatSocket } from '../../contexts/chatSocketContext'
@@ -38,7 +39,11 @@ import { formatDateTime } from '../../utils/format'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import ConfirmActionDialog from '../../components/ConfirmActionDialog'
 import { deleteChatConversation } from '../../api/chatApi'
-import ChatReadStatusChip from '../../components/ChatReadStatusChip'
+import MessageReadIndicator from '../../components/MessageReadIndicator'
+import { getGoodsStatusColor } from '../../utils/goodsStatus'
+import ImageIcon from '@mui/icons-material/Image'
+import { uploadImage } from '../../api/fileApi'
+import ImagePreviewDialog from '../../components/ImagePreviewDialog'
 
 const NEAR_BOTTOM_DISTANCE = 80
 
@@ -47,6 +52,7 @@ export default function ChatPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const { lastEvent, sendMessageBySocket } = useChatSocket()
+  const imageInputRef = useRef<HTMLInputElement | null>(null)
 
   const initialTargetUserId = Number(
     searchParams.get('targetUserId') ?? 0,
@@ -67,9 +73,11 @@ export default function ChatPage() {
   const [content, setContent] = useState('')
   const [newMessageCount, setNewMessageCount] = useState(0)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [previewImageUrl, setPreviewImageUrl] = useState('')
 
   const messageListRef = useRef<HTMLDivElement | null>(null)
   const messageEndRef = useRef<HTMLDivElement | null>(null)
+  
 
   const selectedTargetUserIdRef = useRef(
     selectedTargetUserId,
@@ -112,20 +120,17 @@ export default function ChatPage() {
   })
 
   const readMutation = useMutation({
-    mutationFn: ({ targetUserId, goodsId,}: {
+    mutationFn: ({
+        targetUserId,
+        goodsId,
+    }: {
         targetUserId: number
         goodsId: number | null
-    }) => markChatAsRead(targetUserId, goodsId),
-
-    onSuccess: () => {
-        void queryClient.invalidateQueries({
-        queryKey: ['chatSessions'],
-        })
-
-        void queryClient.invalidateQueries({
-        queryKey: ['unreadChatCount'],
-        })
-    },
+    }) =>
+        markChatAsRead(
+        targetUserId,
+        goodsId,
+        ),
 
     onError: () => {
         void queryClient.invalidateQueries({
@@ -191,6 +196,45 @@ export default function ChatPage() {
     },
   })
 
+  const uploadImageMutation = useMutation({
+    mutationFn: (file: File) => uploadImage(file, 'chat'),
+    onSuccess: (uploadedFile) => {
+        if (!selectedTargetUserId) {
+        return
+        }
+
+        const messageData = {
+        receiverId: selectedTargetUserId,
+        goodsId: selectedGoodsId,
+        content: '',
+        messageType: 'IMAGE' as const,
+        imageUrl: uploadedFile.url,
+        }
+
+        shouldScrollToBottomRef.current = true
+
+        const sentBySocket = sendMessageBySocket(messageData)
+
+        if (!sentBySocket) {
+        sendMutation.mutate(messageData)
+        }
+    },
+    })
+
+    const handleSelectImage = () => {imageInputRef.current?.click()}
+
+        const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
+
+        event.target.value = ''
+
+        if (!file) {
+            return
+        }
+
+        uploadImageMutation.mutate(file)
+        }
+
   const sessions = useMemo(
     () => sessionsQuery.data ?? [],
     [sessionsQuery.data],
@@ -251,7 +295,23 @@ export default function ChatPage() {
     setNewMessageCount(0)
   }, [isMessageListNearBottom])
 
-  const clearUnreadLocally = useCallback(( targetUserId: number, goodsId: number | null,) => {
+  const clearUnreadLocally = useCallback(
+    async (
+        targetUserId: number,
+        goodsId: number | null,
+    ) => {
+        await Promise.all([
+        queryClient.cancelQueries({
+            queryKey: ['chatSessions'],
+            exact: true,
+        }),
+
+        queryClient.cancelQueries({
+            queryKey: ['unreadChatCount'],
+            exact: true,
+        }),
+        ])
+
         const sessionsBeforeUpdate =
         queryClient.getQueryData<ChatSession[]>([
             'chatSessions',
@@ -275,11 +335,13 @@ export default function ChatPage() {
         queryClient.setQueryData<number>(
             ['unreadChatCount'],
             (oldValue) => {
-            const currentValue = oldValue ?? 0
+            const currentValue =
+                oldValue ?? 0
 
             return Math.max(
                 0,
-                currentValue - unreadCountToClear,
+                currentValue -
+                unreadCountToClear,
             )
             },
         )
@@ -288,43 +350,53 @@ export default function ChatPage() {
         queryClient.setQueryData<ChatSession[]>(
         ['chatSessions'],
         (oldValue) => {
-            return (oldValue ?? []).map((session) => {
-            const sameUser =
-                session.targetUserId === targetUserId
+            return (oldValue ?? []).map(
+            (session) => {
+                const sameUser =
+                session.targetUserId ===
+                targetUserId
 
-            const sameGoods =
-                (session.goodsId ?? null) === goodsId
+                const sameGoods =
+                (session.goodsId ?? null) ===
+                goodsId
 
-            if (!sameUser || !sameGoods) {
+                if (!sameUser || !sameGoods) {
                 return session
-            }
+                }
 
-            return {
+                return {
                 ...session,
                 unreadCount: 0,
-            }
-            })
+                }
+            },
+            )
         },
         )
     },
-    [queryClient],)
-
-  const markConversationAsReadNow = useCallback(( targetUserId: number, goodsId: number | null,) => {
-    clearUnreadLocally(
-      targetUserId,
-      goodsId,
+    [queryClient],
     )
 
-    markChatAsReadOnServer({
-      targetUserId,
-      goodsId,
-    })
-  },
-  [
-    clearUnreadLocally,
-    markChatAsReadOnServer,
-  ],
-)
+  const markConversationAsReadNow =
+    useCallback(
+        async (
+        targetUserId: number,
+        goodsId: number | null,
+        ) => {
+        await clearUnreadLocally(
+            targetUserId,
+            goodsId,
+        )
+
+        markChatAsReadOnServer({
+            targetUserId,
+            goodsId,
+        })
+        },
+        [
+        clearUnreadLocally,
+        markChatAsReadOnServer,
+        ],
+    )
 
   const selectSession = (session: ChatSession) => {
     const goodsId = session.goodsId ?? null
@@ -341,7 +413,7 @@ export default function ChatPage() {
     }
 
     setSearchParams(params)
-    markConversationAsReadNow(session.targetUserId, goodsId)
+    void markConversationAsReadNow( session.targetUserId, goodsId,)
     }
 
   const selectedSessionTargetUserId =
@@ -385,79 +457,159 @@ export default function ChatPage() {
     sendMutation.mutate(messageData)
   }
 
-  useEffect(() => {
-    selectedTargetUserIdRef.current =
-      selectedTargetUserId
+useEffect(() => {
+  selectedTargetUserIdRef.current =
+    selectedTargetUserId
 
-    selectedGoodsIdRef.current =
-      selectedGoodsId
-  }, [
-    selectedTargetUserId,
-    selectedGoodsId,
-  ])
+  selectedGoodsIdRef.current =
+    selectedGoodsId
+}, [
+  selectedTargetUserId,
+  selectedGoodsId,
+])
 
   useEffect(() => {
+    if (!lastEvent) {
+        return
+    }
+
+    const currentTargetUserId =
+        selectedTargetUserIdRef.current
+
+    const currentGoodsId =
+        selectedGoodsIdRef.current
+
+    if (lastEvent.type === 'MESSAGE_READ') {
+        const currentTargetUserId =
+            selectedTargetUserIdRef.current
+
+        const currentGoodsId =
+            selectedGoodsIdRef.current
+
+        const eventGoodsId =
+            lastEvent.goodsId ?? null
+
+        if (
+            currentUserId === null ||
+            lastEvent.senderId !== currentUserId ||
+            lastEvent.readerId !==
+            currentTargetUserId ||
+            eventGoodsId !== currentGoodsId
+        ) {
+            return
+        }
+
+        const historyQueryKey = [
+            'chatHistory',
+            currentTargetUserId,
+            currentGoodsId,
+        ] as const
+
+        void queryClient
+            .cancelQueries({
+            queryKey: historyQueryKey,
+            exact: true,
+            })
+            .then(() => {
+            queryClient.setQueryData<
+                ChatMessage[]
+            >(
+                historyQueryKey,
+                (oldValue) => {
+                return (oldValue ?? []).map(
+                    (message) => {
+                    const sameSender =
+                        message.senderId ===
+                        lastEvent.senderId
+
+                    const sameReader =
+                        message.receiverId ===
+                        lastEvent.readerId
+
+                    const sameGoods =
+                        (message.goodsId ?? null) ===
+                        eventGoodsId
+
+                    if (
+                        !sameSender ||
+                        !sameReader ||
+                        !sameGoods ||
+                        message.readStatus ===
+                        'READ'
+                    ) {
+                        return message
+                    }
+
+                    return {
+                        ...message,
+                        readStatus: 'READ',
+                    }
+                    },
+                )
+                },
+            )
+            })
+
+        return
+        }
+
     if (
-      !lastEvent ||
-      lastEvent.type !== 'NEW_MESSAGE'
+        lastEvent.type !== 'NEW_MESSAGE' ||
+        !lastEvent.message
     ) {
-      return
+        return
     }
 
     const incomingMessage = lastEvent.message
 
-    const currentTargetUserId =
-      selectedTargetUserIdRef.current
-
-    const currentGoodsId =
-      selectedGoodsIdRef.current
-
     const sameConversation =
-      currentTargetUserId > 0 &&
-      (
+        currentTargetUserId > 0 &&
+        (
         incomingMessage.senderId ===
-          currentTargetUserId ||
+            currentTargetUserId ||
         incomingMessage.receiverId ===
-          currentTargetUserId
-      ) &&
-      (incomingMessage.goodsId ?? null) ===
+            currentTargetUserId
+        ) &&
+        (incomingMessage.goodsId ?? null) ===
         currentGoodsId
 
     if (!sameConversation) {
-      return
+        return
     }
 
     void queryClient.invalidateQueries({
-      queryKey: [
+        queryKey: [
         'chatHistory',
         currentTargetUserId,
         currentGoodsId,
-      ],
+        ],
     })
 
     const isMine =
-      currentUserId !== null &&
-      incomingMessage.senderId === currentUserId
+        currentUserId !== null &&
+        incomingMessage.senderId ===
+        currentUserId
 
     if (
-      isMine ||
-      isMessageListNearBottom()
+        isMine ||
+        isMessageListNearBottom()
     ) {
-      shouldScrollToBottomRef.current = true
-      return
+        shouldScrollToBottomRef.current = true
+        return
     }
 
     window.queueMicrotask(() => {
-      setNewMessageCount(
-        (previousCount) => previousCount + 1,
-      )
+        setNewMessageCount(
+        (previousCount) =>
+            previousCount + 1,
+        )
     })
-  }, [
+    }, [
     currentUserId,
     isMessageListNearBottom,
     lastEvent,
     queryClient,
-  ])
+    ])
 
   useEffect(() => {
     if (!historyQuery.isSuccess) {
@@ -507,10 +659,10 @@ export default function ChatPage() {
         return
     }
 
-    markConversationAsReadNow(
+    void markConversationAsReadNow(
         selectedSessionTargetUserId,
         selectedSessionGoodsId,
-    )
+        )
     }, [
     historyQuery.isSuccess,
     selectedTargetUserId,
@@ -526,6 +678,7 @@ export default function ChatPage() {
     sendMutation.error
 
   return (
+    <>
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
         <Typography
@@ -701,18 +854,10 @@ export default function ChatPage() {
 
                             {session.goodsStatus && (
                               <Chip
-                                label={
-                                  session.goodsStatus
-                                }
+                                component="span"
+                                label={session.goodsStatus}
                                 size="small"
-                                color={
-                                  session.goodsVisible
-                                    ? 'success'
-                                    : 'default'
-                                }
-                                sx={{
-                                  flexShrink: 0,
-                                }}
+                                color={getGoodsStatusColor(session.goodsStatus)}
                               />
                             )}
                           </Stack>
@@ -770,7 +915,7 @@ export default function ChatPage() {
                     <Chip
                         label={activeConversation.goodsStatus}
                         size="small"
-                        color={activeConversation.goodsVisible ? 'success' : 'default'}
+                        color={getGoodsStatusColor(activeConversation.goodsStatus)}
                     />
                     )}
 
@@ -865,19 +1010,30 @@ export default function ChatPage() {
                           : 'text.primary',
                       }}
                     >
-                      <Typography
-                        sx={{
-                          whiteSpace: 'pre-wrap',
-                        }}
-                      >
-                        {message.content}
-                      </Typography>
+                      {message.messageType === 'IMAGE' && message.imageUrl ? (
+                        <Box
+                            component="img"
+                            src={message.imageUrl}
+                            alt="Chat image"
+                            sx={{
+                            maxWidth: 260,
+                            maxHeight: 260,
+                            borderRadius: 2,
+                            objectFit: 'cover',
+                            cursor: 'zoom-in',
+                            }}
+                            onClick={() => setPreviewImageUrl(message.imageUrl)}
+                        />
+                        ) : (
+                        <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+                            {message.content}
+                        </Typography>
+                        )}
 
                       <Stack
                         direction="row"
-                        spacing={1}
-                        sx={{width: '100%',
-                            alignItems: 'center',
+                        spacing={0.5}
+                        sx={{ alignItems: 'center',
                             justifyContent: message.mine
                             ? 'flex-end'
                             : 'flex-start',}}
@@ -887,7 +1043,7 @@ export default function ChatPage() {
                         </Typography>
 
                         {message.mine && (
-                            <ChatReadStatusChip status={message.readStatus} />
+                            <MessageReadIndicator status={message.readStatus} />
                         )}
                         </Stack>
                     </Box>
@@ -929,6 +1085,15 @@ export default function ChatPage() {
             spacing={1}
             sx={{ p: 2 }}
           >
+
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handleImageChange}
+            />
+
             <TextField
               fullWidth
               multiline
@@ -943,6 +1108,15 @@ export default function ChatPage() {
                 setContent(event.target.value)
               }
             />
+
+            <Button
+                variant="outlined"
+                startIcon={<ImageIcon />}
+                onClick={handleSelectImage}
+                disabled={!selectedTargetUserId || uploadImageMutation.isPending}
+                >
+                {uploadImageMutation.isPending ? 'Uploading...' : 'Image'}
+            </Button>
 
             <Button
               variant="contained"
@@ -970,5 +1144,13 @@ export default function ChatPage() {
         onConfirm={() => deleteConversationMutation.mutate()}
         />
     </Stack>
+
+    <ImagePreviewDialog
+        open={Boolean(previewImageUrl)}
+        imageUrl={previewImageUrl}
+        alt="Chat image"
+        onClose={() => setPreviewImageUrl('')}
+        />
+    </>
   )
 }

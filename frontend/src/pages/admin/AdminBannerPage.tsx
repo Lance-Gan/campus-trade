@@ -29,6 +29,7 @@ import {
 import type { Banner, BannerStatus } from '../../api/bannerApi'
 import { getErrorMessage } from '../../api/result'
 import { formatDateTime } from '../../utils/format'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 const defaultForm: BannerFormData = {
   title: '',
@@ -45,6 +46,7 @@ export default function AdminBannerPage() {
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null)
   const [formData, setFormData] = useState<BannerFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
+  const { confirm, confirmDialog } = useConfirmDialog()
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['adminBanners'],
@@ -146,16 +148,19 @@ export default function AdminBannerPage() {
   }
 
   const handleDisable = (banner: Banner) => {
-    const confirmed = window.confirm(`Disable banner "${banner.title || banner.id}"?`)
-
-    if (!confirmed) {
-      return
+    confirm({
+        title: 'Disable banner',
+        message: `Disable banner "${banner.title || banner.id}"?`,
+        confirmText: 'Disable',
+        color: 'warning',
+        onConfirm: () => {
+        disableMutation.mutate(banner.id)
+        },
+    })
     }
 
-    disableMutation.mutate(banner.id)
-  }
-
   return (
+    <>
     <Stack spacing={3}>
       <Box>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -333,5 +338,7 @@ export default function AdminBannerPage() {
         </DialogActions>
       </Dialog>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

@@ -29,6 +29,7 @@ import {
 import { getErrorMessage } from '../../api/result'
 import type { Notice, NoticeStatus } from '../../api/noticeApi'
 import { formatDateTime } from '../../utils/format'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 const defaultForm: NoticeFormData = {
   title: '',
@@ -43,6 +44,7 @@ export default function AdminNoticePage() {
   const [editingNotice, setEditingNotice] = useState<Notice | null>(null)
   const [formData, setFormData] = useState<NoticeFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
+  const {confirm,confirmDialog,} = useConfirmDialog()
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['adminNotices'],
@@ -134,17 +136,20 @@ export default function AdminNoticePage() {
     createMutation.mutate(payload)
   }
 
-  const handleDisable = (notice: Notice) => {
-    const confirmed = window.confirm(`Disable notice "${notice.title}"?`)
-
-    if (!confirmed) {
-      return
-    }
-
-    disableMutation.mutate(notice.id)
-  }
+  const handleDisable = ( notice: Notice,) => {
+  confirm({
+    title: 'Disable notice',
+    message:
+      `Disable notice "${notice.title}"? ` +
+      'Users will no longer be able to view it.',
+    confirmText: 'Disable',
+    color: 'warning',
+    onConfirm: () => { disableMutation.mutate(notice.id)},
+  })
+}
 
   return (
+    <>
     <Stack spacing={3}>
       <Box>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -285,5 +290,7 @@ export default function AdminNoticePage() {
         </DialogActions>
       </Dialog>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }

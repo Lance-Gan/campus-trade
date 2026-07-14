@@ -26,6 +26,7 @@ import {
 import { getErrorMessage } from '../../api/result'
 import { formatDateTime } from '../../utils/format'
 import { TextField } from '@mui/material'
+import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 
 const defaultForm: AddressFormData = {
   fullName: '',
@@ -46,6 +47,7 @@ export default function MyAddressesPage() {
   const [editingAddress, setEditingAddress] = useState<Address | null>(null)
   const [formData, setFormData] = useState<AddressFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
+  const {confirm,confirmDialog,} = useConfirmDialog()
 
   const {
     data,
@@ -176,17 +178,20 @@ export default function MyAddressesPage() {
     createMutation.mutate(payload)
   }
 
-  const handleDelete = (address: Address) => {
-    const confirmed = window.confirm(`Delete address for "${address.fullName}"?`)
-
-    if (!confirmed) {
-      return
-    }
-
-    deleteMutation.mutate(address.id)
-  }
+  const handleDelete = (address: Address,) => {
+  confirm({
+    title: 'Delete address',
+    message:
+      `Delete the address for ` +
+      `"${address.fullName}"?`,
+    confirmText: 'Delete',
+    color: 'error',
+    onConfirm: () => {deleteMutation.mutate(address.id)},
+  })
+}
 
   return (
+    <>
     <Stack spacing={3}>
       <Paper sx={{ p: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
@@ -407,5 +412,7 @@ export default function MyAddressesPage() {
         </DialogActions>
       </Dialog>
     </Stack>
+    {confirmDialog}
+    </>
   )
 }
