@@ -68,7 +68,7 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
         if (user.getStatus() != Status.ACTIVE) {
-            throw new IllegalStateException("Account has been disabled");
+            throw new BadCredentialsException("Account is disabled.");
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
@@ -95,7 +95,7 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Invalid admin username or password"));
 
         if (admin.getStatus() != Status.ACTIVE) {
-            throw new IllegalStateException("Admin account has been disabled");
+            throw new BadCredentialsException("Admin account is disabled.");
         }
 
         if (!passwordEncoder.matches(request.password(), admin.getPassword())) {

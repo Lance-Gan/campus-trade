@@ -15,7 +15,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
+import com.campus.trade.enums.Status;
+import com.campus.trade.repository.SysAdminRepository;
+import com.campus.trade.repository.SysUserRepository;
 
 import java.io.IOException;
 import java.util.List;
@@ -28,6 +30,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
 
+    private final SysUserRepository sysUserRepository;
+    private final SysAdminRepository sysAdminRepository;
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -35,16 +40,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-
-        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         String token = resolveToken(request);
 
-        if (token.isBlank()) {
+        if (token == null || token.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -53,6 +51,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             Long userId = jwtUtil.getUserId(token);
             String username = jwtUtil.getUsername(token);
             Role role = jwtUtil.getRole(token);
+
+            if (!isAccountActive(userId, role)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             CurrentUser currentUser = new CurrentUser(userId, username, role);
 
@@ -90,5 +93,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         return null;
+    }
+
+    private boolean isAccountActive(Long userId, Role role) {
+        if (role == Role.USER) {
+            return sysUserRepository.findById(userId)
+                    .map(user -> user.getStatus() == Status.ACTIVE)
+                    .orElse(false);
+        }
+
+        if (role == Role.ADMIN) {
+            return sysAdminRepository.findById(userId)
+                    .map(admin -> admin.getStatus() == Status.ACTIVE)
+                    .orElse(false);
+        }
+
+        return false;
     }
 }

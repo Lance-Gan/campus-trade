@@ -18,7 +18,7 @@ const drawerWidth = 240
 const menuItems = [
   { label: 'Dashboard', path: '/admin' },
   { label: 'Users', path: '/admin/users' },
-  { label: 'Admins', path: '/admin/admins' },
+  { label: 'Admin Accounts', path: '/admin/accounts' },
   { label: 'Notices', path: '/admin/notices' },
   { label: 'Banners', path: '/admin/banners' },
   { label: 'Categories', path: '/admin/categories' },

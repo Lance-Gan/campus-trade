@@ -29,6 +29,8 @@ import { getErrorMessage } from '../../api/result'
 import ImagePreviewDialog from '../../components/ImagePreviewDialog'
 import { formatDateTime } from '../../utils/format'
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera'
+import LocationOnIcon from '@mui/icons-material/LocationOn'
+import { useNavigate } from 'react-router-dom'
 
 export default function ProfilePage() {
   const queryClient = useQueryClient()
@@ -49,6 +51,7 @@ export default function ProfilePage() {
     }
 
   const [passwordForm, setPasswordForm] = useState<ChangePasswordFormData>(defaultPasswordForm)
+  const navigate = useNavigate()
 
   const {
     data,
@@ -329,6 +332,26 @@ const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
             </Button>
           </Stack>
         </Paper>
+
+        <Paper sx={{ p: 3 }}>
+            <Stack spacing={2}>
+                <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                Addresses
+                </Typography>
+
+                <Typography color="text.secondary">
+                Manage delivery addresses for future orders.
+                </Typography>
+
+                <Button
+                variant="outlined"
+                startIcon={<LocationOnIcon />}
+                onClick={() => navigate('/user/addresses')}
+                >
+                Manage Addresses
+                </Button>
+            </Stack>
+            </Paper>
 
         <Paper sx={{ p: 3 }}>
             <Stack spacing={3}>
