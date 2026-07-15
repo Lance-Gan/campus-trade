@@ -17,6 +17,13 @@ export type CountItem = {
   value: number
 }
 
+export type DashboardActivity = {
+  type: 'GOODS' | 'ORDER' | 'CHAT'
+  title: string
+  description: string
+  createdAt: string
+}
+
 export async function getDashboardSummary() {
   const result = await request.get<unknown, Result<DashboardSummary>>(
     '/api/admin/dashboard/summary'
@@ -32,3 +39,28 @@ export async function getGoodsStatusStats() {
 
   return unwrapResult(result)
 }
+
+export async function getOrderStatusStats() {
+  const result = await request.get<unknown, Result<CountItem[]>>(
+    '/api/admin/dashboard/order-status'
+  )
+
+  return unwrapResult(result)
+}
+
+export async function getCategoryGoodsStats() {
+  const result = await request.get<unknown, Result<CountItem[]>>(
+    '/api/admin/dashboard/category-goods'
+  )
+
+  return unwrapResult(result)
+}
+
+export async function getRecentActivities() {
+  const result = await request.get<unknown, Result<DashboardActivity[]>>(
+    '/api/admin/dashboard/recent-activities'
+  )
+
+  return unwrapResult(result)
+}
+

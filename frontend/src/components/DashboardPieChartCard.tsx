@@ -37,7 +37,7 @@ export default function DashboardPieChartCard({
   const total = visibleData.reduce((sum, item) => sum + item.value, 0)
 
   return (
-    <Paper sx={{ p: 3, height: 360 }}>
+    <Paper sx={{ p: 3, height: 400 }}>
       <Stack spacing={2} sx={{ height: '100%' }}>
         <Typography variant="h6" sx={{fontWeight: "bold"}}>
           {title}

@@ -6,11 +6,16 @@ import {
   Typography,
 } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
+import DashboardPieChartCard from '../../components/DashboardPieChartCard'
+import DashboardBarChartCard from '../../components/DashboardBarChartCard'
 import {
+  getCategoryGoodsStats,
   getDashboardSummary,
   getGoodsStatusStats,
+  getOrderStatusStats,
+  getRecentActivities,
 } from '../../api/dashboardApi'
-import DashboardPieChartCard from '../../components/DashboardPieChartCard'
+import RecentActivitiesCard from '../../components/RecentActivitiesCard'
 
 type SummaryCardProps = {
   title: string
@@ -44,8 +49,23 @@ export default function AdminDashboardPage() {
   })
 
   const goodsStatusQuery = useQuery({
-  queryKey: ['dashboardGoodsStatus'],
-  queryFn: getGoodsStatusStats,
+    queryKey: ['dashboardGoodsStatus'],
+    queryFn: getGoodsStatusStats,
+})
+
+  const orderStatusQuery = useQuery({
+    queryKey: ['dashboardOrderStatus'],
+    queryFn: getOrderStatusStats,
+  })
+
+  const categoryGoodsQuery = useQuery({
+    queryKey: ['dashboardCategoryGoods'],
+    queryFn: getCategoryGoodsStats,
+})
+
+const recentActivitiesQuery = useQuery({
+  queryKey: ['dashboardRecentActivities'],
+  queryFn: getRecentActivities,
 })
 
   if (isLoading) {
@@ -95,10 +115,28 @@ export default function AdminDashboardPage() {
           <SummaryCard title="Collects" value={data.totalCollects} />
         </Grid>
       </Grid>
-      <DashboardPieChartCard
-        title="Goods Status"
-        data={goodsStatusQuery.data ?? []}
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <DashboardPieChartCard
+            title="Goods Status"
+            data={goodsStatusQuery.data ?? []}
+          />
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 6 }}>
+          <DashboardPieChartCard
+            title="Order Status"
+            data={orderStatusQuery.data ?? []}
+          />
+        </Grid>
+      </Grid>
+
+      <DashboardBarChartCard
+        title="Goods by Category"
+        data={categoryGoodsQuery.data ?? []}
       />
+      <RecentActivitiesCard activities={recentActivitiesQuery.data ?? []} />
     </Stack>
   )
 }

@@ -18,4 +18,6 @@ public interface GoodsOrderRepository extends JpaRepository<GoodsOrder, Long> {
 
     List<GoodsOrder> findAllByOrderByUpdatedAtDescIdDesc();
     long countByCreatedAtGreaterThanEqual(LocalDateTime startTime);
+    long countByStatus(OrderStatus status);
+    List<GoodsOrder> findTop5ByOrderByCreatedAtDesc();
 }

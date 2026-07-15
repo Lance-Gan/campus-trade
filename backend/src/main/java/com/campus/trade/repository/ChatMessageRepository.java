@@ -80,4 +80,5 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     );
 
     List<ChatMessage> findAllByOrderByCreatedAtDescIdDesc();
+    List<ChatMessage> findTop5ByOrderByCreatedAtDesc();
 }
