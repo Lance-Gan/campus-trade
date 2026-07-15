@@ -7,6 +7,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.authentication.DisabledException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -45,6 +46,15 @@ public class GlobalExceptionHandler {
                 .badRequest()
                 .body(Result.error(400, e.getMessage()));
     }
+
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<Result<Void>> handleDisabledException(DisabledException e) {
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(Result.error(403, e.getMessage()));
+    }
+
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleException(Exception e) {

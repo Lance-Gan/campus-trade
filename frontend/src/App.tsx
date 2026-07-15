@@ -35,6 +35,7 @@ import ChatPage from './pages/user/ChatPage'
 import AdminChatPage from './pages/admin/AdminChatPage'
 import AdminUserPage from './pages/admin/AdminUserPage'
 import AdminAccountPage from './pages/admin/AdminAccountPage'
+import AccountSecurityPage from './pages/user/AccountSecurityPage'
 
 export default function App() {
   return (
@@ -155,6 +156,8 @@ export default function App() {
               </RequireLogin>
             }
           />
+
+          <Route path="user/security" element={<AccountSecurityPage />} />
 
           <Route path="/notices/:id" element={<NoticeDetailPage />} />
         </Route>

@@ -14,6 +14,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.campus.trade.service.AccountStatusService;
 
 @Component
 @RequiredArgsConstructor
@@ -22,6 +23,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final ChatService chatService;
     private final ObjectMapper objectMapper;
     private final ChatWebSocketGateway chatWebSocketGateway;
+    private final AccountStatusService accountStatusService;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -33,6 +35,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         CurrentUser currentUser = getCurrentUser(session);
+
+        if (!accountStatusService.isActive(currentUser)) {
+            session.close(new CloseStatus(1008, "Account disabled."));
+            return;
+        }
 
         chatWebSocketGateway.refreshSession(currentUser.id(), session.getId());
 

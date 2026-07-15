@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 public record ChatSessionResponse(
         Long targetUserId,
         String targetUsername,
+        String targetAvatar,
         Boolean targetOnline,
         Long goodsId,
         String goodsTitle,

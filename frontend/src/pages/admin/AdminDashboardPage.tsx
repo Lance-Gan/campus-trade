@@ -1,48 +1,104 @@
-import { Box, Paper, Stack, Typography } from '@mui/material'
+import {
+  Alert,
+  Grid,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material'
+import { useQuery } from '@tanstack/react-query'
+import {
+  getDashboardSummary,
+  getGoodsStatusStats,
+} from '../../api/dashboardApi'
+import DashboardPieChartCard from '../../components/DashboardPieChartCard'
 
-const cards = [
-  { title: 'Users', value: '-' },
-  { title: 'Admins', value: '-' },
-  { title: 'Goods', value: '-' },
-  { title: 'Orders', value: '-' },
-]
+type SummaryCardProps = {
+  title: string
+  value: number
+}
+
+function SummaryCard({ title, value }: SummaryCardProps) {
+  return (
+    <Paper sx={{ p: 3 }}>
+      <Stack spacing={1}>
+        <Typography color="text.secondary">
+          {title}
+        </Typography>
+
+        <Typography variant="h4" sx={{fontWeight: "bold"}}>
+          {value}
+        </Typography>
+      </Stack>
+    </Paper>
+  )
+}
 
 export default function AdminDashboardPage() {
+  const {
+    data,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['dashboardSummary'],
+    queryFn: getDashboardSummary,
+  })
+
+  const goodsStatusQuery = useQuery({
+  queryKey: ['dashboardGoodsStatus'],
+  queryFn: getGoodsStatusStats,
+})
+
+  if (isLoading) {
+    return <Typography>Loading dashboard...</Typography>
+  }
+
+  if (error || !data) {
+    return <Alert severity="error">Failed to load dashboard.</Alert>
+  }
+
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Dashboard
-        </Typography>
+      <Typography variant="h4" sx={{fontWeight: "bold"}}>
+        Dashboard
+      </Typography>
 
-        <Typography color="text.secondary">
-          Platform overview and statistics will be connected to real backend data later.
-        </Typography>
-      </Box>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Total Users" value={data.totalUsers} />
+        </Grid>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2 }}>
-        {cards.map((card) => (
-          <Paper key={card.title} sx={{ p: 3 }}>
-            <Typography color="text.secondary" gutterBottom>
-              {card.title}
-            </Typography>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Total Admins" value={data.totalAdmins} />
+        </Grid>
 
-            <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }} gutterBottom>
-              {card.value}
-            </Typography>
-          </Paper>
-        ))}
-      </Box>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Total Goods" value={data.totalGoods} />
+        </Grid>
 
-      <Paper sx={{ p: 4 }}>
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Statistics Area
-        </Typography>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Total Orders" value={data.totalOrders} />
+        </Grid>
 
-        <Typography color="text.secondary">
-          Charts for goods categories, order status, weekly goods, and weekly orders will be added later.
-        </Typography>
-      </Paper>
+       <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Today Goods" value={data.todayGoods} />
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Today Orders" value={data.todayOrders} />
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Chat Messages" value={data.totalChatMessages} />
+        </Grid>
+
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <SummaryCard title="Collects" value={data.totalCollects} />
+        </Grid>
+      </Grid>
+      <DashboardPieChartCard
+        title="Goods Status"
+        data={goodsStatusQuery.data ?? []}
+      />
     </Stack>
   )
 }

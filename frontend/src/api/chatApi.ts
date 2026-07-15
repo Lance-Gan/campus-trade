@@ -8,6 +8,7 @@ export type ChatReadStatus = 'UNREAD' | 'READ'
 export type ChatSession = {
   targetUserId: number
   targetUsername: string
+  targetAvatar: string
   targetOnline: boolean
   goodsId: number | null
   goodsTitle: string
@@ -46,6 +47,7 @@ export type ChatMessageFormData = {
 export type ChatContext = {
   targetUserId: number
   targetUsername: string
+  targetAvatar: string
   targetOnline: boolean
   goodsId: number | null
   goodsTitle: string

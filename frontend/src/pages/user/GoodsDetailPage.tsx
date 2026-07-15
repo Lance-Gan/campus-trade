@@ -22,6 +22,7 @@ import ImagePreviewDialog from '../../components/ImagePreviewDialog'
 
 
 
+
 function getStatusColor(status: GoodsStatus) {
   switch (status) {
     case 'ON_SALE':

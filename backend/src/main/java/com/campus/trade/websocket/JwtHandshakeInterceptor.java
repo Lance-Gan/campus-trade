@@ -11,6 +11,8 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.http.HttpHeaders;
+import com.campus.trade.enums.Role;
+import com.campus.trade.service.AccountStatusService;
 
 import java.util.List;
 
@@ -21,6 +23,7 @@ import java.util.Map;
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
     private final JwtUtil jwtUtil;
+    private final AccountStatusService accountStatusService;
 
     @Override
     public boolean beforeHandshake(
@@ -39,6 +42,10 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             Long userId = jwtUtil.getUserId(token);
             String username = jwtUtil.getUsername(token);
             Role role = jwtUtil.getRole(token);
+
+            if (!accountStatusService.isActive(userId, role)) {
+                return false;
+            }
 
             if (role != Role.USER) {
                 return false;

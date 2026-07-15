@@ -44,6 +44,8 @@ import { getGoodsStatusColor } from '../../utils/goodsStatus'
 import ImageIcon from '@mui/icons-material/Image'
 import { uploadImage } from '../../api/fileApi'
 import ImagePreviewDialog from '../../components/ImagePreviewDialog'
+import OnlineAvatar from '../../components/OnlineAvatar'
+import GoodsStatusChip from '../../components/GoodsStatusChip'
 
 const NEAR_BOTTOM_DISTANCE = 80
 
@@ -777,16 +779,25 @@ useEffect(() => {
                         justifyContent: "space-between"}}
                         spacing={1}
                       >
-                        <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
-                            <Typography sx={{fontWeight: "bold"}} noWrap>
-                                {session.targetUsername}
-                            </Typography>
-
-                            <Chip
-                                label={session.targetOnline ? 'Online' : 'Offline'}
-                                size="small"
-                                color={session.targetOnline ? 'success' : 'default'}
+                        <Stack direction="row" spacing={1.5} sx={{alignItems: "center"}}>
+                            <OnlineAvatar
+                                name={session.targetUsername}
+                                src={session.targetAvatar}
+                                online={session.targetOnline}
+                                size={40}
                             />
+
+                            <Stack sx={{ minWidth: 0 }}>
+                                <Typography sx={{fontWeight: "bold"}} noWrap>
+                                {session.targetUsername}
+                                </Typography>
+
+                                {session.goodsTitle && (
+                                <Typography variant="body2" color="text.secondary" noWrap>
+                                    {session.goodsTitle}
+                                </Typography>
+                                )}
+                            </Stack>
                         </Stack>
 
                         <Box
@@ -891,49 +902,47 @@ useEffect(() => {
           }}
         >
           <Box sx={{ p: 2 }}>
-            <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
-                <Typography variant="h6" sx={{fontWeight: "bold"}}>
-                    {activeConversation?.targetUsername || 'Conversation'}
-                </Typography>
-
+            <Stack direction="row" spacing={1.5} sx={{alignItems: "center"}}>
                 {activeConversation && (
-                    <Chip
-                    label={activeConversation.targetOnline ? 'Online' : 'Offline'}
-                    size="small"
-                    color={activeConversation.targetOnline ? 'success' : 'default'}
+                    <OnlineAvatar
+                    name={activeConversation.targetUsername}
+                    src={activeConversation.targetAvatar}
+                    online={activeConversation.targetOnline}
+                    size={44}
                     />
                 )}
-            </Stack>
 
-            {activeConversation?.goodsTitle ? (
-                <Stack direction="row" spacing={1} sx={{alignItems: "center"}}>
-                    <Typography color="text.secondary">
-                    {activeConversation.goodsTitle}
+                <Stack>
+                    <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                    {activeConversation?.targetUsername || 'Conversation'}
                     </Typography>
 
-                    {activeConversation.goodsStatus && (
-                    <Chip
-                        label={activeConversation.goodsStatus}
-                        size="small"
-                        color={getGoodsStatusColor(activeConversation.goodsStatus)}
-                    />
-                    )}
-
-                    {activeConversation.goodsVisible && activeConversation.goodsId && (
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => navigate(`/goods/${activeConversation.goodsId}`)}
+                    {activeConversation?.goodsTitle ? (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}
                     >
-                        View Goods
-                    </Button>
+                        <Typography color="text.secondary">
+                          {activeConversation.goodsTitle}
+                        </Typography>
+
+                        <GoodsStatusChip status={activeConversation.goodsStatus}/>
+
+                        {activeConversation.goodsVisible && activeConversation.goodsId && (
+                            <Button size="small" variant="outlined"
+                            onClick={() =>
+                                navigate(`/goods/${activeConversation.goodsId}`)
+                            }
+                            >
+                            View Goods
+                            </Button>
+                        )}
+                    </Stack>
+                    ) : (
+                    <Typography color="text.secondary">
+                        Select a conversation or send a new message.
+                    </Typography>
                     )}
                 </Stack>
-                ) : (
-                <Typography color="text.secondary">
-                    Select a conversation or send a new message.
-                </Typography>
-                )}
+                </Stack>
           </Box>
 
           {activeConversation && (

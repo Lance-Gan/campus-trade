@@ -1,7 +1,6 @@
 import {
   Alert,
   Box,
-  Chip,
   Paper,
   Stack,
   Typography,
@@ -13,6 +12,7 @@ import BackButton from '../../components/BackButton'
 import { formatDateTime } from '../../utils/format'
 import { useState } from 'react'
 import ImagePreviewDialog from '../../components/ImagePreviewDialog'
+import GoodsStatusChip from '../../components/GoodsStatusChip'
 
 export default function AdminGoodsDetailPage() {
   const { id } = useParams()
@@ -62,7 +62,7 @@ export default function AdminGoodsDetailPage() {
               {data.title}
             </Typography>
 
-            <Chip label={data.status} />
+            <GoodsStatusChip status={data.status} />
           </Stack>
 
           <Typography variant="h5" color="primary" sx={{ fontWeight: 'bold' }}>

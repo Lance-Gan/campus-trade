@@ -17,6 +17,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.security.authentication.DisabledException;
 
 @Service
 @RequiredArgsConstructor
@@ -67,12 +68,13 @@ public class AuthService {
         SysUser user = sysUserRepository.findByUsername(request.username())
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
-        if (user.getStatus() != Status.ACTIVE) {
-            throw new BadCredentialsException("Account is disabled.");
-        }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new BadCredentialsException("Invalid username or password");
+        }
+
+        if (user.getStatus() != Status.ACTIVE) {
+            throw new BadCredentialsException("Account is disabled.");
         }
 
         String token = jwtUtil.generateToken(
@@ -94,12 +96,12 @@ public class AuthService {
         SysAdmin admin = sysAdminRepository.findByUsername(request.username())
                 .orElseThrow(() -> new BadCredentialsException("Invalid admin username or password"));
 
-        if (admin.getStatus() != Status.ACTIVE) {
-            throw new BadCredentialsException("Admin account is disabled.");
-        }
-
         if (!passwordEncoder.matches(request.password(), admin.getPassword())) {
             throw new BadCredentialsException("Invalid admin username or password");
+        }
+
+        if (admin.getStatus() != Status.ACTIVE) {
+            throw new BadCredentialsException("Admin account is disabled.");
         }
 
         String token = jwtUtil.generateToken(

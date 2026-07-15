@@ -18,7 +18,15 @@ import jakarta.servlet.http.Cookie;
 import com.campus.trade.enums.Status;
 import com.campus.trade.repository.SysAdminRepository;
 import com.campus.trade.repository.SysUserRepository;
+import com.campus.trade.common.Result;
+import com.campus.trade.service.AccountStatusService;
+import tools.jackson.databind.json.JsonMapper;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 
+
+import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.List;
 
@@ -32,6 +40,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final SysUserRepository sysUserRepository;
     private final SysAdminRepository sysAdminRepository;
+    private final AccountStatusService accountStatusService;
+    private final JsonMapper jsonMapper;
 
     @Override
     protected void doFilterInternal(
@@ -52,8 +62,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String username = jwtUtil.getUsername(token);
             Role role = jwtUtil.getRole(token);
 
-            if (!isAccountActive(userId, role)) {
-                filterChain.doFilter(request, response);
+            if (!accountStatusService.isActive(userId, role)) {
+                SecurityContextHolder.clearContext();
+                writeUnauthorizedResponse(
+                        response,
+                        accountStatusService.getDisabledMessage(role)
+                );
                 return;
             }
 
@@ -109,5 +123,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         return false;
+    }
+
+    private void writeUnauthorizedResponse(
+            HttpServletResponse response,
+            String message
+    ) throws IOException {
+        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+
+        response.getWriter().write(
+                jsonMapper.writeValueAsString(Result.error(401, message))
+        );
     }
 }

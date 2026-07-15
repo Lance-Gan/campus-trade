@@ -248,21 +248,14 @@ public class ChatService {
             throw new IllegalArgumentException("You cannot chat with yourself.");
         }
 
-        String targetUsername = sysUserRepository.findById(targetUserId)
-                .map(user -> {
-                    if (user.getNickname() != null && !user.getNickname().isBlank()) {
-                        return user.getNickname();
-                    }
-
-                    return user.getUsername();
-                })
-                .orElseThrow(() -> new IllegalArgumentException("Target user not found."));
+        TargetUserInfo targetUserInfo = getTargetUserInfo(targetUserId);
 
         GoodsInfo goodsInfo = getGoodsInfo(goodsId);
 
         return new ChatContextResponse(
                 targetUserId,
-                targetUsername,
+                targetUserInfo.username(),
+                targetUserInfo.avatar(),
                 onlineUserService.isOnline(targetUserId),
                 goodsId,
                 goodsInfo.title(),
@@ -301,7 +294,7 @@ public class ChatService {
             SessionKey key,
             ChatMessage latestMessage
     ) {
-        String targetUsername = getUserDisplayName(key.targetUserId());
+        TargetUserInfo targetUserInfo = getTargetUserInfo(key.targetUserId());
         GoodsInfo goodsInfo = getGoodsInfo(key.goodsId());
 
         long unreadCount = chatMessageRepository.countUnreadInConversation(
@@ -317,7 +310,8 @@ public class ChatService {
 
         return new ChatSessionResponse(
                 key.targetUserId(),
-                targetUsername,
+                targetUserInfo.username(),
+                targetUserInfo.avatar(),
                 onlineUserService.isOnline(key.targetUserId()),
                 key.goodsId(),
                 goodsInfo.title(),
@@ -497,5 +491,28 @@ public class ChatService {
         }
 
         return user.getUsername();
+    }
+
+    private record TargetUserInfo(
+            String username,
+            String avatar
+    ) {
+    }
+
+    private TargetUserInfo getTargetUserInfo(Long targetUserId) {
+        return sysUserRepository.findById(targetUserId)
+                .map(user -> {
+                    String displayName = user.getNickname();
+
+                    if (displayName == null || displayName.isBlank()) {
+                        displayName = user.getUsername();
+                    }
+
+                    return new TargetUserInfo(
+                            displayName,
+                            user.getAvatar()
+                    );
+                })
+                .orElseThrow(() -> new IllegalArgumentException("Target user not found."));
     }
 }

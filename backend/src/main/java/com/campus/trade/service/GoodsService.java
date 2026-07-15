@@ -225,6 +225,26 @@ public class GoodsService {
         return toResponse(savedGoods);
     }
 
+    @Transactional
+    public void removeActiveGoodsForDisabledUser(Long sellerId) {
+        List<GoodsStatus> removableStatuses = List.of(
+                GoodsStatus.ON_SALE,
+                GoodsStatus.PENDING
+        );
+
+        List<Goods> goodsList = goodsRepository.findBySellerIdAndStatusIn(
+                sellerId,
+                removableStatuses
+        );
+
+        goodsList.forEach(goods -> {
+            goods.setStatus(GoodsStatus.ADMIN_REMOVED);
+            goods.setSellerHidden(false);
+        });
+
+        goodsRepository.saveAll(goodsList);
+    }
+
     public List<GoodsResponse> listLatestGoods() {
         return goodsRepository.findTop8ByStatusAndSellerHiddenFalseOrderByCreatedAtDesc(GoodsStatus.ON_SALE)
                 .stream()

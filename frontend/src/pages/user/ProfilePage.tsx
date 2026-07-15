@@ -20,8 +20,6 @@ import {
   getMyProfile,
   updateMyAvatar,
   updateMyProfile,
-  changeMyPassword,
-  type ChangePasswordFormData,
   type UserProfileFormData,
 } from '../../api/userApi'
 import { uploadImage } from '../../api/fileApi'
@@ -31,6 +29,7 @@ import { formatDateTime } from '../../utils/format'
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera'
 import LocationOnIcon from '@mui/icons-material/LocationOn'
 import { useNavigate } from 'react-router-dom'
+import SecurityIcon from '@mui/icons-material/Security'
 
 export default function ProfilePage() {
   const queryClient = useQueryClient()
@@ -45,12 +44,6 @@ export default function ProfilePage() {
 
   const avatarInputRef = useRef<HTMLInputElement | null>(null)
 
-  const defaultPasswordForm: ChangePasswordFormData = {
-    currentPassword: '',
-    newPassword: '',
-    }
-
-  const [passwordForm, setPasswordForm] = useState<ChangePasswordFormData>(defaultPasswordForm)
   const navigate = useNavigate()
 
   const {
@@ -99,20 +92,6 @@ export default function ProfilePage() {
     },
   })
 
-
-  const passwordMutation = useMutation({
-    mutationFn: changeMyPassword,
-    onSuccess: () => {
-        setSuccessMessage('Password changed successfully.')
-        setErrorMessage('')
-        setPasswordForm(defaultPasswordForm)
-    },
-    onError: (error) => {
-        setSuccessMessage('')
-        setErrorMessage(getErrorMessage(error))
-    },
-    })
-
   const avatarMutation = useMutation({
     mutationFn: async (file: File) => {
         const uploadedFile = await uploadImage(file, 'avatars')
@@ -160,16 +139,6 @@ const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         currentFormData.email.trim(),
     })
   }
-
-  const handleChangePassword = () => {
-    setSuccessMessage('')
-    setErrorMessage('')
-
-    passwordMutation.mutate({
-        currentPassword: passwordForm.currentPassword,
-        newPassword: passwordForm.newPassword,
-    })
-    }
 
   if (isLoading) {
     return (
@@ -353,50 +322,25 @@ const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
             </Stack>
             </Paper>
 
-        <Paper sx={{ p: 3 }}>
-            <Stack spacing={3}>
-                <Typography variant="h6" sx={{fontWeight: "bold"}}>
-                Change Password
-                </Typography>
+            <Paper sx={{ p: 3 }}>
+                <Stack spacing={2}>
+                    <Typography variant="h6" sx={{fontWeight: "bold"}}>
+                    Account Security
+                    </Typography>
 
-                <TextField
-                label="Current Password"
-                type="password"
-                value={passwordForm.currentPassword}
-                onChange={(event) =>
-                    setPasswordForm((prev) => ({
-                    ...prev,
-                    currentPassword: event.target.value,
-                    }))
-                }
-                />
+                    <Typography color="text.secondary">
+                    Change your password and review account security settings.
+                    </Typography>
 
-                <TextField
-                label="New Password"
-                type="password"
-                value={passwordForm.newPassword}
-                onChange={(event) =>
-                    setPasswordForm((prev) => ({
-                    ...prev,
-                    newPassword: event.target.value,
-                    }))
-                }
-                />
-
-                <Button
-                variant="contained"
-                color="warning"
-                onClick={handleChangePassword}
-                disabled={
-                    passwordMutation.isPending ||
-                    !passwordForm.currentPassword ||
-                    !passwordForm.newPassword
-                }
-                >
-                {passwordMutation.isPending ? 'Changing...' : 'Change Password'}
-                </Button>
-            </Stack>
-            </Paper>
+                    <Button
+                    variant="outlined"
+                    startIcon={<SecurityIcon />}
+                    onClick={() => navigate('/user/security')}
+                    >
+                    Manage Security
+                    </Button>
+                </Stack>
+</Paper>
       </Stack>
 
       <ImagePreviewDialog

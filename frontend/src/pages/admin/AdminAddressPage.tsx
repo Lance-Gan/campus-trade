@@ -48,18 +48,6 @@ export default function AdminAddressPage() {
         <Typography color="text.secondary">
           View user address records across the marketplace.
         </Typography>
-        <SearchBar
-        field={searchField}
-        keyword={keyword}
-        options={addressSearchOptions}
-        placeholder="Enter address keyword"
-        onFieldChange={setSearchField}
-        onKeywordChange={setKeyword}
-        onReset={() => {
-            setSearchField('USER')
-            setKeyword('')
-        }}
-        />
       </Box>
 
       <Paper sx={{ p: 3 }}>
@@ -70,6 +58,18 @@ export default function AdminAddressPage() {
         {!isLoading && !error && (
           <Table>
             <TableHead>
+                 <SearchBar
+                    field={searchField}
+                    keyword={keyword}
+                    options={addressSearchOptions}
+                    placeholder="Enter address keyword"
+                    onFieldChange={setSearchField}
+                    onKeywordChange={setKeyword}
+                    onReset={() => {
+                        setSearchField('USER')
+                        setKeyword('')
+                    }}
+                    />
               <TableRow>
                 <TableCell>ID</TableCell>
                 <TableCell>User</TableCell>

@@ -24,6 +24,7 @@ public class UserService {
 
     private final SysUserRepository sysUserRepository;
     private final PasswordEncoder passwordEncoder;
+    private final GoodsService goodsService;
 
     public UserProfileResponse getMyProfile() {
         CurrentUser currentUser = getCurrentUser();
@@ -100,7 +101,13 @@ public class UserService {
         }
 
         SysUser user = findUserOrThrow(id);
+        Status oldStatus = user.getStatus();
+
         user.setStatus(status);
+
+        if (oldStatus != Status.DISABLED && status == Status.DISABLED) {
+            goodsService.removeActiveGoodsForDisabledUser(user.getId());
+        }
 
         SysUser savedUser = sysUserRepository.save(user);
         return toAdminUserResponse(savedUser);

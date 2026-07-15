@@ -1,0 +1,34 @@
+import { request } from './request'
+import { unwrapResult, type Result } from './result'
+
+export type DashboardSummary = {
+  totalUsers: number
+  totalAdmins: number
+  totalGoods: number
+  totalOrders: number
+  todayGoods: number
+  todayOrders: number
+  totalChatMessages: number
+  totalCollects: number
+}
+
+export type CountItem = {
+  name: string
+  value: number
+}
+
+export async function getDashboardSummary() {
+  const result = await request.get<unknown, Result<DashboardSummary>>(
+    '/api/admin/dashboard/summary'
+  )
+
+  return unwrapResult(result)
+}
+
+export async function getGoodsStatusStats() {
+  const result = await request.get<unknown, Result<CountItem[]>>(
+    '/api/admin/dashboard/goods-status'
+  )
+
+  return unwrapResult(result)
+}

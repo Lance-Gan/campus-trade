@@ -7,31 +7,24 @@ export const request = axios.create({
 
 request.interceptors.response.use(
   (response) => response.data,
-
   (error) => {
     const status = error.response?.status
+    const path = window.location.pathname
 
-    console.error('Request failed:', error)
+    const isAuthPage =
+      path === '/login' ||
+      path === '/register' ||
+      path === '/admin/login'
 
-    if (status === 401) {
+    if ((status === 401 || status === 403) && !isAuthPage) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
 
-      const currentPath = window.location.pathname
-
-      const alreadyOnLoginPage =
-        currentPath === '/login' ||
-        currentPath === '/admin/login'
-
-      if (!alreadyOnLoginPage) {
-        const loginPath = currentPath.startsWith('/admin')
-          ? '/admin/login'
-          : '/login'
-
-        window.location.replace(loginPath)
-      }
+      window.location.href = path.startsWith('/admin')
+        ? '/admin/login'
+        : '/login'
     }
 
     return Promise.reject(error)
-  },
+  }
 )
