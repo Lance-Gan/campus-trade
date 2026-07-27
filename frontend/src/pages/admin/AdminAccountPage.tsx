@@ -7,7 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Paper,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -17,7 +17,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createAdminAccount,
@@ -27,8 +27,20 @@ import {
   type AdminAccountFormData,
 } from '../../api/adminAccountApi'
 import { getErrorMessage } from '../../api/result'
+import AdminFilterPanel from '../../components/admin/AdminFilterPanel'
+import AdminPageHeader from '../../components/admin/AdminPageHeader'
+import AdminTableCard from '../../components/admin/AdminTableCard'
+import SearchBar, { type SearchOption } from '../../components/SearchBar'
 import { useConfirmDialog } from '../../hooks/useConfirmDialog'
 import { formatDateTime } from '../../utils/format'
+
+type AdminAccountSearchField = 'USERNAME' | 'NICKNAME'
+type AdminAccountStatusFilter = 'ALL' | 'ACTIVE' | 'DISABLED'
+
+const adminAccountSearchOptions: SearchOption<AdminAccountSearchField>[] = [
+  { label: 'Username', value: 'USERNAME' },
+  { label: 'Nickname', value: 'NICKNAME' },
+]
 
 const defaultForm: AdminAccountFormData = {
   username: '',
@@ -42,17 +54,30 @@ export default function AdminAccountPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formData, setFormData] = useState<AdminAccountFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
+  const [searchField, setSearchField] = useState<AdminAccountSearchField>('USERNAME')
+  const [keyword, setKeyword] = useState('')
+  const [status, setStatus] = useState<AdminAccountStatusFilter>('ALL')
 
-  const {
-    data,
-    isLoading,
-    error,
-  } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ['adminAccounts'],
     queryFn: getAdminAccounts,
   })
 
-  const accounts = data ?? []
+  const accounts = useMemo(() => data ?? [], [data])
+
+  const filteredAccounts = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase()
+
+    return accounts.filter((account) => {
+      const matchesStatus = status === 'ALL' || account.status === status
+      const searchableValue =
+        searchField === 'USERNAME' ? account.username : account.nickname || ''
+      const matchesKeyword =
+        !normalizedKeyword || searchableValue.toLowerCase().includes(normalizedKeyword)
+
+      return matchesStatus && matchesKeyword
+    })
+  }, [accounts, keyword, searchField, status])
 
   const closeDialog = () => {
     setDialogOpen(false)
@@ -63,29 +88,28 @@ export default function AdminAccountPage() {
   const createMutation = useMutation({
     mutationFn: createAdminAccount,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['adminAccounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['adminAccounts'] })
       closeDialog()
     },
-    onError: (error) => {
-      setErrorMessage(getErrorMessage(error))
+    onError: (mutationError) => {
+      setErrorMessage(getErrorMessage(mutationError))
     },
   })
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: 'ACTIVE' | 'DISABLED' }) =>
-      updateAdminAccountStatus(id, status),
+    mutationFn: ({ id, status: nextStatus }: { id: number; status: 'ACTIVE' | 'DISABLED' }) =>
+      updateAdminAccountStatus(id, nextStatus),
     onSuccess: () => {
       setErrorMessage('')
-      queryClient.invalidateQueries({ queryKey: ['adminAccounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['adminAccounts'] })
     },
-    onError: (error) => {
-      setErrorMessage(getErrorMessage(error))
+    onError: (mutationError) => {
+      setErrorMessage(getErrorMessage(mutationError))
     },
   })
 
   const handleCreate = () => {
     setErrorMessage('')
-
     createMutation.mutate({
       username: formData.username.trim(),
       password: formData.password,
@@ -101,159 +125,157 @@ export default function AdminAccountPage() {
       message: `Change "${account.username}" status to ${nextStatus}?`,
       confirmText: nextStatus === 'ACTIVE' ? 'Enable' : 'Disable',
       color: nextStatus === 'ACTIVE' ? 'success' : 'warning',
-      onConfirm: () => {
-        statusMutation.mutate({
-          id: account.id,
-          status: nextStatus,
-        })
-      },
+      onConfirm: () => statusMutation.mutate({ id: account.id, status: nextStatus }),
     })
-  }
-
-  if (isLoading) {
-    return <Typography>Loading admin accounts...</Typography>
-  }
-
-  if (error) {
-    return <Alert severity="error">Failed to load admin accounts.</Alert>
   }
 
   return (
     <>
       <Stack spacing={3}>
-        <Stack direction="row" sx={{justifyContent: "space-between", alignItems: "center"}}>
-          <Typography variant="h4" sx={{fontWeight: "bold"}}>
-            Admin Accounts
-          </Typography>
+        <AdminPageHeader
+          title="Admin Management"
+          description="Create and manage administrator accounts."
+          action={
+            <Button variant="contained" onClick={() => setDialogOpen(true)}>
+              Add Admin
+            </Button>
+          }
+        />
 
-          <Button variant="contained" onClick={() => setDialogOpen(true)}>
-            New Admin
-          </Button>
-        </Stack>
+        {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+        {error && <Alert severity="error">Failed to load admin accounts.</Alert>}
 
-        {errorMessage && (
-          <Alert severity="error">
-            {errorMessage}
-          </Alert>
-        )}
+        <AdminFilterPanel
+          resultCount={filteredAccounts.length}
+          totalCount={accounts.length}
+        >
+          <SearchBar
+            field={searchField}
+            keyword={keyword}
+            options={adminAccountSearchOptions}
+            placeholder="Enter admin keyword"
+            onFieldChange={setSearchField}
+            onKeywordChange={setKeyword}
+            onReset={() => {
+              setSearchField('USERNAME')
+              setKeyword('')
+              setStatus('ALL')
+            }}
+          >
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as AdminAccountStatusFilter)
+              }
+              sx={{ width: { xs: '100%', sm: 220 } }}
+            >
+              <MenuItem value="ALL">All Statuses</MenuItem>
+              <MenuItem value="ACTIVE">ACTIVE</MenuItem>
+              <MenuItem value="DISABLED">DISABLED</MenuItem>
+            </TextField>
+          </SearchBar>
+        </AdminFilterPanel>
 
-        <Paper>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Admin</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Created</TableCell>
-                <TableCell>Updated</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
-
-            <TableBody>
-              {accounts.map((account) => (
-                <TableRow key={account.id} hover>
-                  <TableCell>
-                    <Stack direction="row" spacing={1.5} sx={{alignItems: "center"}}>
-                      <Avatar src={account.avatar}>
-                        {account.username.slice(0, 1).toUpperCase()}
-                      </Avatar>
-
-                      <Stack>
-                        <Typography sx={{fontWeight: "bold"}}>
-                          {account.username}
-                        </Typography>
-
-                        <Typography variant="body2" color="text.secondary">
-                          {account.nickname || '-'}
-                        </Typography>
-                      </Stack>
-                    </Stack>
-                  </TableCell>
-
-                  <TableCell>
-                    <Chip
-                      label={account.status}
-                      size="small"
-                      color={account.status === 'ACTIVE' ? 'success' : 'default'}
-                    />
-                  </TableCell>
-
-                  <TableCell>{formatDateTime(account.createdAt)}</TableCell>
-
-                  <TableCell>{formatDateTime(account.updatedAt)}</TableCell>
-
-                  <TableCell align="right">
-                    <Button
-                      size="small"
-                      color={account.status === 'ACTIVE' ? 'warning' : 'success'}
-                      onClick={() => handleToggleStatus(account)}
-                    >
-                      {account.status === 'ACTIVE' ? 'Disable' : 'Enable'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {accounts.length === 0 && (
+        {isLoading ? (
+          <Typography>Loading admin accounts...</Typography>
+        ) : (
+          <AdminTableCard>
+            <Table>
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={5}>
-                    <Typography color="text.secondary">
-                      No admin accounts found.
-                    </Typography>
-                  </TableCell>
+                  <TableCell>Admin</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Created</TableCell>
+                  <TableCell>Updated</TableCell>
+                  <TableCell align="right">Actions</TableCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Paper>
+              </TableHead>
+              <TableBody>
+                {filteredAccounts.map((account) => (
+                  <TableRow key={account.id} hover>
+                    <TableCell>
+                      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                        <Avatar src={account.avatar}>
+                          {account.username.slice(0, 1).toUpperCase()}
+                        </Avatar>
+                        <Stack>
+                          <Typography sx={{ fontWeight: 'bold' }}>
+                            {account.username}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {account.nickname || '-'}
+                          </Typography>
+                        </Stack>
+                      </Stack>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={account.status}
+                        size="small"
+                        color={account.status === 'ACTIVE' ? 'success' : 'default'}
+                      />
+                    </TableCell>
+                    <TableCell>{formatDateTime(account.createdAt)}</TableCell>
+                    <TableCell>{formatDateTime(account.updatedAt)}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small"
+                        color={account.status === 'ACTIVE' ? 'warning' : 'success'}
+                        onClick={() => handleToggleStatus(account)}
+                      >
+                        {account.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredAccounts.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5}>
+                      <Typography color="text.secondary">
+                        No admin accounts found.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </AdminTableCard>
+        )}
       </Stack>
 
       <Dialog open={dialogOpen} onClose={closeDialog} maxWidth="sm" fullWidth>
         <DialogTitle>New Admin</DialogTitle>
-
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
               label="Username"
               value={formData.username}
               onChange={(event) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  username: event.target.value,
-                }))
+                setFormData((previous) => ({ ...previous, username: event.target.value }))
               }
             />
-
             <TextField
               label="Password"
               type="password"
               value={formData.password}
               onChange={(event) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  password: event.target.value,
-                }))
+                setFormData((previous) => ({ ...previous, password: event.target.value }))
               }
             />
-
             <TextField
               label="Nickname"
               value={formData.nickname}
               onChange={(event) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  nickname: event.target.value,
-                }))
+                setFormData((previous) => ({ ...previous, nickname: event.target.value }))
               }
             />
           </Stack>
         </DialogContent>
-
         <DialogActions>
-          <Button onClick={closeDialog}>
-            Cancel
-          </Button>
-
+          <Button onClick={closeDialog}>Cancel</Button>
           <Button
             variant="contained"
             onClick={handleCreate}

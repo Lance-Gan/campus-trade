@@ -1,75 +1,124 @@
 import {
   Alert,
-  Box,
-  Paper,
+  MenuItem,
   Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAdminAddresses } from '../../api/addressApi'
-import { formatDateTime } from '../../utils/format'
-import { useState } from 'react'
+import AdminFilterPanel from '../../components/admin/AdminFilterPanel'
+import AdminPageHeader from '../../components/admin/AdminPageHeader'
+import AdminTableCard from '../../components/admin/AdminTableCard'
 import SearchBar from '../../components/SearchBar'
 import {
   addressSearchOptions,
   matchesAddressSearch,
   type AddressSearchField,
 } from '../../utils/addressSearch'
+import { formatDateTime } from '../../utils/format'
 
 export default function AdminAddressPage() {
-  const {
-    data,
-    isLoading,
-    error,
-  } = useQuery({
+  const [searchField, setSearchField] = useState<AddressSearchField>('USER')
+  const [keyword, setKeyword] = useState('')
+  const [stateFilter, setStateFilter] = useState('ALL')
+  const [countryFilter, setCountryFilter] = useState('ALL')
+
+  const { data, isLoading, error } = useQuery({
     queryKey: ['adminAddresses'],
     queryFn: getAdminAddresses,
   })
 
-  const addresses = data ?? []
-  const [searchField, setSearchField] = useState<AddressSearchField>('USER')
-  const [keyword, setKeyword] = useState('')
-  const filteredAddresses = addresses.filter((address) =>
-    matchesAddressSearch(address, searchField, keyword)
-)
+  const addresses = useMemo(() => data ?? [], [data])
+
+  const states = useMemo(
+    () => Array.from(new Set(addresses.map((address) => address.state).filter(Boolean))).sort(),
+    [addresses],
+  )
+  const countries = useMemo(
+    () => Array.from(new Set(addresses.map((address) => address.country).filter(Boolean))).sort(),
+    [addresses],
+  )
+
+  const filteredAddresses = useMemo(
+    () =>
+      addresses.filter(
+        (address) =>
+          matchesAddressSearch(address, searchField, keyword) &&
+          (stateFilter === 'ALL' || address.state === stateFilter) &&
+          (countryFilter === 'ALL' || address.country === countryFilter),
+      ),
+    [addresses, countryFilter, keyword, searchField, stateFilter],
+  )
 
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4" sx={{ fontWeight: 'bold' }} gutterBottom>
-          Address Management
-        </Typography>
+      <AdminPageHeader
+        title="Address Management"
+        description="Search and review user address records across the marketplace."
+      />
 
-        <Typography color="text.secondary">
-          View user address records across the marketplace.
-        </Typography>
-      </Box>
+      {error && <Alert severity="error">Failed to load addresses.</Alert>}
 
-      <Paper sx={{ p: 3 }}>
-        {isLoading && <Typography>Loading addresses...</Typography>}
+      <AdminFilterPanel
+        resultCount={filteredAddresses.length}
+        totalCount={addresses.length}
+      >
+        <SearchBar
+          field={searchField}
+          keyword={keyword}
+          options={addressSearchOptions}
+          placeholder="Enter address keyword"
+          onFieldChange={setSearchField}
+          onKeywordChange={setKeyword}
+          onReset={() => {
+            setSearchField('USER')
+            setKeyword('')
+            setStateFilter('ALL')
+            setCountryFilter('ALL')
+          }}
+        >
+          <TextField
+            select
+            size="small"
+            label="State"
+            value={stateFilter}
+            onChange={(event) => setStateFilter(event.target.value)}
+            sx={{ width: { xs: '100%', sm: 180 } }}
+          >
+            <MenuItem value="ALL">All States</MenuItem>
+            {states.map((state) => (
+              <MenuItem key={state} value={state}>{state}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Country"
+            value={countryFilter}
+            onChange={(event) => setCountryFilter(event.target.value)}
+            sx={{ width: { xs: '100%', sm: 200 } }}
+          >
+            <MenuItem value="ALL">All Countries</MenuItem>
+            {countries.map((country) => (
+              <MenuItem key={country} value={country}>{country}</MenuItem>
+            ))}
+          </TextField>
+        </SearchBar>
+      </AdminFilterPanel>
 
-        {error && <Alert severity="error">Failed to load addresses.</Alert>}
-
-        {!isLoading && !error && (
+      {isLoading ? (
+        <Typography>Loading addresses...</Typography>
+      ) : (
+        <AdminTableCard>
           <Table>
             <TableHead>
-                 <SearchBar
-                    field={searchField}
-                    keyword={keyword}
-                    options={addressSearchOptions}
-                    placeholder="Enter address keyword"
-                    onFieldChange={setSearchField}
-                    onKeywordChange={setKeyword}
-                    onReset={() => {
-                        setSearchField('USER')
-                        setKeyword('')
-                    }}
-                    />
               <TableRow>
                 <TableCell>ID</TableCell>
                 <TableCell>User</TableCell>
@@ -80,51 +129,42 @@ export default function AdminAddressPage() {
                 <TableCell>Updated At</TableCell>
               </TableRow>
             </TableHead>
-
             <TableBody>
-                {filteredAddresses.map((address) => (
-                    <TableRow key={address.id}>
-                    <TableCell>{address.id}</TableCell>
-                    <TableCell>{address.username}</TableCell>
-                    <TableCell>{address.fullName}</TableCell>
-                    <TableCell>{address.phone}</TableCell>
-
-                    <TableCell>
-                        <Typography variant="body2">
-                        {address.addressLine1}
-                        </Typography>
-
-                        {address.addressLine2 && (
-                        <Typography variant="body2" color="text.secondary">
-                            {address.addressLine2}
-                        </Typography>
-                        )}
-
-                        <Typography variant="body2" color="text.secondary">
-                        {address.suburb} {address.state} {address.postcode}
-                        </Typography>
-
-                        <Typography variant="body2" color="text.secondary">
-                        {address.country}
-                        </Typography>
-                    </TableCell>
-                    <TableCell>{address.defaultFlag ? 'Yes' : 'No'}</TableCell>
-                    <TableCell>{formatDateTime(address.updatedAt)}</TableCell>
-                    </TableRow>
-                ))}
+              {filteredAddresses.map((address) => (
+                <TableRow key={address.id} hover>
+                  <TableCell>{address.id}</TableCell>
+                  <TableCell>{address.username}</TableCell>
+                  <TableCell>{address.fullName}</TableCell>
+                  <TableCell>{address.phone}</TableCell>
+                  <TableCell>
+                    <Typography variant="body2">{address.addressLine1}</Typography>
+                    {address.addressLine2 && (
+                      <Typography variant="body2" color="text.secondary">
+                        {address.addressLine2}
+                      </Typography>
+                    )}
+                    <Typography variant="body2" color="text.secondary">
+                      {address.suburb} {address.state} {address.postcode}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {address.country}
+                    </Typography>
+                  </TableCell>
+                  <TableCell>{address.defaultFlag ? 'Yes' : 'No'}</TableCell>
+                  <TableCell>{formatDateTime(address.updatedAt)}</TableCell>
+                </TableRow>
+              ))}
               {filteredAddresses.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7}>
-                    <Typography color="text.secondary">
-                      No addresses found.
-                    </Typography>
+                    <Typography color="text.secondary">No addresses found.</Typography>
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        )}
-      </Paper>
+        </AdminTableCard>
+      )}
     </Stack>
   )
 }

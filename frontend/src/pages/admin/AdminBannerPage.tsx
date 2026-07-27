@@ -7,7 +7,6 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -17,8 +16,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import {
   createBanner,
   disableBanner,
@@ -28,8 +27,20 @@ import {
 } from '../../api/adminBannerApi'
 import type { Banner, BannerStatus } from '../../api/bannerApi'
 import { getErrorMessage } from '../../api/result'
-import { formatDateTime } from '../../utils/format'
+import AdminFilterPanel from '../../components/admin/AdminFilterPanel'
+import AdminPageHeader from '../../components/admin/AdminPageHeader'
+import AdminTableCard from '../../components/admin/AdminTableCard'
+import SearchBar, { type SearchOption } from '../../components/SearchBar'
 import { useConfirmDialog } from '../../hooks/useConfirmDialog'
+import { formatDateTime } from '../../utils/format'
+
+type BannerSearchField = 'TITLE' | 'LINK'
+type BannerStatusFilter = 'ALL' | BannerStatus
+
+const bannerSearchOptions: SearchOption<BannerSearchField>[] = [
+  { label: 'Title', value: 'TITLE' },
+  { label: 'Link', value: 'LINK' },
+]
 
 const defaultForm: BannerFormData = {
   title: '',
@@ -41,54 +52,60 @@ const defaultForm: BannerFormData = {
 
 export default function AdminBannerPage() {
   const queryClient = useQueryClient()
-
+  const { confirm, confirmDialog } = useConfirmDialog()
   const [open, setOpen] = useState(false)
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null)
   const [formData, setFormData] = useState<BannerFormData>(defaultForm)
   const [errorMessage, setErrorMessage] = useState('')
-  const { confirm, confirmDialog } = useConfirmDialog()
+  const [searchField, setSearchField] = useState<BannerSearchField>('TITLE')
+  const [keyword, setKeyword] = useState('')
+  const [status, setStatus] = useState<BannerStatusFilter>('ALL')
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['adminBanners'],
     queryFn: getAdminBanners,
   })
 
-  const banners = data ?? []
+  const banners = useMemo(() => data ?? [], [data])
+  const filteredBanners = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase()
+    return banners.filter((banner) => {
+      const value = searchField === 'TITLE' ? banner.title || '' : banner.linkUrl || ''
+      return (
+        (!normalizedKeyword || value.toLowerCase().includes(normalizedKeyword)) &&
+        (status === 'ALL' || banner.status === status)
+      )
+    })
+  }, [banners, keyword, searchField, status])
 
   const createMutation = useMutation({
     mutationFn: createBanner,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
-      queryClient.invalidateQueries({ queryKey: ['banners'] })
+      void queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
+      void queryClient.invalidateQueries({ queryKey: ['banners'] })
       closeDialog()
     },
-    onError: (error) => {
-      setErrorMessage(getErrorMessage(error))
-    },
+    onError: (mutationError) => setErrorMessage(getErrorMessage(mutationError)),
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: BannerFormData }) =>
-      updateBanner(id, data),
+    mutationFn: ({ id, data: payload }: { id: number; data: BannerFormData }) =>
+      updateBanner(id, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
-      queryClient.invalidateQueries({ queryKey: ['banners'] })
+      void queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
+      void queryClient.invalidateQueries({ queryKey: ['banners'] })
       closeDialog()
     },
-    onError: (error) => {
-      setErrorMessage(getErrorMessage(error))
-    },
+    onError: (mutationError) => setErrorMessage(getErrorMessage(mutationError)),
   })
 
   const disableMutation = useMutation({
     mutationFn: disableBanner,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
-      queryClient.invalidateQueries({ queryKey: ['banners'] })
+      void queryClient.invalidateQueries({ queryKey: ['adminBanners'] })
+      void queryClient.invalidateQueries({ queryKey: ['banners'] })
     },
-    onError: (error) => {
-      setErrorMessage(getErrorMessage(error))
-    },
+    onError: (mutationError) => setErrorMessage(getErrorMessage(mutationError)),
   })
 
   const openCreateDialog = () => {
@@ -120,12 +137,10 @@ export default function AdminBannerPage() {
 
   const handleSubmit = () => {
     setErrorMessage('')
-
     if (!formData.imageUrl.trim()) {
       setErrorMessage('Image URL is required.')
       return
     }
-
     if (formData.sortOrder < 0) {
       setErrorMessage('Sort order must be greater than or equal to 0.')
       return
@@ -143,154 +158,159 @@ export default function AdminBannerPage() {
       updateMutation.mutate({ id: editingBanner.id, data: payload })
       return
     }
-
     createMutation.mutate(payload)
   }
 
   const handleDisable = (banner: Banner) => {
     confirm({
-        title: 'Disable banner',
-        message: `Disable banner "${banner.title || banner.id}"?`,
-        confirmText: 'Disable',
-        color: 'warning',
-        onConfirm: () => {
-        disableMutation.mutate(banner.id)
-        },
+      title: 'Disable banner',
+      message: `Disable banner "${banner.title || banner.id}"?`,
+      confirmText: 'Disable',
+      color: 'warning',
+      onConfirm: () => disableMutation.mutate(banner.id),
     })
-    }
+  }
 
   return (
     <>
-    <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
-          Banner Management
-        </Typography>
+      <Stack spacing={3}>
+        <AdminPageHeader
+          title="Banner Management"
+          description="Create and manage homepage banners."
+          action={
+            <Button variant="contained" onClick={openCreateDialog}>
+              Add Banner
+            </Button>
+          }
+        />
 
-        <Typography color="text.secondary">
-          Manage homepage banners. Image upload will be added later.
-        </Typography>
-      </Box>
-
-      <Paper sx={{ p: 3 }}>
-        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 'bold' }}>
-            Banners
-          </Typography>
-
-          <Button variant="contained" onClick={openCreateDialog}>
-            New Banner
-          </Button>
-        </Stack>
-
-        {errorMessage && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage}</Alert>}
-
-        {isLoading && <Typography>Loading banners...</Typography>}
-
+        {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
         {error && <Alert severity="error">Failed to load banners.</Alert>}
 
-        {!isLoading && !error && (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>ID</TableCell>
-                <TableCell>Preview</TableCell>
-                <TableCell>Title</TableCell>
-                <TableCell>Sort Order</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Updated At</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
+        <AdminFilterPanel resultCount={filteredBanners.length} totalCount={banners.length}>
+          <SearchBar
+            field={searchField}
+            keyword={keyword}
+            options={bannerSearchOptions}
+            placeholder="Enter banner keyword"
+            onFieldChange={setSearchField}
+            onKeywordChange={setKeyword}
+            onReset={() => {
+              setSearchField('TITLE')
+              setKeyword('')
+              setStatus('ALL')
+            }}
+          >
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as BannerStatusFilter)}
+              sx={{ width: { xs: '100%', sm: 220 } }}
+            >
+              <MenuItem value="ALL">All Statuses</MenuItem>
+              <MenuItem value="ACTIVE">ACTIVE</MenuItem>
+              <MenuItem value="DISABLED">DISABLED</MenuItem>
+            </TextField>
+          </SearchBar>
+        </AdminFilterPanel>
 
-            <TableBody>
-              {banners.map((banner) => (
-                <TableRow key={banner.id}>
-                  <TableCell>{banner.id}</TableCell>
-                  <TableCell>
-                    <Box
-                      component="img"
-                      src={banner.imageUrl}
-                      alt={banner.title || 'Banner'}
-                      sx={{
-                        width: 160,
-                        height: 60,
-                        objectFit: 'cover',
-                        borderRadius: 1,
-                        border: '1px solid #ddd',
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell>{banner.title}</TableCell>
-                  <TableCell>{banner.sortOrder}</TableCell>
-                  <TableCell>{banner.status}</TableCell>
-                  <TableCell>{formatDateTime(banner.updatedAt)}</TableCell>
-                  <TableCell align="right">
-                    <Button size="small" onClick={() => openEditDialog(banner)}>
-                      Edit
-                    </Button>
-
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={banner.status === 'DISABLED'}
-                      onClick={() => handleDisable(banner)}
-                    >
-                      Disable
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {banners.length === 0 && (
+        {isLoading ? (
+          <Typography>Loading banners...</Typography>
+        ) : (
+          <AdminTableCard>
+            <Table>
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={7}>
-                    <Typography color="text.secondary">No banners found.</Typography>
-                  </TableCell>
+                  <TableCell>ID</TableCell>
+                  <TableCell>Preview</TableCell>
+                  <TableCell>Title</TableCell>
+                  <TableCell>Sort Order</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Updated At</TableCell>
+                  <TableCell align="right">Actions</TableCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {filteredBanners.map((banner) => (
+                  <TableRow key={banner.id} hover>
+                    <TableCell>{banner.id}</TableCell>
+                    <TableCell>
+                      <Box
+                        component="img"
+                        src={banner.imageUrl}
+                        alt={banner.title || 'Banner'}
+                        sx={{
+                          width: 160,
+                          height: 60,
+                          objectFit: 'cover',
+                          borderRadius: 1,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell>{banner.title || '-'}</TableCell>
+                    <TableCell>{banner.sortOrder}</TableCell>
+                    <TableCell>{banner.status}</TableCell>
+                    <TableCell>{formatDateTime(banner.updatedAt)}</TableCell>
+                    <TableCell align="right">
+                      <Button size="small" onClick={() => openEditDialog(banner)}>Edit</Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={banner.status === 'DISABLED'}
+                        onClick={() => handleDisable(banner)}
+                      >
+                        Disable
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredBanners.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7}>
+                      <Typography color="text.secondary">No banners found.</Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </AdminTableCard>
         )}
-      </Paper>
+      </Stack>
 
       <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="md">
-        <DialogTitle>
-          {editingBanner ? 'Edit Banner' : 'New Banner'}
-        </DialogTitle>
-
+        <DialogTitle>{editingBanner ? 'Edit Banner' : 'New Banner'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
-
             <TextField
               label="Title"
               fullWidth
               value={formData.title}
               onChange={(event) =>
-                setFormData((prev) => ({ ...prev, title: event.target.value }))
+                setFormData((previous) => ({ ...previous, title: event.target.value }))
               }
             />
-
             <TextField
               label="Image URL"
               fullWidth
               value={formData.imageUrl}
               onChange={(event) =>
-                setFormData((prev) => ({ ...prev, imageUrl: event.target.value }))
+                setFormData((previous) => ({ ...previous, imageUrl: event.target.value }))
               }
               helperText="Example: https://placehold.co/1200x300?text=CampusTrade"
             />
-
             <TextField
               label="Link URL"
               fullWidth
               value={formData.linkUrl}
               onChange={(event) =>
-                setFormData((prev) => ({ ...prev, linkUrl: event.target.value }))
+                setFormData((previous) => ({ ...previous, linkUrl: event.target.value }))
               }
             />
-
             <TextField
               label="Sort Order"
               type="number"
@@ -298,21 +318,20 @@ export default function AdminBannerPage() {
               value={formData.sortOrder}
               helperText="Lower numbers appear first. Same values are ordered by ID."
               onChange={(event) =>
-                setFormData((prev) => ({
-                  ...prev,
+                setFormData((previous) => ({
+                  ...previous,
                   sortOrder: Number(event.target.value),
                 }))
               }
             />
-
             <TextField
               label="Status"
               select
               fullWidth
               value={formData.status}
               onChange={(event) =>
-                setFormData((prev) => ({
-                  ...prev,
+                setFormData((previous) => ({
+                  ...previous,
                   status: event.target.value as BannerStatus,
                 }))
               }
@@ -322,12 +341,8 @@ export default function AdminBannerPage() {
             </TextField>
           </Stack>
         </DialogContent>
-
         <DialogActions>
-          <Button onClick={closeDialog}>
-            Cancel
-          </Button>
-
+          <Button onClick={closeDialog}>Cancel</Button>
           <Button
             variant="contained"
             onClick={handleSubmit}
@@ -337,8 +352,7 @@ export default function AdminBannerPage() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Stack>
-    {confirmDialog}
+      {confirmDialog}
     </>
   )
 }
