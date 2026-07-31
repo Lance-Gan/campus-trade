@@ -1,0 +1,112 @@
+backend/src/main/java/com/campus/trade/controller/AdminGoodsController.java:16:@RequestMapping("/api/admin/goods")
+backend/src/main/java/com/campus/trade/controller/AdminGoodsController.java:21:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminGoodsController.java:30:    @PutMapping("/{id}/status")
+backend/src/main/java/com/campus/trade/controller/AdminGoodsController.java:38:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminNotificationController.java:17:@RequestMapping("/api/admin/notifications")
+backend/src/main/java/com/campus/trade/controller/AdminNotificationController.java:23:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/OrderController.java:15:@RequestMapping("/api/orders")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:20:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/OrderController.java:25:    @GetMapping("/buy")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:30:    @GetMapping("/sell")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:35:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:40:    @PutMapping("/{id}/seller-confirm")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:45:    @PutMapping("/{id}/seller-deliver")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:50:    @PutMapping("/{id}/buyer-receive")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:55:    @PutMapping("/{id}/cancel")
+backend/src/main/java/com/campus/trade/controller/OrderController.java:60:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/CollectController.java:13:@RequestMapping("/api/collects")
+backend/src/main/java/com/campus/trade/controller/CollectController.java:18:    @PostMapping("/{goodsId}")
+backend/src/main/java/com/campus/trade/controller/CollectController.java:24:    @DeleteMapping("/{goodsId}")
+backend/src/main/java/com/campus/trade/controller/CollectController.java:30:    @GetMapping("/check/{goodsId}")
+backend/src/main/java/com/campus/trade/controller/CollectController.java:35:    @GetMapping("/my")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:12:@RequestMapping("/api/notifications")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:17:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:33:    @GetMapping("/unread-count")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:40:    @PostMapping("/{id}/read")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:49:    @PostMapping("/{id}/unread")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:58:    @PostMapping("/read-all")
+backend/src/main/java/com/campus/trade/controller/NotificationController.java:64:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminAddressController.java:13:@RequestMapping("/api/admin/addresses")
+backend/src/main/java/com/campus/trade/controller/AdminAddressController.java:18:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:15:@RequestMapping("/api/admin/categories")
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:20:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:25:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:30:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:35:    @PutMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminCategoryController.java:43:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:15:@RequestMapping("/api/goods")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:20:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:28:    @GetMapping("/latest")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:33:    @GetMapping("/my")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:38:    @GetMapping("/my/{id}")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:43:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:48:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:53:    @PutMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:61:    @PutMapping("/{id}/off-shelf")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:67:    @PutMapping("/{id}/relist")
+backend/src/main/java/com/campus/trade/controller/GoodsController.java:72:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AddressController.java:15:@RequestMapping("/api/addresses")
+backend/src/main/java/com/campus/trade/controller/AddressController.java:20:    @GetMapping("/my")
+backend/src/main/java/com/campus/trade/controller/AddressController.java:25:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/AddressController.java:30:    @PutMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AddressController.java:38:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AddressController.java:44:    @PutMapping("/{id}/default")
+backend/src/main/java/com/campus/trade/controller/AdminCollectController.java:13:@RequestMapping("/api/admin/collects")
+backend/src/main/java/com/campus/trade/controller/AdminCollectController.java:18:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminOrderController.java:13:@RequestMapping("/api/admin/orders")
+backend/src/main/java/com/campus/trade/controller/AdminOrderController.java:18:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminOrderController.java:23:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:25:@RequestMapping("/api/auth")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:36:    @PostMapping("/user/register")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:56:    @PostMapping("/user/login")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:76:    @PostMapping("/admin/login")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:96:    @GetMapping("/me")
+backend/src/main/java/com/campus/trade/controller/AuthController.java:103:    @PostMapping("/logout")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:14:@RequestMapping("/api/admin/dashboard")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:20:    @GetMapping("/summary")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:25:    @GetMapping("/goods-status")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:30:    @GetMapping("/order-status")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:35:    @GetMapping("/category-goods")
+backend/src/main/java/com/campus/trade/controller/AdminDashboardController.java:40:    @GetMapping("/recent-activities")
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:15:@RequestMapping("/api/admin/notices")
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:20:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:25:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:30:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:35:    @PutMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminNoticeController.java:43:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/CategoryController.java:18:    @GetMapping("/api/categories")
+backend/src/main/java/com/campus/trade/controller/AdminChatController.java:12:@RequestMapping("/api/admin/chats")
+backend/src/main/java/com/campus/trade/controller/AdminChatController.java:18:    @GetMapping("/messages")
+backend/src/main/java/com/campus/trade/controller/NoticeController.java:13:@RequestMapping("/api/notices")
+backend/src/main/java/com/campus/trade/controller/NoticeController.java:18:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/NoticeController.java:23:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/FileController.java:13:@RequestMapping("/api/file")
+backend/src/main/java/com/campus/trade/controller/FileController.java:18:    @PostMapping(
+backend/src/main/java/com/campus/trade/controller/ChatController.java:17:@RequestMapping("/api/chat")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:22:    @GetMapping("/sessions")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:27:    @GetMapping("/history/{targetUserId}")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:35:    @PostMapping("/messages")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:40:    @GetMapping("/unread/count")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:45:    @PutMapping("/read/{targetUserId}")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:54:    @GetMapping("/context")
+backend/src/main/java/com/campus/trade/controller/ChatController.java:62:    @DeleteMapping("/conversations")
+backend/src/main/java/com/campus/trade/controller/AdminUserController.java:13:@RequestMapping("/api/admin/users")
+backend/src/main/java/com/campus/trade/controller/AdminUserController.java:19:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminUserController.java:24:    @PutMapping("/{id}/status")
+backend/src/main/java/com/campus/trade/controller/BannerController.java:13:@RequestMapping("/api/banners")
+backend/src/main/java/com/campus/trade/controller/BannerController.java:18:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminAccountController.java:15:@RequestMapping("/api/admin/accounts")
+backend/src/main/java/com/campus/trade/controller/AdminAccountController.java:21:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminAccountController.java:26:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/AdminAccountController.java:33:    @PutMapping("/{id}/status")
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:15:@RequestMapping("/api/admin/banners")
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:20:    @GetMapping
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:25:    @GetMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:30:    @PostMapping
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:35:    @PutMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/AdminBannerController.java:43:    @DeleteMapping("/{id}")
+backend/src/main/java/com/campus/trade/controller/UserController.java:15:@RequestMapping("/api/users")
+backend/src/main/java/com/campus/trade/controller/UserController.java:20:    @GetMapping("/me")
+backend/src/main/java/com/campus/trade/controller/UserController.java:25:    @PutMapping("/me")
+backend/src/main/java/com/campus/trade/controller/UserController.java:32:    @PutMapping("/me/avatar")
+backend/src/main/java/com/campus/trade/controller/UserController.java:39:    @PutMapping("/me/password")
