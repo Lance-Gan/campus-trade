@@ -1,0 +1,363 @@
+name: campus-trade-prod
+
+services:
+  mysql:
+    image: mysql:8.4.11
+    restart: unless-stopped
+
+    environment:
+      TZ: ${TZ:-Australia/Melbourne}
+
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql.root-password
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-campus_trade}
+      MYSQL_USER: ${MYSQL_USER:-campus_trade}
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql.password
+
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    secrets:
+      - source: mysql_root_password
+        target: mysql.root-password
+
+      - source: mysql_password
+        target: mysql.password
+
+    networks:
+      - campus_trade_network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mysql
+          --host=127.0.0.1
+          --user="$${MYSQL_USER}"
+          --password="$$(cat /run/secrets/mysql.password)"
+          --database="$${MYSQL_DATABASE}"
+          --execute="SELECT 1"
+          >/dev/null 2>&1
+
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+    stop_grace_period: 1m
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+
+  redis:
+    image: redis:7.4.10-alpine
+    restart: unless-stopped
+
+    entrypoint:
+      - /bin/sh
+      - /opt/campus/start-redis.sh
+
+    volumes:
+      - redis_data:/data
+
+      - type: bind
+        source: ./deploy/redis/start-redis.sh
+        target: /opt/campus/start-redis.sh
+        read_only: true
+
+    secrets:
+      - source: redis_password
+        target: redis.password
+
+    networks:
+      - campus_trade_network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          redis-cli
+          -a "$$(cat /run/secrets/redis.password)"
+          ping
+          2>/dev/null
+          | grep -q PONG
+
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+
+    entrypoint:
+      - /bin/sh
+      - /opt/campus/start-minio.sh
+
+    ports:
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+
+    volumes:
+      - minio_data:/data
+
+      - type: bind
+        source: ./deploy/minio/start-minio.sh
+        target: /opt/campus/start-minio.sh
+        read_only: true
+
+    secrets:
+      - source: minio_access_key
+        target: minio.access-key
+
+      - source: minio_secret_key
+        target: minio.secret-key
+
+    networks:
+      - campus_trade_network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          curl
+          --fail
+          --silent
+          http://127.0.0.1:9000/minio/health/ready
+          >/dev/null
+          || exit 1
+
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    restart: "no"
+
+    depends_on:
+      minio:
+        condition: service_healthy
+
+    environment:
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-campus-trade}
+
+    entrypoint:
+      - /bin/sh
+      - -c
+
+    command:
+      - |
+        set -eu
+
+        mc alias set \
+          local \
+          http://minio:9000 \
+          "$$(cat /run/secrets/minio.access-key)" \
+          "$$(cat /run/secrets/minio.secret-key)"
+
+        mc mb \
+          --ignore-existing \
+          "local/$${MINIO_BUCKET_NAME}"
+
+        mc anonymous set \
+          download \
+          "local/$${MINIO_BUCKET_NAME}"
+
+        echo "MinIO bucket is ready: $${MINIO_BUCKET_NAME}"
+
+    volumes:
+      - ./backups/minio:/backup
+
+    secrets:
+      - source: minio_access_key
+        target: minio.access-key
+
+      - source: minio_secret_key
+        target: minio.secret-key
+
+    networks:
+      - campus_trade_network
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+
+  backend:
+    image: campus-trade-backend:${APP_VERSION:-1.0.0}
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+    init: true
+
+    environment:
+      TZ: ${TZ:-Australia/Melbourne}
+
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: 8080
+
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-campus_trade}?useUnicode=true&characterEncoding=utf8&serverTimezone=Australia/Melbourne
+      DB_USERNAME: ${MYSQL_USER:-campus_trade}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT:-6379}
+
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_URL: /files
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-campus-trade}
+
+      APP_JWT_EXPIRATION: ${APP_JWT_EXPIRATION:-86400000}
+
+      APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-http://localhost:8088}
+      APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
+      APP_COOKIE_SAME_SITE: ${APP_COOKIE_SAME_SITE:-Lax}
+
+      JAVA_OPTS: >-
+        -XX:MaxRAMPercentage=75.0
+        -Duser.timezone=${TZ:-Australia/Melbourne}
+
+    expose:
+      - "8080"
+
+    secrets:
+      - source: mysql_password
+        target: spring.datasource.password
+
+      - source: redis_password
+        target: spring.data.redis.password
+
+      - source: minio_access_key
+        target: app.minio.access-key
+
+      - source: minio_secret_key
+        target: app.minio.secret-key
+
+      - source: app_jwt_secret
+        target: app.jwt.secret
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+        restart: true
+
+      redis:
+        condition: service_healthy
+        restart: true
+
+      minio-init:
+        condition: service_completed_successfully
+
+    networks:
+      - campus_trade_network
+
+    stop_grace_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+
+  frontend:
+    image: campus-trade-frontend:${APP_VERSION:-1.0.0}
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+    init: true
+
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8088}:80"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+
+      minio:
+        condition: service_healthy
+
+    networks:
+      - campus_trade_network
+
+    stop_grace_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+
+volumes:
+  mysql_data:
+    name: campus-trade-prod-mysql-data
+
+  redis_data:
+    name: campus-trade-prod-redis-data
+
+  minio_data:
+    name: campus-trade-prod-minio-data
+
+
+networks:
+  campus_trade_network:
+    name: campus-trade-prod-network
+    driver: bridge
+
+
+secrets:
+  mysql_root_password:
+    file: ./deploy/secrets/mysql.root-password
+
+  mysql_password:
+    file: ./deploy/secrets/mysql.password
+
+  redis_password:
+    file: ./deploy/secrets/redis.password
+
+  minio_access_key:
+    file: ./deploy/secrets/minio.access-key
+
+  minio_secret_key:
+    file: ./deploy/secrets/minio.secret-key
+
+  app_jwt_secret:
+    file: ./deploy/secrets/app.jwt-secret

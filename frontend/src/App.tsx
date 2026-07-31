@@ -36,6 +36,8 @@ import AdminChatPage from './pages/admin/AdminChatPage'
 import AdminUserPage from './pages/admin/AdminUserPage'
 import AdminAccountPage from './pages/admin/AdminAccountPage'
 import AccountSecurityPage from './pages/user/AccountSecurityPage'
+import InboxPage from './pages/user/InboxPage'
+import AdminNotificationPage from './pages/admin/AdminNotificationPage'
 
 export default function App() {
   return (
@@ -157,6 +159,11 @@ export default function App() {
             }
           />
 
+          <Route
+            path="user/inbox"
+            element={<InboxPage />}
+          />
+
           <Route path="user/security" element={<AccountSecurityPage />} />
 
           <Route path="/notices/:id" element={<NoticeDetailPage />} />
@@ -199,6 +206,8 @@ export default function App() {
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
 
           <Route path="chats" element={<AdminChatPage />} />
+
+          <Route path="notifications" element={<AdminNotificationPage />}/>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

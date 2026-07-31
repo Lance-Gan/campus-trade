@@ -1,0 +1,24 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "paths": {
+      "@/*": [
+        "../src/*"
+      ]
+    },
+    "types": [
+      "vite/client",
+      "vitest/globals",
+      "vitest/jsdom",
+      "@testing-library/jest-dom"
+    ]
+  },
+  "include": [
+    "./unit/**/*.ts",
+    "./unit/**/*.tsx"
+  ]
+}

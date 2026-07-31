@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   ChatMessageType,
 } from '../api/chatApi'
+import type { NotificationItem } from '../api/notificationApi'
 
 const PING_INTERVAL_MS = 30_000
 
@@ -18,9 +19,23 @@ export type MessageReadSocketEvent = {
   goodsId: number | null
 }
 
+export type NotificationCreatedSocketEvent = {
+  type: 'NOTIFICATION_CREATED'
+  notification: NotificationItem
+  unreadCount: number
+}
+
+export type NotificationUpdatedSocketEvent = {
+  type: 'NOTIFICATION_UPDATED'
+  notification: NotificationItem | null
+  unreadCount: number
+}
+
 export type ChatSocketEvent =
   | NewMessageSocketEvent
   | MessageReadSocketEvent
+  | NotificationCreatedSocketEvent
+  | NotificationUpdatedSocketEvent
 
 export type ChatSocketMessage = {
   receiverId: number
@@ -30,12 +45,28 @@ export type ChatSocketMessage = {
   imageUrl: string
 }
 
+function getWebSocketBaseUrl() {
+  const configuredUrl =
+    import.meta.env.VITE_WS_BASE_URL?.trim()
+
+  if (configuredUrl) {
+    return configuredUrl.replace(/\/$/, '')
+  }
+
+  const protocol =
+    window.location.protocol === 'https:'
+      ? 'wss:'
+      : 'ws:'
+
+  return `${protocol}//${window.location.host}`
+}
+
 export function createChatSocket(
   onEvent: (event: ChatSocketEvent) => void,
   onError?: (event: Event) => void,
 ) {
   const socket = new WebSocket(
-    'ws://localhost:8080/ws/chat',
+    `${getWebSocketBaseUrl()}/ws/chat`,
   )
 
   let pingTimer: number | null = null
@@ -71,10 +102,10 @@ export function createChatSocket(
 
   socket.addEventListener(
     'message',
-    (message) => {
+    (messageEvent) => {
       try {
         const event = JSON.parse(
-          String(message.data),
+          String(messageEvent.data),
         ) as ChatSocketEvent
 
         onEvent(event)
@@ -87,14 +118,17 @@ export function createChatSocket(
     },
   )
 
-  socket.addEventListener('error', (event) => {
-    console.error(
-      '[ChatSocket] WebSocket error:',
-      event,
-    )
+  socket.addEventListener(
+    'error',
+    (event) => {
+      console.error(
+        '[ChatSocket] WebSocket error:',
+        event,
+      )
 
-    onError?.(event)
-  })
+      onError?.(event)
+    },
+  )
 
   socket.addEventListener('close', () => {
     stopPing()
@@ -115,5 +149,6 @@ export function sendSocketMessage(
   }
 
   socket.send(JSON.stringify(message))
+
   return true
 }

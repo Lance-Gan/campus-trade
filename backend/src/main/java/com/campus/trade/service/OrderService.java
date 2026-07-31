@@ -31,6 +31,7 @@ public class OrderService {
     private final GoodsRepository goodsRepository;
     private final AddressRepository addressRepository;
     private final SysUserRepository sysUserRepository;
+    private final PlatformNotificationService platformNotificationService;
 
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
@@ -86,8 +87,13 @@ public class OrderService {
 
         goods.setStatus(GoodsStatus.RESERVED);
 
-        GoodsOrder savedOrder = orderRepository.save(order);
+        GoodsOrder savedOrder =
+                orderRepository.save(order);
+
         goodsRepository.save(goods);
+
+        platformNotificationService
+                .notifyOrderCreated(savedOrder);
 
         return toResponse(savedOrder);
     }
@@ -147,26 +153,54 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse confirmReceiptByBuyer(Long id) {
+    public OrderResponse confirmReceiptByBuyer(
+            Long id
+    ) {
         CurrentUser currentUser = getCurrentUser();
 
         if (currentUser.role() != Role.USER) {
-            throw new IllegalArgumentException("Only users can confirm receipt.");
+            throw new IllegalArgumentException(
+                    "Only users can confirm receipt."
+            );
         }
 
         GoodsOrder order = findOrderOrThrow(id);
 
-        if (!order.getBuyerId().equals(currentUser.id())) {
-            throw new IllegalArgumentException("Only the buyer can confirm receipt.");
+        if (
+                !order.getBuyerId()
+                        .equals(currentUser.id())
+        ) {
+            throw new IllegalArgumentException(
+                    "Only the buyer can confirm receipt."
+            );
         }
 
-        if (order.getStatus() != OrderStatus.WAIT_RECEIVE) {
-            throw new IllegalStateException("Only waiting receive orders can be completed.");
+        if (
+                order.getStatus() !=
+                        OrderStatus.WAIT_RECEIVE
+        ) {
+            throw new IllegalStateException(
+                    "Only waiting receive orders can be completed."
+            );
         }
+
+        OrderStatus previousStatus =
+                order.getStatus();
 
         order.setStatus(OrderStatus.FINISHED);
 
-        GoodsOrder savedOrder = orderRepository.save(order);
+        GoodsOrder savedOrder =
+                orderRepository.save(order);
+
+        if (
+                previousStatus != OrderStatus.FINISHED &&
+                        savedOrder.getStatus() ==
+                                OrderStatus.FINISHED
+        ) {
+            platformNotificationService
+                    .notifyOrderCompleted(savedOrder);
+        }
+
         return toResponse(savedOrder);
     }
 

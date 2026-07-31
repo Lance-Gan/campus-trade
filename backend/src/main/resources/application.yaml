@@ -1,45 +1,42 @@
-server:
-  port: 8080
-
 spring:
   application:
-    name: campus-trade-backend
+    name: campus-trade
 
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/campus_trade?useUnicode=true&characterEncoding=utf8&serverTimezone=Australia/Melbourne
-    username: root
-    password: 123456
+  profiles:
+    default: local
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
-    open-in-view: false
-    properties:
-      hibernate:
-        format_sql: true
-        jdbc:
-          time_zone: Australia/Melbourne
-    show-sql: true
 
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-    baseline-on-migrate: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
 
-  data:
-    redis:
-      host: localhost
-      port: 6379
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
 
-app:
-  jwt:
-    secret: "campus-trade-development-secret-key-change-later-please-use-long-value"
-    expiration: 604800000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
 
-  minio:
-    endpoint: http://localhost:9000
-    public-url: http://localhost:9000
-    access-key: minioadmin
-    secret-key: minioadmin
-    bucket-name: campus-trade
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: CampusTrade
+    description: Campus second-hand trading platform
+    version: 1.0.0

@@ -21,6 +21,7 @@ dist/
 build/
 .env
 .env.local
+.env.*.local
 .env.development.local
 .env.production.local
 
@@ -32,3 +33,26 @@ data/
 
 # MinIO / MySQL / Redis local data
 *.pid
+
+# Local secrets
+application-backup.yaml
+
+# Frontend tests
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# Production environment
+.env.prod
+
+# Production secrets
+deploy/secrets/*
+!deploy/secrets/.gitignore
+!deploy/secrets/README.md
+
+# Local backups
+backups/*
+!backups/.gitkeep
+
+# Keep committed frontend production defaults
+!frontend/.env.production

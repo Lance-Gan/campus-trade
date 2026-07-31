@@ -1,8 +1,12 @@
 import axios from 'axios'
 
+const apiBaseUrl =
+  import.meta.env.VITE_API_BASE_URL?.trim() || ''
+
 export const request = axios.create({
-  baseURL: 'http://localhost:8080',
+  baseURL: apiBaseUrl,
   withCredentials: true,
+  timeout: 15000,
 })
 
 request.interceptors.response.use(
@@ -16,15 +20,19 @@ request.interceptors.response.use(
       path === '/register' ||
       path === '/admin/login'
 
-    if ((status === 401 || status === 403) && !isAuthPage) {
+    if (
+      (status === 401 || status === 403) &&
+      !isAuthPage
+    ) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
 
-      window.location.href = path.startsWith('/admin')
-        ? '/admin/login'
-        : '/login'
+      window.location.href =
+        path.startsWith('/admin')
+          ? '/admin/login'
+          : '/login'
     }
 
     return Promise.reject(error)
-  }
+  },
 )

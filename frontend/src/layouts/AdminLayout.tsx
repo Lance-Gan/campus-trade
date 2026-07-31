@@ -27,6 +27,7 @@ const menuItems = [
   { label: 'Addresses', path: '/admin/addresses' },
   { label: 'Orders', path: '/admin/orders' },
   { label: 'Chats', path: '/admin/chats' },
+  { label: 'Notifications', path: '/admin/notifications' },
 ]
 
 export default function AdminLayout() {

@@ -1,0 +1,28 @@
+# Maven output
+target/
+
+# Tests are run before image build
+src/test/
+
+# Local environment configuration
+src/main/resources/application-local.yml
+src/main/resources/application-backup.yml
+
+# Secrets
+.env
+.env.*
+application-backup.yml
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Git
+.git/
+.gitignore
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

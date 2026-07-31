@@ -1,0 +1,50 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: Australia/Melbourne
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      timeout: 3s
+
+app:
+  jwt:
+    secret: test-campus-trade-jwt-secret-that-is-long-enough-for-tests-only
+    expiration: 3600000
+
+  minio:
+    endpoint: http://localhost:9000
+    public-url: http://localhost:9000
+    access-key: test-access-key
+    secret-key: test-secret-key
+    bucket-name: campus-trade-test
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: warn
+    com.campus.trade: info

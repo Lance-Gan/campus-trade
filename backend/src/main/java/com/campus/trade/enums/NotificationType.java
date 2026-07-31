@@ -1,0 +1,15 @@
+package com.campus.trade.enums;
+
+public enum NotificationType {
+    GOODS_APPROVED,
+    GOODS_REJECTED,
+    ORDER_CREATED,
+    ORDER_CONFIRMED,
+    ORDER_DELIVERED,
+    ORDER_COMPLETED,
+    ORDER_CANCELLED,
+    ACCOUNT_WARNING,
+    ACCOUNT_DISABLED,
+    ADMIN_MESSAGE,
+    SYSTEM_MESSAGE
+}

@@ -35,6 +35,7 @@ public class GoodsService {
     private final SysUserRepository sysUserRepository;
     private final GoodsViewRepository goodsViewRepository;
     private final CollectRepository collectRepository;
+    private final PlatformNotificationService platformNotificationService;
 
 
     public List<GoodsResponse> listPublicGoods(String keyword, Long categoryId) {
@@ -183,16 +184,44 @@ public class GoodsService {
         goodsRepository.save(goods);
     }
     @Transactional
-    public GoodsResponse updateGoodsStatusForAdmin(Long id, GoodsStatus status) {
+    public GoodsResponse updateGoodsStatusForAdmin(
+            Long id,
+            GoodsStatus status
+    ) {
         Goods goods = findGoodsOrThrow(id);
 
         if (goods.getStatus() == GoodsStatus.DELETED) {
-            throw new IllegalStateException("Deleted goods cannot be changed.");
+            throw new IllegalStateException(
+                    "Deleted goods cannot be changed."
+            );
         }
+
+        GoodsStatus previousStatus =
+                goods.getStatus();
 
         goods.setStatus(status);
 
-        Goods savedGoods = goodsRepository.save(goods);
+        Goods savedGoods =
+                goodsRepository.save(goods);
+
+        if (
+                previousStatus != GoodsStatus.ON_SALE &&
+                        savedGoods.getStatus() ==
+                                GoodsStatus.ON_SALE
+        ) {
+            platformNotificationService
+                    .notifyGoodsApproved(savedGoods);
+        }
+
+        if (
+                previousStatus != GoodsStatus.REJECTED &&
+                        savedGoods.getStatus() ==
+                                GoodsStatus.REJECTED
+        ) {
+            platformNotificationService
+                    .notifyGoodsRejected(savedGoods);
+        }
+
         return toResponse(savedGoods);
     }
 
