@@ -58,57 +58,190 @@ The repository also demonstrates production-oriented engineering practices inclu
 
 ## Demo screenshots
 
-The screenshot paths below assume that project images are stored in `docs/screenshots`.
+The screenshots below present a representative walkthrough of CampusTrade,
+covering the public marketplace, user accounts, seller tools, collections,
+orders, chat, notifications, administrator operations, and responsive layouts.
+
+This section contains selected project highlights. More detailed screenshots,
+including individual forms, search states, order transitions, moderation
+actions, and mobile pages, are available in the
+[complete screenshot gallery](docs/screenshots/README.md).
 
 ### Public home page
 
 ![CampusTrade home page](docs/screenshots/01-home.png)
 
-The home page presents active banners, notices, categories, latest listings, and navigation into the public marketplace.
+The home page presents active banners, public notices, goods categories, latest
+approved listings, and navigation into the marketplace.
 
 ### Goods discovery
 
 ![CampusTrade goods list](docs/screenshots/02-goods-list.png)
 
-The goods page supports keyword search, category filtering, status-aware display, and navigation into detailed listing pages.
+The goods page presents keyword search, category navigation, multiple listing
+cards, goods images, titles, prices, and links to public goods details.
+
+### Goods search
+
+![CampusTrade goods search results](docs/screenshots/full-showcase/public/07-goods-search-results.png)
+
+The marketplace search returns matching listings for a user-entered keyword and
+preserves the surrounding discovery controls.
 
 ### Goods details
 
 ![CampusTrade goods details](docs/screenshots/03-goods-detail.png)
 
-The public goods detail page presents the listing image, price, category, seller, description, views, collection count, purchase action, and seller-contact action.
+The public goods detail page presents the listing image, price, category,
+seller, lifecycle status, description, views, collection count, Collect,
+Buy Now, and Contact Seller actions.
 
-### Buyer and seller orders
+### User profile
 
-![CampusTrade order management](docs/screenshots/04-my-orders.png)
+![CampusTrade user profile](docs/screenshots/full-showcase/account/03-profile-overview.png)
 
-Users can manage purchases and sales through role-specific actions that follow the order lifecycle.
+Authenticated users can review and manage their account and profile
+information.
+
+### Delivery addresses
+
+![CampusTrade delivery addresses](docs/screenshots/full-showcase/account/07-address-list.png)
+
+Users can maintain multiple delivery addresses and select a default address for
+the order workflow.
+
+### Publish goods
+
+![CampusTrade publish goods form](docs/screenshots/full-showcase/seller/03-publish-goods-complete-form.png)
+
+Sellers can create a listing by providing its category, title, price, main
+image URL, and detailed description.
+
+### Seller goods management
+
+![CampusTrade seller goods management](docs/screenshots/full-showcase/seller/05-my-goods-overview.png)
+
+The My Goods page presents seller-owned listings and their current moderation
+and lifecycle states.
+
+### Goods collection
+
+![CampusTrade collected goods](docs/screenshots/full-showcase/orders/02-collect-after.png)
+
+Buyers can collect a listing from the public goods detail page and retain it
+for later access.
+
+### Order confirmation
+
+![CampusTrade order confirmation](docs/screenshots/full-showcase/orders/06-order-confirmation.png)
+
+Before placing an order, the buyer reviews the goods, seller, price, selected
+delivery address, and final confirmation action.
+
+### Buyer purchases
+
+![CampusTrade buyer order management](docs/screenshots/04-my-orders.png)
+
+The Purchases page demonstrates multiple order states, including
+`WAIT_SELLER_CONFIRM`, `WAIT_DELIVERY`, `WAIT_RECEIVE`, `FINISHED`, and
+`CANCELLED`.
+
+### Seller sales
+
+![CampusTrade seller sales](docs/screenshots/full-showcase/orders/09-sales-overview.png)
+
+The Sales page provides the seller-side order workflow together with buyer and
+delivery-address snapshot information.
 
 ### Real-time chat
 
 ![CampusTrade real-time chat](docs/screenshots/05-chat.png)
 
-The chat interface supports historical conversations, unread counts, online presence, image messages, read indicators, and goods context.
+The chat interface presents the conversation list, related goods context,
+persistent buyer-and-seller message history, and message timestamps.
 
 ### In-app notification centre
 
 ![CampusTrade inbox](docs/screenshots/06-inbox.png)
 
-The inbox stores business notifications in MySQL and updates the unread badge in real time through WebSocket events.
+The inbox stores persistent business notifications and administrator-created
+messages while presenting their unread state to the user.
 
 ### Administrator dashboard
 
 ![CampusTrade administrator dashboard](docs/screenshots/07-admin-dashboard.png)
 
-The dashboard summarises platform activity through metrics, status charts, category distribution, and recent events.
+The dashboard summarises users, administrators, goods, orders, chat messages,
+and collections through metrics, status charts, category distribution, and
+recent activities.
+
+### User administration
+
+![CampusTrade administrator user management](docs/screenshots/full-showcase/admin/07-users-list.png)
+
+Administrators can inspect ordinary user accounts, contact information, and
+account status.
+
+### Banner administration
+
+![CampusTrade administrator banner management](docs/screenshots/full-showcase/admin/22-banners-list.png)
+
+The banner management page presents image previews, titles, navigation links,
+sort order, active status, and management actions.
 
 ### Goods moderation
 
 ![CampusTrade administrator goods page](docs/screenshots/08-admin-goods.png)
 
-Administrators can search listings, inspect details, approve or reject submissions, and remove inappropriate goods.
+Administrators can search and filter listings, inspect goods information,
+review multiple lifecycle states, and perform moderation actions.
 
-More screenshot notes are available in [`docs/screenshots/README.md`](docs/screenshots/README.md).
+### Platform order records
+
+![CampusTrade administrator order records](docs/screenshots/full-showcase/admin/32-orders-list.png)
+
+The administrator order page presents buyers, sellers, goods, transaction
+amounts, and multiple order lifecycle states.
+
+### Chat records
+
+![CampusTrade administrator chat records](docs/screenshots/full-showcase/admin/37-chat-logs.png)
+
+Administrators can review chat records with sender, receiver, related goods,
+message content, read state, and timestamps.
+
+### Responsive mobile layout
+
+![CampusTrade mobile home page](docs/screenshots/full-showcase/responsive/01-home-mobile.png)
+
+CampusTrade includes responsive layouts for mobile users, demonstrated with a
+390 × 844 viewport.
+
+### Complete screenshot gallery
+
+The screenshots above are selected project highlights rather than every
+individual operation.
+
+The complete gallery additionally includes:
+
+- registration and user login;
+- profile editing and password changes;
+- address creation, editing, and default-address selection;
+- public search results and empty states;
+- goods publishing forms and seller-owned listings;
+- collection state changes;
+- address selection and order creation;
+- seller confirmation and delivery actions;
+- buyer receipt confirmation;
+- finished and cancelled orders;
+- notification actions;
+- administrator login and account management;
+- category, notice, and banner administration;
+- goods approval, rejection, and removal;
+- administrator collections, addresses, orders, and chat records;
+- mobile user and administrator layouts.
+
+**[Browse the complete CampusTrade screenshot gallery →](docs/screenshots/README.md)**
 
 ---
 
