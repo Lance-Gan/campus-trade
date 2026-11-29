@@ -4,7 +4,7 @@ import { amountToMinor, api, ApiError, currentSessionGeneration, explain } from 
 import { australianTime, pickupInput } from './catalogue'
 import { Icon, Modal, Status } from './ui'
 import { wantPath } from './WantBoardData'
-import type { WantCriteria, WantOptions, WantRequest } from './WantBoardData'
+import type { WantOptions, WantRequest, WantRequestInput } from './want-board-wire.generated'
 
 interface FormProps {
   current?: WantRequest
@@ -56,17 +56,18 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
     }
     const publicScope = form.has('public')
     const selectedAreas = pickupMode === 'areas' ? visibleZones.filter((zone) => areas.includes(zone.id)) : []
+    const selectedConditions = options.conditions.filter(({ id }) => values('condition').includes(id)).map(({ id }) => id)
     if (values('category').length === 0 && !field('keywords')) { setError('Choose a category or enter keywords.'); return }
-    if (values('condition').length === 0) { setError('Choose at least one accepted condition.'); return }
+    if (selectedConditions.length === 0) { setError('Choose at least one accepted condition.'); return }
     if (!publicScope && !campuses.length) { setError('Choose a listing scope.'); return }
     if (pickupMode === 'areas' && (!selectedAreas.length || (publicScope && selectedAreas.every((zone) => zone.communityId)))) {
       setError(publicScope ? 'Choose at least one public pickup area.' : 'Choose at least one pickup area.')
       return
     }
 
-    const criteria: WantCriteria = {
+    const criteria: WantRequestInput = {
       title: field('title'), keywords: field('keywords'), categoryIds: values('category'),
-      minPriceMinor: minimum, maxPriceMinor: maximum, conditions: values('condition'), publicScope,
+      minPriceMinor: minimum, maxPriceMinor: maximum, conditions: selectedConditions, publicScope,
       campusIds: campuses, pickupZoneIds: selectedAreas.map((zone) => zone.id), deadline,
       radiusZoneId: pickupMode === 'radius' ? field('centre') : null,
       radiusKm: pickupMode === 'radius' ? Number(field('radius')) : null, alertsEnabled: form.has('digest'),

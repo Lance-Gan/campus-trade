@@ -91,14 +91,16 @@ def media(client, path, status, *, partial=False):
     headers = {"Accept": "image/jpeg"}
     if partial:
         headers["Range"] = "bytes=0-1"
+    def private(response):
+        return {"private", "no-store"} <= {part.strip() for part in response.headers.get("Cache-Control", "").split(",")}
     try:
         with client.opener.open(Request(client.origin + path, headers=headers), timeout=15) as reply:
-            assert reply.status == status, reply.status
-            assert reply.headers.get("Cache-Control") == "private, no-store"
+            assert reply.status == status, (path, reply.status)
+            assert private(reply)
             assert reply.read(2) == b"\xff\xd8"
     except HTTPError as error:
-        assert error.code == status, error.code
-        assert error.headers.get("Cache-Control") == "private, no-store"
+        assert error.code == status, (path, error.code)
+        assert private(error) and error.read(2) != b"\xff\xd8"
 
 
 def alert_ids(client, saved):
@@ -134,14 +136,15 @@ def reclassify(config, zone, listing):
         DO $$ BEGIN
             UPDATE listing SET editorial = 'approved' WHERE id = '{UUID(listing)}' AND demo;
             RAISE EXCEPTION 'The publication guard admitted a private area into a public listing';
-        EXCEPTION WHEN check_violation THEN NULL;
+        EXCEPTION WHEN check_violation THEN
+            IF SQLERRM <> 'Choose a pickup area available to the listing audience' THEN RAISE; END IF;
         END $$;
         SELECT to_json(true);
     """)
 
 
 def access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, staff, token):
-    query = "boundary" + token
+    query = "boundary" + uuid4().hex
     affiliates(config, buyer_id, seller_id)
     private_name = "Synthetic restricted area " + token
     private_zone = area(config, private_name, CAMPUS)
@@ -166,7 +169,7 @@ def access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, s
     safe = publish(seller, staff, "Public control " + query)
     campus = publish(seller, staff, "Campus control " + query, zone=private_zone, community=CAMPUS)
     old = publish(seller, staff, "Previously public item " + query, zone=old_zone)
-    reserved_item = publish(seller, staff, "Synthetic obligation " + token, zone=old_zone)
+    reserved_item = publish(seller, staff, "Synthetic obligation " + uuid4().hex, zone=old_zone)
 
     campus_page = browse(buyer, query, scope="campus", community=CAMPUS)
     assert ids(campus_page) == [campus["id"]]
@@ -175,7 +178,7 @@ def access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, s
         counts(browse(context, query, scope="campus", community=CAMPUS), {})
         counts(browse(context, query, scope="nearby", zone=private_zone, radiusKm=1), {})
         public = browse(context, query, scope="nearby", zone=ZONE, radiusKm=1)
-        assert set(ids(public)) == {safe["id"], old["id"]}
+        assert set(ids(public)) == {safe["id"], old["id"]}, [item["title"] for item in public["items"]]
         counts(public, {ZONE: 1, old_zone: 1})
         forbidden = browse(context, query, scope="explore", area=private_zone)
         assert forbidden["total"] == 0 and not forbidden["items"] and not forbidden["facets"]["zones"]
@@ -185,8 +188,10 @@ def access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, s
     await_alerts(buyer, campus_search, {campus["id"]})
     print("PASS scope, authorized zone options and exact search, Radar and facet counts")
 
-    old_photo = old["photos"][0]
-    assert outsider.call("GET", "/listings/" + old["id"])["title"] == old["title"]
+    old_public = outsider.call("GET", "/listings/" + old["id"])
+    assert old_public["title"] == old["title"]
+    old_photo = old_public["photos"][0]
+    media(outsider, old_photo["url"], 200)
     media(outsider, old_photo["thumbnailUrl"], 206, partial=True)
     buyer.call("PUT", "/me/favorites/" + old["id"])
     old_offer = offer(buyer, old, "Synthetic private terms " + token)
@@ -269,7 +274,7 @@ def ranking_checks(config, guest, seller, seller_id, cold, staff, token):
     publish(cold, staff, "Wetland soil handbook " + token, attributes={**attrs, "isbn": isbn_other})
     assert ids(browse(guest, isbn_one, scope="explore", category="textbooks", semester="semester 2")) == [other_term["id"]]
     filters = {"scope": "explore", "category": "textbooks", "semester": "SEMESTER 1"}
-    orders = ("relevance", "latest", "price-asc")
+    orders = ("relevance", "newest", "price-asc")
     expected = [newer["id"], older["id"]]
     for order in orders:
         normal = browse(guest, formatted, sort=order, **filters)
@@ -305,6 +310,7 @@ def browser_fixture(staff, token):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser-fixture", action="store_true")
+    parser.add_argument("--checks", choices=("all", "access", "ranking"), default="all")
     args = parser.parse_args()
     config = settings(SCOPE, demo=True)
     guest, version = check_stack(config)
@@ -315,11 +321,13 @@ def main():
         browser_fixture(staff, token)
         return
     print(f"Synthetic discovery contract on V{version}")
-    buyer, buyer_id = register("Discovery buyer", token)
     seller, seller_id = register("Discovery seller", token)
     outsider, _ = register("Discovery outsider", token)
-    ranking_checks(config, guest, seller, seller_id, outsider, staff, token)
-    access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, staff, token)
+    if args.checks != "access":
+        ranking_checks(config, guest, seller, seller_id, outsider, staff, token)
+    if args.checks != "ranking":
+        buyer, buyer_id = register("Discovery buyer", token)
+        access_checks(config, guest, buyer, buyer_id, seller, seller_id, outsider, staff, token)
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen, comp
       {!demo && viewer?.id !== listing.seller.id && (!viewer || listing.allowedActions.includes('favorite')) && <button type="button" className="icon-button card-save" aria-label={(favorite ? 'Remove saved listing ' : 'Save listing ') + listing.title} aria-pressed={favorite} disabled={pending} onClick={toggleFavorite}><Icon name={favorite ? 'filledHeart' : 'heart'} /></button>}
     </div>
     <div className="card-body">
-      <div className="card-title-row"><h3 id={id}><Link to={link} state={state} onClick={openListing}>{listing.title}</Link></h3><strong>{price(listing.priceMinor, listing.currency)}</strong></div>
+      <div className="card-title-row"><h3 id={id}><Link to={link} state={state} onClick={openListing}><span title={listing.title}>{listing.title}</span></Link></h3><strong>{price(listing.priceMinor, listing.currency)}</strong></div>
       <p className="card-meta"><Icon name="pin" /> {pickZone(listing.pickupZone)}</p>
       <p className="card-evidence"><Icon name={listing.seller.evidenceCount ? 'check' : 'account'} /> {listing.seller.evidenceCount ? listing.seller.evidenceCount + ' verified ' + (listing.seller.evidenceCount === 1 ? 'trade' : 'trades') : 'New member · 0 verified trades'}</p>
       {listing.seller.score != null && <p className="card-evidence">Seller score {listing.seller.score}/100</p>}
@@ -161,14 +161,16 @@ export function Discovery({ scope }: { scope: Scope }) {
     <header className="market-heading">
       <h1>{sectionTitle}</h1>
     </header>
-    <nav className="scope-tabs" aria-label="Marketplace scope">
-      {scopes.map(({ id, label, icon }) => <NavLink key={id} to={scopePath[id] + (viewSearch.size ? '?' + viewSearch : '')} end><Icon name={icon} />{label}</NavLink>)}
-    </nav>
-    <nav className="discovery-modes" aria-label="Discovery experiences">
-      {([['list','Listings','items'],['radar','Community Radar','pin'],['move-out','Move-out Market','trade']] as const).map(([view,label,icon]) =>
-        <button key={view} aria-pressed={mode===view} onClick={() => change({view:view==='list'?'':view})}><Icon name={icon}/>{label}</button>)}
-      <Link to="/want-board"><Icon name="chat"/>Want Board</Link>
-    </nav>
+    <div className="discovery-navigation">
+      <nav className="scope-tabs" aria-label="Marketplace scope">
+        {scopes.map(({ id, label, icon }) => <NavLink key={id} to={scopePath[id] + (viewSearch.size ? '?' + viewSearch : '')} end><Icon name={icon} />{label}</NavLink>)}
+      </nav>
+      <nav className="discovery-modes" aria-label="Discovery experiences">
+        {([['list','Listings','items'],['radar','Community Radar','pin'],['move-out','Move-out Market','trade']] as const).map(([view,label,icon]) =>
+          <button key={view} aria-pressed={mode===view} onClick={() => change({view:view==='list'?'':view})}><Icon name={icon}/>{label}</button>)}
+        <Link to="/want-board"><Icon name="chat"/>Want Board</Link>
+      </nav>
+    </div>
     {mode==='move-out' && <section className="moveout-banner"><h2>Move-out Market</h2><p>Listings with a pickup deadline {params.has('pickupBy') ? 'within your selected dates' : 'in the next 30 days'}.</p></section>}
     {demo && <p className="scope-notice"><span className="demo-tag">Demo campus</span> Sample listings only. This preview gives no private campus access.</p>}
     {scope === 'campus' && demoCampuses.length > 1 && <label className="campus-select">Demo campus <select value={community ?? ''} onChange={(event) => change({ community: event.target.value })}>{!community && <option value="" disabled>Finding a preview campus</option>}{demoCampuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.name}</option>)}</select></label>}

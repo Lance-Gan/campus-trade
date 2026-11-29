@@ -1,0 +1,251 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade Next Want Board API",
+    "version": "2.0.0",
+    "description": "Signed-in member discovery. Prices are integer AUD cents and deadlines are instants. Seller projections contain structured criteria and eligible owned listings. The match digest is available in the app with explicit consent and live eligibility."
+  },
+  "servers": [{"url":"/api/v2"}],
+  "security": [{"SessionCookie":[]}],
+  "paths": {
+    "/want-board/options": {
+      "get": {
+        "summary": "List form options in the current member's scope",
+        "responses": {
+          "200": {"description":"Available categories, conditions, campuses and pickup areas","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantOptions"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/requests": {
+      "get": {
+        "summary": "List the member's requests",
+        "responses": {
+          "200": {"description":"Requests owned by the current member","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequestList"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "summary": "Publish a request",
+        "parameters": [{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/Csrf"},{"$ref":"#/components/parameters/CreationKey"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequestInput"}}}},
+        "responses": {
+          "201": {"description":"Published request or replay of the original creation key","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequest"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/requests/{id}": {
+      "parameters": [{"$ref":"#/components/parameters/RequestId"}],
+      "get": {
+        "summary": "Read an owned request",
+        "responses": {
+          "200": {"description":"Owned request","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequest"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "summary": "Replace an owned request's criteria",
+        "parameters": [{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/Csrf"},{"$ref":"#/components/parameters/OwnerRevision"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequestInput"}}}},
+        "responses": {
+          "200": {"description":"Current request and revision","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequest"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "summary": "Close an owned request",
+        "parameters": [{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/Csrf"},{"$ref":"#/components/parameters/OwnerRevision"}],
+        "responses": {"204":{"description":"Request closed"},"default":{"$ref":"#/components/responses/Error"}}
+      }
+    },
+    "/want-board/requests/{id}/consent": {
+      "parameters": [{"$ref":"#/components/parameters/RequestId"}],
+      "put": {
+        "summary": "Change the in-app digest preference",
+        "parameters": [{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/Csrf"},{"$ref":"#/components/parameters/OwnerRevision"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantConsent"}}}},
+        "responses": {
+          "200": {"description":"Current request and digest preference","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantRequest"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/requests/{id}/matches": {
+      "parameters": [{"$ref":"#/components/parameters/RequestId"}],
+      "get": {
+        "summary": "Find ranked matches and seller proposals for an owned request",
+        "responses": {
+          "200": {"description":"Currently eligible matches and proposals","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantMatchPage"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/selling": {
+      "get": {
+        "summary": "Find requests that match the member's eligible listings",
+        "responses": {
+          "200": {"description":"Permitted buyer requests with the current seller's listing choices","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantSellerRequestList"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/requests/{id}/proposals": {
+      "parameters": [{"$ref":"#/components/parameters/RequestId"}],
+      "post": {
+        "summary": "Propose the seller's own eligible listing",
+        "description": "A proposal records a suggestion to the buyer. Creating an offer or entering a Deal Room is a separate member action.",
+        "parameters": [{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/Csrf"},{"$ref":"#/components/parameters/SellerRevision"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantProposalInput"}}}},
+        "responses": {
+          "200": {"description":"Recorded proposal or existing proposal for these revisions","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantProposal"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/want-board/alerts": {
+      "get": {
+        "summary": "Read the member's current match digest",
+        "responses": {
+          "200": {"description":"Currently eligible, consented digest entries","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WantAlertList"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"SessionCookie":{"type":"apiKey","in":"cookie","name":"CTNEXT_SESSION"}},
+    "parameters": {
+      "RequestId": {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+      "Origin": {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+      "Csrf": {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
+      "CreationKey": {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"}},
+      "OwnerRevision": {"name":"If-Match","in":"header","required":true,"description":"The owner's current request revision.","schema":{"type":"string","example":"\"2\""}},
+      "SellerRevision": {"name":"If-Match","in":"header","required":true,"description":"The buying terms revision from the seller board.","schema":{"type":"string","example":"\"2\""}}
+    },
+    "schemas": {
+      "WantCondition": {"type":"string","enum":["like-new","good","fair","for-parts"]},
+      "WantRequestInput": {
+        "type":"object",
+        "additionalProperties":false,
+        "description":"Choose a category or keywords and at least one listing scope. Supply specific pickup areas or a public pickup centre and radius. The maximum budget must be at least the minimum, and the deadline must be in the future.",
+        "required":["title","minPriceMinor","maxPriceMinor","conditions","deadline"],
+        "properties":{
+          "title":{"type":"string","minLength":4,"maxLength":100},
+          "keywords":{"type":["string","null"],"maxLength":120},
+          "categoryIds":{"type":["array","null"],"maxItems":20,"items":{"type":"string"}},
+          "minPriceMinor":{"type":"integer","minimum":0,"maximum":100000000},
+          "maxPriceMinor":{"type":"integer","minimum":0,"maximum":100000000},
+          "conditions":{"type":"array","minItems":1,"maxItems":4,"items":{"$ref":"#/components/schemas/WantCondition"}},
+          "publicScope":{"type":["boolean","null"],"default":false},
+          "campusIds":{"type":["array","null"],"maxItems":20,"items":{"type":"string","format":"uuid"}},
+          "pickupZoneIds":{"type":["array","null"],"maxItems":20,"items":{"type":"string","format":"uuid"}},
+          "radiusZoneId":{"type":["string","null"],"format":"uuid"},
+          "radiusKm":{"type":["integer","null"],"minimum":1,"maximum":30},
+          "deadline":{"type":"string","format":"date-time"},
+          "alertsEnabled":{"type":["boolean","null"],"default":false}
+        }
+      },
+      "WantCriteria": {
+        "type":"object",
+        "required":["title","keywords","categoryIds","minPriceMinor","maxPriceMinor","conditions","publicScope","campusIds","pickupZoneIds","radiusZoneId","radiusKm","deadline","alertsEnabled"],
+        "properties":{
+          "title":{"type":"string"},
+          "keywords":{"type":"string"},
+          "categoryIds":{"type":"array","items":{"type":"string"}},
+          "minPriceMinor":{"type":"integer"},
+          "maxPriceMinor":{"type":"integer"},
+          "conditions":{"type":"array","items":{"$ref":"#/components/schemas/WantCondition"}},
+          "publicScope":{"type":"boolean"},
+          "campusIds":{"type":"array","items":{"type":"string","format":"uuid"}},
+          "pickupZoneIds":{"type":"array","items":{"type":"string","format":"uuid"}},
+          "radiusZoneId":{"type":["string","null"],"format":"uuid"},
+          "radiusKm":{"type":["integer","null"]},
+          "deadline":{"type":"string","format":"date-time"},
+          "alertsEnabled":{"type":"boolean"}
+        }
+      },
+      "WantRequest": {
+        "type":"object","required":["id","revision","criteria","state","updatedAt"],
+        "properties":{
+          "id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},
+          "criteria":{"$ref":"#/components/schemas/WantCriteria"},"state":{"type":"string","enum":["open","expired","closed"]},
+          "updatedAt":{"type":"string","format":"date-time"}
+        }
+      },
+      "WantRequestList": {"type":"object","required":["items"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/WantRequest"}}}},
+      "WantChoice": {"type":"object","required":["id","name"],"properties":{"id":{"type":"string"},"name":{"type":"string"}}},
+      "WantConditionChoice": {"type":"object","required":["id","name"],"properties":{"id":{"$ref":"#/components/schemas/WantCondition"},"name":{"type":"string"}}},
+      "WantZone": {
+        "type":"object","required":["id","name","communityId"],
+        "properties":{"id":{"type":"string","format":"uuid"},"name":{"type":"string"},"communityId":{"type":["string","null"],"format":"uuid"}}
+      },
+      "WantOptions": {
+        "type":"object","required":["categories","conditions","campuses","zones"],
+        "properties":{
+          "categories":{"type":"array","items":{"$ref":"#/components/schemas/WantChoice"}},
+          "conditions":{"type":"array","items":{"$ref":"#/components/schemas/WantConditionChoice"}},
+          "campuses":{"type":"array","items":{"$ref":"#/components/schemas/WantChoice"}},
+          "zones":{"type":"array","items":{"$ref":"#/components/schemas/WantZone"}}
+        }
+      },
+      "WantListing": {
+        "type":"object","required":["id","revision","title","condition","priceMinor","pickupArea","scope"],
+        "properties":{
+          "id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"title":{"type":"string"},
+          "condition":{"$ref":"#/components/schemas/WantCondition"},"priceMinor":{"type":"integer"},"pickupArea":{"type":"string"},
+          "scope":{"type":"string","enum":["public","campus"]}
+        }
+      },
+      "WantMatch": {
+        "type":"object","required":["listing","reasons","distanceKm"],
+        "properties":{"listing":{"$ref":"#/components/schemas/WantListing"},"reasons":{"type":"array","items":{"type":"string"}},"distanceKm":{"type":["number","null"]}}
+      },
+      "WantSuggestedListing": {
+        "type":"object","required":["match","proposedAt"],
+        "properties":{"match":{"$ref":"#/components/schemas/WantMatch"},"proposedAt":{"type":"string","format":"date-time"}}
+      },
+      "WantMatchPage": {
+        "type":"object","required":["items","proposals"],
+        "properties":{
+          "items":{"type":"array","items":{"$ref":"#/components/schemas/WantMatch"}},
+          "proposals":{"type":"array","items":{"$ref":"#/components/schemas/WantSuggestedListing"}}
+        }
+      },
+      "WantSellerChoice": {"type":"object","required":["listing","proposed"],"properties":{"listing":{"$ref":"#/components/schemas/WantListing"},"proposed":{"type":"boolean"}}},
+      "WantSellerRequest": {
+        "type":"object","required":["id","revision","categories","minPriceMinor","maxPriceMinor","conditions","deadline","listings"],
+        "properties":{
+          "id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},
+          "categories":{"type":"array","items":{"type":"string"}},"minPriceMinor":{"type":"integer"},"maxPriceMinor":{"type":"integer"},
+          "conditions":{"type":"array","items":{"$ref":"#/components/schemas/WantCondition"}},"deadline":{"type":"string","format":"date-time"},
+          "listings":{"type":"array","items":{"$ref":"#/components/schemas/WantSellerChoice"}}
+        }
+      },
+      "WantSellerRequestList": {"type":"object","required":["items"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/WantSellerRequest"}}}},
+      "WantProposalInput": {
+        "type":"object","required":["listingId","listingRevision"],
+        "properties":{"listingId":{"type":"string","format":"uuid"},"listingRevision":{"type":"integer","minimum":1}}
+      },
+      "WantProposal": {
+        "type":"object","required":["requestId","requestRevision","listingId","listingRevision","createdAt"],
+        "properties":{
+          "requestId":{"type":"string","format":"uuid"},"requestRevision":{"type":"integer","minimum":1},
+          "listingId":{"type":"string","format":"uuid"},"listingRevision":{"type":"integer","minimum":1},"createdAt":{"type":"string","format":"date-time"}
+        }
+      },
+      "WantConsent": {"type":"object","required":["alertsEnabled"],"properties":{"alertsEnabled":{"type":"boolean"}}},
+      "WantAlert": {
+        "type":"object","required":["requestId","requestTitle","match","createdAt"],
+        "properties":{
+          "requestId":{"type":"string","format":"uuid"},"requestTitle":{"type":"string"},
+          "match":{"$ref":"#/components/schemas/WantMatch"},"createdAt":{"type":"string","format":"date-time"}
+        }
+      },
+      "WantAlertList": {"type":"object","required":["items"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/WantAlert"}}}}
+    },
+    "responses": {
+      "Error": {"description":"Authentication, access, request validation or revision failure","content":{"application/problem+json":{"schema":{"type":"object","properties":{"status":{"type":"integer"},"detail":{"type":"string"},"title":{"type":"string"}}}}}}
+    }
+  }
+}

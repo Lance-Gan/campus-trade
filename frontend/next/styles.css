@@ -124,6 +124,7 @@ img { display: block; max-width: 100%; }
 .card-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card-title-row strong { color: var(--action); font-size: 1.13rem; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .card-title-row h3 a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink); }
+.card-title-row h3 a span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-title-row h3 a:hover { color: var(--action); text-decoration: underline; }
 .card-meta, .card-evidence, .detail-pickup { color: var(--muted); display: flex; align-items: center; gap: 5px; font-size: .875rem; }
 .card-meta svg, .card-evidence svg { font-size: 17px; }
@@ -243,7 +244,7 @@ progress { width: 100%; accent-color: var(--action); }
   .account-nav { gap: 11px; }
   .card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .site-main { padding-top: 18px; }
-  .card-image { height: 224px; }
+  .card-image { height: clamp(164px, calc(100svh - 530px), 224px); }
   .card-body { padding: 8px 13px; }
   .listings-section { margin-top: 12px; }
   .detail-grid { grid-template-columns: 1.12fr .88fr; gap: 32px; }

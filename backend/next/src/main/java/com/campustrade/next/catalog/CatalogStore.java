@@ -24,8 +24,10 @@ class CatalogStore {
             z.latitude AS zone_latitude, z.longitude AS zone_longitude, z.demo AS zone_demo,
             z.community_id AS zone_community
             """;
-    static final String COLUMNS = """
-            l.*, a.display_name AS seller_name, trust_summary(l.owner_id,'SELLER')::text AS seller_evidence,
+    static final String COLUMNS = listingColumns("trust_summary(l.owner_id,'SELLER')::text");
+
+    private static String listingColumns(String evidence) {
+        return "l.*, a.display_name AS seller_name, " + evidence + " AS seller_evidence, " + """
             EXISTS (SELECT 1 FROM favorite f WHERE f.account_id = CAST(:viewer AS uuid) AND f.listing_id = l.id) AS is_favorite,
             EXISTS (SELECT 1 FROM account v WHERE v.id = CAST(:viewer AS uuid) AND v.active AND v.demo = l.demo
                          AND v.principal_kind = 'member' AND v.id <> l.owner_id) AS eligible_actor,
@@ -42,6 +44,8 @@ class CatalogStore {
                     WHERE i.listing_id = l.id) ELSE '[]' END AS inventory_json,
             CASE WHEN :access = 'studio' THEN (SELECT count(*) FROM viewed v WHERE v.listing_id = l.id) END AS view_count,
             """ + ZONE_COLUMNS;
+    }
+
     static final String JOINS = """
             JOIN account a ON a.id = l.owner_id
             LEFT JOIN pickup_zone z ON z.id = l.pickup_zone_id
@@ -63,13 +67,9 @@ class CatalogStore {
                         AND EXISTS (SELECT 1 FROM community c WHERE c.id = l.community_id AND c.demo)))
                 WHEN 'nearby' THEN l.scope = 'public' AND l.pickup_zone_id IS NOT NULL
                 ELSE l.scope = 'public' END)
-            AND (CAST(:zone AS uuid) IS NULL OR (CASE WHEN :scope = 'nearby'
-                THEN catalog_zone_distance(z, origin) <= :radius ELSE l.pickup_zone_id = CAST(:zone AS uuid) END))
             AND (CAST(:category AS text) IS NULL OR l.category_id = :category)
             AND (CAST(:condition AS text) IS NULL OR l.condition = :condition)
             AND (CAST(:semester AS text) IS NULL OR lower(l.attributes->>'semester')=:semester)
-            AND (CAST(:minScore AS integer) IS NULL OR trust_matches_filter(l.owner_id,:minScore,:includeNew))
-            AND (z.community_id IS NULL OR (l.scope='campus' AND l.community_id=z.community_id))
             AND (CAST(:minimum AS bigint) IS NULL OR l.price_minor >= :minimum)
             AND (CAST(:maximum AS bigint) IS NULL OR l.price_minor <= :maximum)
             AND (CAST(:pickup AS timestamptz) IS NULL OR l.available_until <= :pickup)
@@ -94,22 +94,36 @@ class CatalogStore {
             (SELECT COALESCE(jsonb_agg(jsonb_build_array(pickup_zone_id, n) ORDER BY pickup_zone_id), '[]'::jsonb)::text
                  FROM (SELECT pickup_zone_id, count(*) n FROM candidates WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) c) AS facet_zones
             """;
-    static final String SEARCH = """
-            WITH scoped AS MATERIALIZED (
-                SELECT l.id, l.category_id, l.condition, l.pickup_zone_id, l.material_revision, l.published_at,
-            """ + SCORE + """
-                   AS sort_score
-                FROM catalog_visible_listings(CAST(:viewer AS uuid), :demo) l
-                LEFT JOIN pickup_zone z ON z.id = l.pickup_zone_id
-                LEFT JOIN pickup_zone origin ON origin.id = CAST(:zone AS uuid) AND catalog_zone_visible(origin,CAST(:viewer AS uuid),:demo)
-                WHERE
-            """ + SEARCH_CLAUSES + """
-            ), candidates AS MATERIALIZED (
-                SELECT * FROM scoped WHERE CAST(:area AS uuid) IS NULL OR pickup_zone_id=:area
-            ), stats AS (
-                SELECT count(*) AS total,
-                    (SELECT coalesce(jsonb_agg(jsonb_build_array(pickup_zone_id,n) ORDER BY pickup_zone_id),'[]')::text
-                     FROM (SELECT pickup_zone_id,count(*) n FROM scoped WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) areas) AS radar_zones,
+    static String searchSql(boolean nearbyOrigin, boolean hasZone, boolean selectedArea, boolean trustFilter) {
+        String zoneJoin = nearbyOrigin ? """
+                JOIN pickup_zone z ON z.id=l.pickup_zone_id
+                JOIN pickup_zone origin ON origin.id=:zone AND catalog_zone_visible(origin,CAST(:viewer AS uuid),:demo)
+                """ : "";
+        String zoneFilter = nearbyOrigin ? " AND catalog_zone_distance(z,origin)<=:radius"
+                : hasZone ? " AND l.pickup_zone_id=:zone" : "";
+        // Without a selected area, the facet counts already are the complete radar counts.
+        String initial = trustFilter ? "unscored" : selectedArea ? "scoped" : "candidates";
+        String scored = trustFilter ? """
+                , eligible_sellers AS MATERIALIZED (
+                    SELECT owner_id FROM (SELECT DISTINCT owner_id FROM unscored) owners
+                    WHERE trust_matches_filter(owner_id,:minScore,:includeNew)
+                ),
+                """ + (selectedArea ? "scoped" : "candidates") + """
+                 AS MATERIALIZED (SELECT u.* FROM unscored u JOIN eligible_sellers USING(owner_id))
+                """ : "";
+        String selected = selectedArea ? ", candidates AS MATERIALIZED (SELECT * FROM scoped WHERE pickup_zone_id=:area)" : "";
+        String areaCounts = selectedArea ? """
+                (SELECT coalesce(jsonb_agg(jsonb_build_array(pickup_zone_id,n) ORDER BY pickup_zone_id),'[]')::text
+                 FROM (SELECT pickup_zone_id,count(*) n FROM scoped WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) areas) AS radar_zones,
+                """ : "";
+        return "WITH " + initial + """
+                 AS MATERIALIZED (
+                    SELECT l.id,l.owner_id,l.category_id,l.condition,l.pickup_zone_id,l.material_revision,l.published_at,
+                """ + SCORE + """
+                     AS sort_score
+                    FROM catalog_visible_listings(CAST(:viewer AS uuid), :demo) l
+                """ + zoneJoin + " WHERE " + SEARCH_CLAUSES + zoneFilter + ")" + scored + selected
+                + ", stats AS (SELECT count(*) AS total, " + areaCounts + """
                     COALESCE(bit_xor(hashtextextended(id::text || '/' || material_revision::text, 0)), 0) AS fingerprint,
             """ + FACET_QUERIES + """
                 FROM candidates
@@ -124,11 +138,12 @@ class CatalogStore {
                 ) owners
             ), projection AS (
                 SELECT page.sort_score,
-            """ + COLUMNS.replace("trust_summary(l.owner_id,'SELLER')::text", "page_sellers.seller_evidence")
+            """ + listingColumns("page_sellers.seller_evidence")
                 + " FROM page JOIN listing l ON l.id = page.id JOIN page_sellers ON page_sellers.seller_id=l.owner_id " + JOINS + """
             ) SELECT stats.*, projection.* FROM stats LEFT JOIN projection ON true
             ORDER BY projection.sort_score DESC, projection.published_at DESC, projection.id DESC
             """;
+    }
 
     private final NamedParameterJdbcTemplate sql;
     private final ObjectMapper json;
@@ -147,7 +162,10 @@ class CatalogStore {
                 .addValue("last_score", position == null ? null : position.score())
                 .addValue("last_time", position == null ? null : Timestamp.from(position.publishedAt()))
                 .addValue("last_id", position == null ? null : position.listingId());
-        return sql.query(SEARCH, bindings, results -> {
+        boolean selectedArea = criteria.area() != null;
+        String query = searchSql(criteria.zone() != null && criteria.scope().equals("nearby"),
+                criteria.zone() != null, selectedArea, criteria.minScore() != null);
+        return sql.query(query, bindings, results -> {
             if (!results.next()) throw new IllegalStateException("Missing discovery summary");
             long fingerprint = results.getLong("fingerprint");
             if (position != null && position.fingerprint() != fingerprint) {
@@ -155,7 +173,7 @@ class CatalogStore {
             }
             long total = results.getLong("total");
             Facets facets = new Facets(facet(results, "facet_categories"), facet(results, "facet_conditions"), facet(results, "facet_zones"));
-            List<Count> radarZones = facet(results, "radar_zones");
+            List<Count> radarZones = selectedArea ? facet(results, "radar_zones") : facets.zones();
             List<Listing> items = new ArrayList<>(limit);
             ListingCursor.Position last = null;
             do {

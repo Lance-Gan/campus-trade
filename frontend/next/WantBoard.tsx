@@ -7,7 +7,8 @@ import { useTradeCommand } from './trade-domain'
 import type { DealRoom } from './trade-wire.generated'
 import { Icon, Modal, PageIntro, SignInLink, Status } from './ui'
 import { wantPath } from './WantBoardData'
-import type { WantAlert, WantItems, WantMatch, WantMatchPage, WantOptions, WantRequest, WantSellerRequest } from './WantBoardData'
+import type { WantAlert, WantAlertList, WantConsent, WantMatch, WantMatchPage, WantOptions, WantProposal, WantProposalInput,
+  WantRequest, WantRequestList, WantSellerRequest, WantSellerRequestList } from './want-board-wire.generated'
 import { WantBoardForm } from './WantBoardForm'
 import './WantBoard.css'
 
@@ -34,7 +35,7 @@ export function WantBoard() {
   const enabled = !!viewer && !viewer.staff
   const cache = ['want-board', identity] as const
   const own = useQuery({ queryKey: [...cache, 'requests'], enabled: enabled && selectedView === 'requests', ...live,
-    queryFn: ({ signal }) => api<WantItems<WantRequest>>(wantPath + '/requests', { signal }) })
+    queryFn: ({ signal }) => api<WantRequestList>(wantPath + '/requests', { signal }) })
   const ownItems = own.isSuccess ? own.data.items : []
   const current = ownItems.find((item) => item.id === params.get('request')) ?? ownItems[0]
   const options = useQuery({ queryKey: [...cache, 'options'], enabled: enabled && selectedView === 'requests', gcTime: 0,
@@ -43,9 +44,9 @@ export function WantBoard() {
     enabled: enabled && selectedView === 'requests' && current?.state === 'open',
     queryFn: ({ signal }) => api<WantMatchPage>(wantPath + '/requests/' + current!.id + '/matches', { signal }) })
   const seller = useQuery({ queryKey: [...cache, 'selling'], enabled: enabled && selectedView === 'selling', ...live,
-    queryFn: ({ signal }) => api<WantItems<WantSellerRequest>>(wantPath + '/selling', { signal }) })
+    queryFn: ({ signal }) => api<WantSellerRequestList>(wantPath + '/selling', { signal }) })
   const digest = useQuery({ queryKey: [...cache, 'digest'], enabled: enabled && selectedView === 'digest', ...live,
-    queryFn: ({ signal }) => api<WantItems<WantAlert>>(wantPath + '/alerts', { signal }) })
+    queryFn: ({ signal }) => api<WantAlertList>(wantPath + '/alerts', { signal }) })
 
   if (!viewer || !session) return <section className="narrow empty-panel"><h1>Want Board</h1>
     <p>Sign in to request an item or propose one of your listings.</p><SignInLink destination={wantPath} />
@@ -61,7 +62,7 @@ export function WantBoard() {
   }
 
   function remember(updated: WantRequest) {
-    queryClient.setQueryData<WantItems<WantRequest>>([...cache, 'requests'], (previous) => ({
+    queryClient.setQueryData<WantRequestList>([...cache, 'requests'], (previous) => ({
       items: [updated, ...(previous?.items.filter((item) => item.id !== updated.id) ?? [])],
     }))
   }
@@ -82,8 +83,8 @@ export function WantBoard() {
         remember({ ...target, state: 'closed', criteria: { ...target.criteria, alertsEnabled: false } })
         setMessage('Request closed.')
       } else {
-        const updated = await api<WantRequest>(path + '/consent', { method: 'PUT', csrf, revision: target.revision,
-          body: { alertsEnabled: !target.criteria.alertsEnabled } })
+        const body: WantConsent = { alertsEnabled: !target.criteria.alertsEnabled }
+        const updated = await api<WantRequest>(path + '/consent', { method: 'PUT', csrf, revision: target.revision, body })
         if (generation !== currentSessionGeneration()) return
         remember(updated)
         setMessage(updated.criteria.alertsEnabled ? 'Match digest turned on.' : 'Match digest turned off.')
@@ -228,8 +229,8 @@ function SellerRow({ target, csrf, refresh }: { target: WantSellerRequest; csrf:
     setSent(false)
     const generation = currentSessionGeneration()
     try {
-      await api(wantPath + '/requests/' + target.id + '/proposals', { method: 'POST', csrf, revision: target.revision,
-        body: { listingId: listing.id, listingRevision: listing.revision } })
+      const body: WantProposalInput = { listingId: listing.id, listingRevision: listing.revision }
+      await api<WantProposal>(wantPath + '/requests/' + target.id + '/proposals', { method: 'POST', csrf, revision: target.revision, body })
       if (generation === currentSessionGeneration()) setSent(true)
     } catch (cause) {
       if (generation === currentSessionGeneration()) setError(explain(cause))
