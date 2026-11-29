@@ -1,6 +1,6 @@
 # CampusTrade AI development protocol
 
-**Version 1.0 · Effective 2026-11-30, beginning with T09.** This is the canonical development standard for CampusTrade Next. It covers T09–T15 and subsequent development, maintenance, refactoring, optimization, debugging, research, testing and release work in this repository. Apply it on start and resume. T00–T08 retain their recorded acceptance and historical attribution.
+**Version 1.1 · Effective 2026-11-30, beginning with T09.** This is the canonical development standard for CampusTrade Next. It covers T09–T15 and subsequent development, maintenance, refactoring, optimization, debugging, research, testing and release work in this repository. Apply it on start and resume. T00–T08 retain their recorded acceptance and historical attribution.
 
 The root [AGENTS.md](../AGENTS.md) is the instruction entry point. The [working agreement](NEXT_WORKFLOW.md) defines workspace, permissions and isolation. The [task register](tasks/REGISTER.md), [status record](STATUS.md), approved specifications, ADRs and test plan define what must work. Protocol revisions belong in these project documents. Authorization to maintain them is limited to CampusTrade. It confers no permission to change global instructions, any `config.toml`, persistent custom agents, account settings or other repositories.
 
@@ -23,16 +23,22 @@ The lead acts as principal engineer. Personally decide architecture and shared c
 
 Choose **single-agent deep execution** for tightly coupled changes, critical algorithms, architecture or security decisions, difficult bugs and signature design that benefits from continuous reasoning. Choose **multi-agent collaborative execution** when an independent, bounded assignment improves quality, efficiency or verification. Account for review, integration and possible rework before delegating. Keep critical modules under hands-on lead ownership. Suitable supporting work includes ordinary UI components, auxiliary APIs, fixtures, tests and independent non-critical modules.
 
-Select capability directly for the problem. Inspect the runtime's supported model and effort arguments and supply them explicitly where supported. Disclose any unavailable combination or proposed change. When a suitable child is unavailable or its output is unreliable, use a deterministic tool, escalate directly to a suitable permitted configuration or take the work back. Use a different model family only with separate owner authorization.
+Select capability directly for the problem. The routing table and usual team sizes are defaults. Prefer the lower-cost approach only when it can reliably deliver the same quality. Inspect the runtime’s supported model and effort arguments and supply them explicitly for manual assignments. Disclose any unavailable combination or change of approach.
 
-| Child configuration | Suitable assignment |
+| Default child configuration | Suitable assignment |
 |---|---|
 | GPT-6.2 Astra Max | Difficult bounded engineering or algorithms, architecture investigations, difficult debugging and independent high-risk or security review. Use when Sol cannot reliably meet the gate. |
 | GPT-6.2 Sol Max | Complex but bounded supporting implementations, non-critical modules, refactoring and demanding test design. |
 | GPT-6.2 Sol High | Ordinary bounded features, repository and dependency investigation, routine reviews, regression and compatibility work, technical research. |
 | GPT-6.2 Sol Medium | Simple low-risk edits, documentation, log extraction and clearly specified mechanical work. Prefer a script for repeatable operations. |
 
-Choose the number of **concurrent children** by independence, risk, shared state and benefit. Use zero for simple or tightly coupled tasks, normally one or two for routine independent work, up to three for complex parallel work, and up to four for a justified large investigation, implementation or audit. More than four requires explicit owner authorization and runtime capacity. Apply the stricter client limit, including any slot occupied by the lead. Successive useful assignments have no cumulative cap.
+Choose the number of **concurrent children** by independence, risk, shared state and benefit. Typical counts are zero for simple or tightly coupled tasks, one or two for routine independent work, up to three for complex parallel work and up to four for large independent investigations, implementations or audits. Successive useful assignments have no cumulative cap.
+
+### When to escalate
+
+If using Sol, reducing reasoning effort or limiting the team would materially weaken a critical decision, implementation quality, test coverage or security, act before quality suffers. Identify the specific risk and choose a stronger child model, increase its reasoning effort, add an independent contributor or reviewer, or take the problem back to the lead. Pick the capability needed directly. Record the technical reason and the distinct outcome expected from the change. Avoid parallel assignments that would repeat the same reasoning without adding evidence.
+
+For exceptionally difficult work, a user-selected Astra Ultra lead may use its native multi-agent scheduling when the client exposes it. Verify the available controls and disclose any hidden assignments, efforts or counts as unknown. Use bounded manual delegation or direct execution when native scheduling is unavailable or its concurrency cannot be bounded within the authorized limit. All modes respect the runtime’s actual capacity, including any slot occupied by the lead. Obtain explicit owner confirmation **before** exceeding four concurrent children. An escalation does not change the user-selected lead model, effort or speed.
 
 Give each child a short packet specifying the objective and deliverable, relevant specs and ADRs, permitted files and resources, dependencies and interface contracts, business invariants and safety constraints, acceptance checks, and expected evidence and reporting format. Bound concurrent writes by file ownership in the existing checkout. The lead retains control of shared contracts, integration and branch operations. On resume, inspect existing assignments when supported. Reuse suitable agents, close completed assignments when supported, and avoid unnecessary recursive delegation, duplicate investigations and overlapping edits. Commission independent cross-validation when risk warrants it.
 
