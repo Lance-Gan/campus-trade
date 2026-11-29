@@ -38,6 +38,7 @@ def inspect(scope):
     assert services["edge"]["ports"][0]["published"] == str(port)
     assert services["db"]["environment"]["POSTGRES_DB"] == database
     assert services["objects"]["environment"]["S3_BUCKET"] == bucket
+    assert {"-s3.port.iceberg=0", "-s3.port.lance=0"} <= set(services["objects"]["command"])
     assert not {"CTNEXT_DB_BOOTSTRAP_PASSWORD", "CTNEXT_MIGRATION_PASSWORD"} & services["api"]["environment"].keys()
     return {database, bucket, str(port), *(v["name"] for v in cfg["volumes"].values()),
             *(v["name"] for v in cfg["networks"].values())}

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
-class PrivateMediaStorage {
+public class PrivateMediaStorage {
     private final String endpoint;
     private final String bucket;
     private final MinioClient client;
@@ -69,6 +69,15 @@ class PrivateMediaStorage {
         } finally {
             remove(key);
         }
+    }
+
+    public void requireAvailableBucket() {
+        try {
+            if (client.bucketExists(BucketExistsArgs.builder().bucket(bucket).build())) return;
+        } catch (Exception ex) {
+            throw unavailable();
+        }
+        throw unavailable();
     }
 
     void put(String key, byte[] bytes, String contentType) {

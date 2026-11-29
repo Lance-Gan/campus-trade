@@ -132,10 +132,10 @@ public class Offers {
         UUID trade = db.queryForObject("""
                 INSERT INTO trade(offer_id,listing_id,buyer_id,seller_id,state,deadline,snapshot)
                 SELECT o.id,l.id,o.buyer_id,o.seller_id,'RESERVED',
-                       clock_timestamp()+interval '24 hours',
+                       least(clock_timestamp()+interval '24 hours',l.available_until),
                        jsonb_build_object('title',l.title,'condition',l.condition,'defects',l.defects,
                            'scope',l.scope,'amountMinor',o.amount_minor,'currency',o.currency,
-                           'pickupZoneId',l.pickup_zone_id,'listingRevision',l.material_revision)
+                           'pickupZoneId',l.pickup_zone_id,'availableUntil',l.available_until,'listingRevision',l.material_revision)
                 FROM deal_offer o JOIN listing l ON l.id=o.listing_id WHERE o.id=? RETURNING id
                 """, UUID.class,offer);
         db.update("UPDATE listing SET reserved=true,revision=revision+1 WHERE id=?", listing);

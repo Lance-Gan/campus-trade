@@ -2,7 +2,7 @@
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 from threading import Barrier
@@ -41,7 +41,7 @@ def register(label, token):
     return client, reply["viewer"]["id"]
 
 
-def publish(seller, staff, title):
+def publish(seller, staff, title, available_until=None):
     item = seller.call("POST", "/studio/listings", {
         "title": title,
         "description": "A synthetic reading lamp used to check offer and reservation records.",
@@ -52,6 +52,7 @@ def publish(seller, staff, title):
         "scope": "public",
         "pickupZoneId": ZONE,
         "pickupPreference": "flexible",
+        "availableUntil": available_until,
     })
     owner = "/studio/listings/" + item["id"]
     photo = (ROOT / "deploy/next/fixtures/lamp.jpg").read_bytes()
@@ -143,7 +144,10 @@ def verify_claim(config, item, winner, buyer_id, seller_id, record):
     trade = state["trades"][0]
     assert (trade["id"], trade["offer"], trade["buyer"], trade["seller"], trade["state"]) == (
         winner["tradeId"], winner["id"], buyer_id, seller_id, "RESERVED")
-    assert trade["snapshot"] == {
+    snapshot = trade["snapshot"].copy()
+    pickup_by = epoch(snapshot.pop("availableUntil"))
+    assert pickup_by == epoch(item["availableUntil"]) == epoch(winner["reservationDeadline"])
+    assert snapshot == {
         "title": item["title"], "condition": item["condition"], "defects": item["defects"],
         "scope": "public", "amountMinor": winner["amountMinor"], "currency": "AUD",
         "pickupZoneId": ZONE, "listingRevision": item["materialRevision"],
@@ -223,7 +227,8 @@ def main():
     second, second_id = register("Second buyer", token)
     outsider, _ = register("Outsider", token)
 
-    item = publish(seller, staff, f"Exclusive claim fixture {token}")
+    pickup_by = (datetime.now(timezone.utc) + timedelta(minutes=20)).replace(microsecond=0).isoformat()
+    item = publish(seller, staff, f"Exclusive claim fixture {token}", pickup_by)
     live = guest.call("GET", f"/listings/{item['id']}")
     assert live["revision"] == item["revision"] and live["title"] == item["title"]
     propose_key = str(uuid4())
