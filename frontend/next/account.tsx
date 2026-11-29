@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, currentSessionGeneration, dateTime, explain, invalidateViewer, queryClient, replaceSession, safeReturn, useSession } from './api'
+import { api, confirmAuthentication, currentSessionGeneration, dateTime, explain, invalidateViewer, queryClient, replaceSession, safeReturn, useSession } from './api'
 import type { Community, Membership, Session } from './api'
 import { accessKey, titleCase } from './catalogue'
 import { Icon, Modal, PageIntro, SignInLink, Status } from './ui'
@@ -27,7 +27,7 @@ export function SignIn() {
     try {
       const epoch = currentSessionGeneration()
       const next = await api<Session>('/session/' + path, { method: 'POST', csrf: session.data?.csrfToken, body })
-      if (!await replaceSession(next, epoch)) return
+      if (!await confirmAuthentication(next, epoch)) return
       if (path === 'recover') {
         setFeedback('Password changed. All previous sessions were signed out.')
         navigate('/sign-in?returnTo=' + encodeURIComponent(destination), { replace: true })

@@ -151,6 +151,29 @@ export function invalidateViewer() {
   return revalidation
 }
 
+export async function invalidateViewerAfterCurrent() {
+  const previous = revalidation
+  if (previous) {
+    await queryClient.cancelQueries({ queryKey: sessionKey })
+    await previous
+  }
+  return invalidateViewer()
+}
+
+export async function confirmAuthentication(session: Session, expectedGeneration: number): Promise<boolean> {
+  if (await replaceSession(session, expectedGeneration)) return true
+  // The previous session's socket may close before the authentication response is delivered.
+  // Re-read the cookie-backed session before accepting a result from that older generation.
+  await revalidation
+  const verifiedGeneration = currentSessionGeneration()
+  const verified = await requestSession()
+  if (verified.viewer?.id !== session.viewer?.id) {
+    await invalidateViewer()
+    return false
+  }
+  return replaceSession(verified, verifiedGeneration)
+}
+
 export function fallbackError(status: number) {
   if (status === 400 || status === 422) return 'Check the supplied details and try again.'
   if (status === 401) return 'Sign in to continue.'

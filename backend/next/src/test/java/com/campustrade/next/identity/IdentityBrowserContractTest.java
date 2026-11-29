@@ -69,8 +69,34 @@ class IdentityBrowserContractTest {
             try (HttpClient replay = HttpClient.newHttpClient()) {
                 HttpRequest request = HttpRequest.newBuilder(uri("/session"))
                         .header("Cookie", oldCookies).GET().build();
-                JsonNode expired = body(replay.send(request, HttpResponse.BodyHandlers.ofString()), 200);
+                var afterLogout = replay.send(request, HttpResponse.BodyHandlers.ofString());
+                assertThat(afterLogout.headers().allValues("Set-Cookie")).noneMatch(
+                        header -> header.contains("CTNEXT_SESSION=") || header.contains("CTNEXT_CSRF="));
+                JsonNode expired = body(afterLogout, 200);
                 assertThat(expired.get("viewer").isNull()).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void incompleteBrowserCookiePairsStayAnonymousUntilFreshLogin() throws Exception {
+        try (Browser member = new Browser()) {
+            String email = UUID.randomUUID() + "@test.invalid";
+            String id = member.register(email);
+            for (boolean missing : new boolean[] {true, false}) {
+                var jar = member.cookies.getCookieStore();
+                var binding = jar.getCookies().stream().filter(c -> c.getName().equals("CTNEXT_CSRF")).findFirst().orElseThrow();
+                jar.remove(uri("/session"), binding);
+                if (!missing) {
+                    binding.setValue(IdentityToken.create());
+                    jar.add(uri("/session"), binding);
+                }
+                assertThat(member.getSession().get("viewer").isNull()).isTrue();
+                assertThat(member.get("/memberships").statusCode()).isEqualTo(401);
+                assertThat(member.write("/memberships/" + CAMPUS, "{}").statusCode()).isEqualTo(403);
+                member.assertSocketDenied(ORIGIN, 401);
+                var signedIn = member.writeSession("/session/login", "{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+                assertThat(signedIn.get("viewer").get("id").asString()).isEqualTo(id);
             }
         }
     }

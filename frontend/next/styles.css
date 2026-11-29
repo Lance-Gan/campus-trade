@@ -56,6 +56,7 @@ img { display: block; max-width: 100%; }
 .menu-toggle { flex: 0 0 auto; }
 .site-main { width: 100%; max-width: 1440px; padding: 20px var(--gutter) 48px; margin: 0 auto; flex-grow: 1; }
 .site-main:focus { outline: none; box-shadow: none; }
+.discovery-main { min-height: calc(100dvh - 58px); }
 .site-footer { background: #edf2ee; border-top: 1px solid var(--divider); color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 24px max(var(--gutter), calc((100% - 1350px) / 2)); align-items: center; justify-content: space-between; }
 .site-footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .site-footer nav a { min-height: 44px; display: inline-flex; align-items: center; }

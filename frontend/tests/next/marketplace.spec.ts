@@ -77,6 +77,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
     await filteredItem.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: firstTitle })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Back to listings' })).toHaveAttribute('href', '/?' + new URLSearchParams({ q: firstTitle }))
     await page.getByRole('link', { name: 'Preview Deal Room' }).click()
     await expect(page.getByRole('heading', { name: 'Deal Room preview' })).toBeVisible()
     await expect(page.getByText('Read-only demo', { exact: true })).toBeVisible()
@@ -296,8 +297,12 @@ test('membership issuance unlocks scoped listing and revocation removes it in an
     await expect(ordinary.getByRole('heading', { name: 'Your account' })).toBeVisible()
     const campusControl = ordinary.getByLabel('Choose a community')
     await campusControl.selectOption({ label: demoCampuses.Southbank })
+    const request = ordinary.waitForResponse((response) =>
+      response.url().includes('/api/v2/memberships/') && response.request().method() === 'POST')
     await ordinary.getByRole('button', { name: 'Request membership' }).click()
-    await expect(ordinary.getByText('Membership request submitted for review.')).toBeVisible()
+    expect((await request).ok()).toBeTruthy()
+    const membership = ordinary.getByRole('listitem').filter({ has: ordinary.getByText('Southbank Campus', { exact: true }) })
+    await expect(membership).toContainText('Requested')
     await ordinary.goto('/campus')
     await expect(ordinary.getByRole('heading', { name: 'Campus access requires an active affiliation' })).toBeVisible()
 
@@ -338,5 +343,115 @@ test('membership issuance unlocks scoped listing and revocation removes it in an
     expect((await ordinary.request.get(mediaPath!)).status()).toBe(404)
   } finally {
     await Promise.all([member.close(), staff.close()])
+  }
+})
+
+function gate<T>() {
+  let open!: (value: T) => void
+  const closed = new Promise<T>((resolve) => { open = resolve })
+  return { open, closed }
+}
+
+test('a late real Studio save is discarded after another tab switches identity', async ({ browser }) => {
+  const run = Date.now().toString(36)
+  const accountA = { alias: 'Synthetic Draft Owner ' + run, email: 'draft.owner.' + run + '@demo.invalid' }
+  const accountB = { alias: 'Synthetic Next Viewer ' + run, email: 'next.viewer.' + run + '@demo.invalid' }
+  const password = 'local-playwright-only-91!'
+  const initialTitle = 'Original private draft ' + run
+  const delayedTitle = 'Private late-save marker ' + run
+  const setup = await browser.newContext({ baseURL: testOrigin })
+  const tabs = await browser.newContext({ baseURL: testOrigin })
+  const forwarded = gate<number>()
+  const release = gate<void>()
+
+  async function register(page: Page, account: typeof accountA) {
+    await page.goto('/sign-in?mode=register&returnTo=%2Fstudio')
+    await page.getByLabel('Display name').fill(account.alias)
+    await page.getByLabel('Email').fill(account.email)
+    await page.getByLabel('Password').fill(password)
+    const registration = page.waitForResponse((response) =>
+      response.url() === testOrigin + '/api/v2/session/register' && response.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Create account' }).click()
+    const issued = await registration
+    expect(issued.ok(), 'Synthetic account registration returned HTTP ' + issued.status()).toBeTruthy()
+    await expect(page.getByRole('link', { name: account.alias, exact: true })).toBeVisible()
+    await expect(page).toHaveURL(testOrigin + '/studio')
+  }
+
+  try {
+    await register(await setup.newPage(), accountB)
+    const editing = await tabs.newPage()
+    await register(editing, accountA)
+    await editing.getByRole('button', { name: 'Create listing' }).click()
+    await expect(editing).toHaveURL(/\/studio\/[0-9a-f-]+$/)
+    const draftRoute = new URL(editing.url()).pathname
+    const listingId = draftRoute.split('/').at(-1)
+    const endpoint = '/api/v2/studio/listings/' + listingId
+    await editing.getByRole('button', { name: 'Item details' }).click()
+    await editing.getByLabel('Item title').fill(initialTitle)
+    await expect(editing.getByText('Draft saved', { exact: true })).toBeVisible()
+
+    await editing.route(testOrigin + endpoint, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue()
+      const response = await route.fetch({ maxRetries: 0 })
+      forwarded.open(response.status())
+      await release.closed
+      await route.fulfill({ response })
+    })
+    await editing.getByLabel('Item title').fill(delayedTitle)
+    await expect.poll(async () => forwarded.closed).toBe(200)
+    const ownerRead = await editing.request.get(endpoint)
+    expect(ownerRead.ok()).toBeTruthy()
+    expect(await ownerRead.json()).toMatchObject({ id: listingId, title: delayedTitle })
+
+    const changing = await tabs.newPage()
+    await changing.goto('/sign-in?returnTo=%2Fstudio')
+    await changing.getByLabel('Email').fill(accountB.email)
+    await changing.getByLabel('Password').fill(password)
+    const login = changing.waitForResponse((response) =>
+      response.url() === testOrigin + '/api/v2/session/login' && response.request().method() === 'POST')
+    await changing.getByRole('button', { name: 'Sign in', exact: true }).click()
+    const issued = await login
+    expect(issued.status()).toBe(200)
+    expect((await issued.json()).viewer?.displayName).toBe(accountB.alias)
+    const effective = await changing.request.get('/api/v2/session')
+    expect(effective.status()).toBe(200)
+    expect((await effective.json()).viewer?.displayName).toBe(accountB.alias)
+    await expect(changing.getByRole('link', { name: accountB.alias, exact: true })).toBeVisible()
+    await editing.bringToFront()
+    await expect(editing.getByRole('link', { name: accountB.alias, exact: true })).toBeVisible()
+    await expect(editing.getByRole('heading', { name: 'Listing draft unavailable' })).toBeVisible()
+    expect((await editing.request.get(endpoint)).status()).toBe(404)
+
+    await editing.evaluate((markers) => {
+      const main = document.getElementById('main')
+      if (!main) throw new Error('Expected a marketplace main landmark')
+      const inspect = () => {
+        const inputs = [...main.querySelectorAll('input, textarea')]
+        const leaked = markers.some((marker) => main.textContent?.includes(marker) || inputs.some((input) => (input as HTMLInputElement).value.includes(marker)))
+        if (leaked) {
+          main.dataset.lateDraftVisible = 'true'
+        }
+      }
+      new MutationObserver(inspect).observe(main, { childList: true, characterData: true, subtree: true })
+      inspect()
+    }, [initialTitle, delayedTitle])
+    const delivered = editing.waitForResponse((response) => response.url() === testOrigin + endpoint && response.request().method() === 'PATCH')
+    release.open()
+    expect((await delivered).status()).toBe(200)
+    await editing.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(editing.getByRole('heading', { name: 'Listing draft unavailable' })).toBeVisible()
+    await expect(editing.locator('main')).not.toHaveAttribute('data-late-draft-visible', 'true')
+
+    await editing.getByRole('link', { name: 'Back to Listing Studio' }).click()
+    await expect(editing.getByRole('heading', { name: 'No listings yet' })).toBeVisible()
+    await editing.goBack()
+    await expect(editing).toHaveURL(testOrigin + draftRoute)
+    await expect(editing.getByRole('heading', { name: 'Listing draft unavailable' })).toBeVisible()
+    await expect(editing.getByRole('textbox', { name: 'Item title' })).toHaveCount(0)
+    await expect(editing.locator('main')).not.toHaveAttribute('data-late-draft-visible', 'true')
+  } finally {
+    release.open()
+    await Promise.allSettled([setup.close(), tabs.close()])
   }
 })

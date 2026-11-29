@@ -20,6 +20,7 @@ class BrowserSessions {
     private static final String PRINCIPAL = BrowserSessions.class.getName() + ".principal";
     private static final String SESSION = "CTNEXT_SESSION";
     private static final String CSRF = "CTNEXT_CSRF";
+    private static final String GUEST_CSRF = "CTNEXT_GUEST_CSRF";
     private static final String ACTIVE_ROLE = """
             (a.principal_kind <> 'staff' OR EXISTS (
                 SELECT FROM staff_grant g
@@ -60,7 +61,9 @@ class BrowserSessions {
 
     Principal fromCookie(HttpServletRequest request, boolean touch) {
         String token = sessionToken(request);
-        return IdentityToken.valid(token) ? lookup(IdentityToken.digest(token), touch) : null;
+        String csrf = csrfToken(request);
+        if (!IdentityToken.valid(token) || !IdentityToken.valid(csrf)) return null;
+        return lookup(IdentityToken.digest(token), touch, IdentityToken.digest(csrf));
     }
 
     void lockForRotation(UUID next, Principal previous) {
@@ -75,11 +78,15 @@ class BrowserSessions {
     }
 
     Principal lookup(byte[] hash, boolean touch) {
+        return lookup(hash, touch, null);
+    }
+
+    private Principal lookup(byte[] hash, boolean touch, byte[] csrfHash) {
         Principal principal = jdbc.sql("""
                 SELECT s.account_id, s.csrf_hash,
                        s.last_seen_at < statement_timestamp() - INTERVAL '1 minute' AS needs_touch
-                """ + ACTIVE_SESSION)
-                .param("hash", hash).param("demo", settings.demo)
+                """ + ACTIVE_SESSION + " AND (CAST(:csrf AS bytea) IS NULL OR s.csrf_hash=:csrf)")
+                .param("hash", hash).param("demo", settings.demo).param("csrf", csrfHash)
                 .query((rs, row) -> new Principal(rs.getObject("account_id", UUID.class), hash,
                         rs.getBytes("csrf_hash"), rs.getBoolean("needs_touch")))
                 .optional().orElse(null);
@@ -153,30 +160,36 @@ class BrowserSessions {
         if (principal != null && validCsrf(csrf, principal.csrfHash())) {
             return csrf;
         }
-        if (principal == null && sessionToken(request) == null && IdentityToken.valid(csrf)) {
-            return csrf;
-        }
-        return clear(response);
+        // A delayed guest or revoked-session GET must never replace authenticated cookies from a newer login.
+        String guest = cookie(request, GUEST_CSRF);
+        return IdentityToken.valid(guest) ? guest : newGuestCsrf(response);
     }
 
     String clear(HttpServletResponse response) {
-        String csrf = IdentityToken.create();
         cookie(response, SESSION, "", Duration.ZERO);
-        cookie(response, CSRF, csrf, null);
+        cookie(response, CSRF, "", Duration.ZERO);
+        return newGuestCsrf(response);
+    }
+
+    private String newGuestCsrf(HttpServletResponse response) {
+        String csrf = IdentityToken.create();
+        cookie(response, GUEST_CSRF, csrf, null);
         return csrf;
     }
 
     boolean allowsWrite(HttpServletRequest request) {
         String submitted = request.getHeader("X-CSRF-Token");
         String csrf = csrfToken(request);
-        if (!IdentityToken.valid(csrf) || !validCsrf(submitted, IdentityToken.digest(csrf))) {
-            return false;
-        }
         Principal principal = principal(request);
-        if (principal == null) {
-            return sessionToken(request) == null;
+        if (principal != null) {
+            return validCsrf(csrf, principal.csrfHash()) && validCsrf(submitted, principal.csrfHash());
         }
-        return validCsrf(submitted, principal.csrfHash());
+        String guest = cookie(request, GUEST_CSRF);
+        if (!IdentityToken.valid(guest) || !validCsrf(submitted, IdentityToken.digest(guest))) return false;
+        if (sessionToken(request) == null) return true;
+        String path = request.getServletPath();
+        return List.of("/session/register","/session/login","/session/demo","/session/recover").stream()
+                .anyMatch(action -> path.equals(IdentitySettings.API + action));
     }
 
     private static boolean validCsrf(String submitted, byte[] hash) {

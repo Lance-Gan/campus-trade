@@ -7,6 +7,7 @@ import type { Offer } from './api'
 import { accessKey, listingHref, pickZone, titleCase } from './catalogue'
 import type { Listing } from './catalogue'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status, Unavailable } from './ui'
+import { confirmBrowseDeparture } from './navigation'
 
 function useListing(id: string, demo: boolean) {
   const { data } = useSession()
@@ -35,6 +36,8 @@ export function ListingDetail() {
   const listed = resource.data
   const autoOffer = params.get('action') === 'offer'
   const back = (location.state as { from?: string } | null)?.from ?? (demo ? '/campus' : '/')
+
+  useEffect(() => { confirmBrowseDeparture(id) }, [id])
 
   useEffect(() => {
     if (!viewer || !listed || demo || viewed.current === viewer.id + id) return

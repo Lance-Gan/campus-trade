@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { api, currentSessionGeneration, explain, invalidateViewer, replaceSession, suspendViewer, useSession } from './api'
+import { api, currentSessionGeneration, explain, invalidateViewer, invalidateViewerAfterCurrent, replaceSession, suspendViewer, useSession } from './api'
 import type { Session } from './api'
 import { Discovery } from './discovery'
 import { accessKey } from './catalogue'
@@ -39,6 +39,8 @@ export function App() {
   const previousAuthority = useRef(authority)
   const recheckTimer = useRef<number | undefined>(undefined)
   const reconnectAttempt = useRef(0)
+  const accessCheck = useRef(0)
+  const accessPending = useRef(false)
   const [covered, setCovered] = useState(false)
 
   useEffect(() => {
@@ -73,16 +75,24 @@ export function App() {
 
   useEffect(() => {
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('campustrade-session')
+    let peerChanged = false
     const suspend = () => {
-      if (!recentViewer.current) return
+      if (!recentViewer.current && !peerChanged && !accessPending.current) return
+      accessPending.current = true
+      accessCheck.current++
       document.body.dataset.accessCover = 'true'
       setCovered(true)
       void suspendViewer()
     }
     const recheck = () => {
-      if (!recentViewer.current || document.visibilityState === 'hidden' || !navigator.onLine) return
+      if ((!recentViewer.current && !peerChanged && !accessPending.current) || document.visibilityState === 'hidden' || !navigator.onLine) return
       suspend()
-      void invalidateViewer().finally(() => {
+      const check = accessCheck.current
+      const request = peerChanged ? invalidateViewerAfterCurrent() : invalidateViewer()
+      peerChanged = false
+      accessPending.current = false
+      void request.finally(() => {
+        if (accessCheck.current !== check) return
         delete document.body.dataset.accessCover
         setCovered(false)
       })
@@ -97,7 +107,10 @@ export function App() {
     const forgetCover = () => {
       if (recheckTimer.current !== undefined) window.clearTimeout(recheckTimer.current)
     }
-    if (channel) channel.onmessage = recheck
+    if (channel) channel.onmessage = () => {
+      peerChanged = true
+      recheck()
+    }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('offline', suspend)
     window.addEventListener('online', recheck)
@@ -123,13 +136,18 @@ export function App() {
     socket.onopen = () => { reconnectAttempt.current = 0 }
     socket.onclose = (event) => {
       if (inactive) return
+      const check = ++accessCheck.current
+      accessPending.current = true
       document.body.dataset.accessCover = 'true'
       setCovered(true)
       void suspendViewer()
       if (document.visibilityState === 'hidden' || !navigator.onLine) return
       const delay = event.code === 1008 ? 0 : Math.min(5000, 300 * 2 ** reconnectAttempt.current++)
       recheckTimer.current = window.setTimeout(() => {
+        if (accessCheck.current !== check) return
+        accessPending.current = false
         void invalidateViewer().finally(() => {
+          if (accessCheck.current !== check) return
           delete document.body.dataset.accessCover
           setCovered(false)
         })
@@ -170,7 +188,7 @@ export function App() {
         </nav>
       </div>
     </header>
-    <main id="main" className="site-main" tabIndex={-1} ref={content}>
+    <main id="main" className={['/', '/campus', '/nearby'].includes(location.pathname) ? 'site-main discovery-main' : 'site-main'} tabIndex={-1} ref={content}>
       {error && <Status tone="danger">{error}</Status>}
       {covered || sessionQuery.isPending || session?.revalidating ? <section className="empty-panel"><h1>{sessionQuery.isPending && !covered ? 'Opening CampusTrade' : 'Refreshing access'}</h1>{sessionQuery.isError ? <><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void invalidateViewer().finally(() => { delete document.body.dataset.accessCover; setCovered(false) })}>Retry access check</button></> : <p role="status">Checking your session and marketplace access.</p>}</section> : sessionQuery.isError ? <section className="empty-panel"><h1>CampusTrade is unavailable</h1><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void sessionQuery.refetch()}>Try again</button></section> : <div data-protected-content><Suspense fallback={<Status>Loading page</Status>}><Routes>
         <Route path="/" element={<Discovery key="explore" scope="explore" />} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, MouseEvent } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { amountToMinor, api, explain, price, queryClient, useSession } from './api'
@@ -7,7 +7,7 @@ import type { Community } from './api'
 import { accessKey, australianTime, filterKeys, getOptions, listingHref, optionsKey, pickZone, pickupInput, scopePath, searchSnapshot, titleCase } from './catalogue'
 import type { BrowseResult, CatalogOptions, Listing, Scope } from './catalogue'
 import { Icon, Modal, Photo, SignInLink, Status } from './ui'
-import { rememberBrowsePosition, restoreBrowsePosition } from './navigation'
+import { pendingBrowseReturn, rememberBrowsePosition, restoreBrowsePosition } from './navigation'
 
 const scopes = [
   { id: 'explore', label: 'Explore', icon: 'explore' },
@@ -15,7 +15,7 @@ const scopes = [
   { id: 'campus', label: 'My Campus', icon: 'school' },
 ] as const
 
-export function ListingCard({ listing, demo = false, eager = false, onOpen }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: () => void }) {
+export function ListingCard({ listing, demo = false, eager = false, onOpen }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string) => void }) {
   const session = useSession()
   const location = useLocation()
   const navigate = useNavigate()
@@ -27,6 +27,16 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen }: { 
   const state = { from: location.pathname + location.search }
   const viewer = session.data?.viewer
   const id = 'card-' + listing.id
+
+  function openListing(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    // Browser history can advance to a filtered URL while React still shows the previous result card.
+    const from = window.location.pathname + window.location.search
+    onOpen?.(from)
+    if (from === state.from) return
+    event.preventDefault()
+    navigate(link, { state: { from } })
+  }
 
   async function toggleFavorite() {
     if (!viewer) {
@@ -45,12 +55,12 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen }: { 
 
   return <article className="listing-card" aria-labelledby={id}>
     <div className="card-image">
-      <Link to={link} state={state} tabIndex={-1} aria-hidden="true" onClick={onOpen}><Photo src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} alt="" eager={eager} /></Link>
+      <Link to={link} state={state} tabIndex={-1} aria-hidden="true" onClick={openListing}><Photo src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} alt="" eager={eager} /></Link>
       <span className="condition-label">{titleCase(listing.condition)}</span>
       {!demo && viewer?.id !== listing.seller.id && (!viewer || listing.allowedActions.includes('favorite')) && <button type="button" className="icon-button card-save" aria-label={(favorite ? 'Remove saved listing ' : 'Save listing ') + listing.title} aria-pressed={favorite} disabled={pending} onClick={toggleFavorite}><Icon name={favorite ? 'filledHeart' : 'heart'} /></button>}
     </div>
     <div className="card-body">
-      <div className="card-title-row"><h3 id={id}><Link to={link} state={state} onClick={onOpen}>{listing.title}</Link></h3><strong>{price(listing.priceMinor, listing.currency)}</strong></div>
+      <div className="card-title-row"><h3 id={id}><Link to={link} state={state} onClick={openListing}>{listing.title}</Link></h3><strong>{price(listing.priceMinor, listing.currency)}</strong></div>
       <p className="card-meta"><Icon name="pin" /> {pickZone(listing.pickupZone)}</p>
       <p className="card-evidence"><Icon name={listing.seller.evidenceCount ? 'check' : 'account'} /> {listing.seller.evidenceCount ? listing.seller.evidenceCount + ' verified ' + (listing.seller.evidenceCount === 1 ? 'trade' : 'trades') : 'New member · 0 verified trades'}</p>
       {demo && <span className="demo-tag">Demo campus</span>}
@@ -100,9 +110,10 @@ export function Discovery({ scope }: { scope: Scope }) {
   const loaded = listingQuery.isSuccess
   const route = location.pathname + location.search
   useEffect(() => {
-    if (!loaded) return
-    const restore = window.setTimeout(() => restoreBrowsePosition(route), 80)
-    return () => window.clearTimeout(restore)
+    const saved = loaded ? pendingBrowseReturn(route) : null
+    if (!saved) return
+    const frame = requestAnimationFrame(() => restoreBrowsePosition(saved))
+    return () => cancelAnimationFrame(frame)
   }, [loaded, route, location.key])
 
   function change(values: Record<string, string>, clear = false) {
@@ -147,9 +158,9 @@ export function Discovery({ scope }: { scope: Scope }) {
       </form>
       <button type="button" className="button filter-trigger" onClick={() => setFilterOpen(true)}><Icon name="filter" />Filters{activeFilters > 0 ? ' (' + activeFilters + ')' : ''}</button>
     </section>
-    {scope !== 'campus' && options.data?.categories.length ? <nav className="category-strip" aria-label="Listing categories">
+    {scope !== 'campus' ? <nav className="category-strip" aria-label="Listing categories">
       <button type="button" aria-pressed={!params.has('category')} onClick={() => change({ category: '' })}>All items</button>
-      {options.data.categories.map(({ id, name }) => <button type="button" aria-pressed={params.get('category') === id} onClick={() => change({ category: params.get('category') === id ? '' : id })} key={id}>{name}</button>)}
+      {options.data?.categories.map(({ id, name }) => <button type="button" aria-pressed={params.get('category') === id} onClick={() => change({ category: params.get('category') === id ? '' : id })} key={id}>{name}</button>)}
     </nav> : null}
     <section className="listings-section" aria-labelledby="listing-heading" aria-busy={listingQuery.isPending && listingQuery.isFetching}>
       <div className="section-title">
@@ -175,7 +186,7 @@ export function Discovery({ scope }: { scope: Scope }) {
       {listingQuery.isFetching && !rows.length && <div className="card-grid" aria-hidden="true">{[1, 2, 3, 4].map((item) => <div className="skeleton-card" key={item} />)}</div>}
       {listingQuery.isSuccess && !rows.length && <div className="empty-panel"><Icon name="search" size="medium" /><h3>No listings match these filters</h3><p>Try another category, pickup area or price range.</p><div className="button-row"><button className="button" onClick={() => change({}, true)}>Clear filters</button>{scope !== 'explore' && <Link className="button" to="/">Browse Explore</Link>}</div></div>}
       <div className="card-grid">
-        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} onOpen={() => rememberBrowsePosition(route, listing.id)} />)}
+        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} onOpen={(from) => rememberBrowsePosition(from, listing.id)} />)}
       </div>
       {(listingQuery.data?.nextCursor || params.has('cursor')) && <nav className="pagination" aria-label="Listing pages">
         {params.has('cursor') && <button type="button" className="button" onClick={() => change({})}><Icon name="previous" />First page</button>}
