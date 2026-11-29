@@ -38,7 +38,8 @@ class CatalogSearchPlanTest {
             var process = new ProcessBuilder("docker","exec","-i","ctnext-test-db-1","psql","-XAtq",
                     "-v","ON_ERROR_STOP=1","-U","ctnext_test_app","-d","ctnext_test").redirectErrorStream(true).start();
             try (var input = process.getOutputStream()) {
-                input.write(("EXPLAIN (ANALYZE,BUFFERS) " + statement + ";").getBytes(StandardCharsets.UTF_8));
+                input.write(("SET pg_trgm.word_similarity_threshold = 0.50; EXPLAIN (ANALYZE,BUFFERS) "
+                        + statement + ";").getBytes(StandardCharsets.UTF_8));
             }
             String plan = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(process.waitFor()).as(plan).isZero();

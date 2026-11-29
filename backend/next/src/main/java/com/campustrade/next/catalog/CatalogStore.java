@@ -41,9 +41,6 @@ class CatalogStore {
     static final String PUBLIC_ACCESS = "catalog_listing_visible(l, CAST(:viewer AS uuid), :demo)";
     static final String OWNER_ACCESS = "l.owner_id = CAST(:viewer AS uuid) AND a.active";
     static final String REVIEW_ACCESS = "catalog_assigned_reviewer(l, CAST(:viewer AS uuid))";
-    static final String DISCOVERABLE = """
-            l.editorial = 'approved' AND l.availability = 'listed' AND NOT l.reserved AND NOT l.sold
-            """;
     static final String TEXT_MATCH = """
             ({query} = '' OR ({isbn} <> '' AND l.search_isbn = {isbn})
                OR l.search_vector @@ websearch_to_tsquery('simple', {query})
@@ -51,9 +48,9 @@ class CatalogStore {
                OR (length({query}) < 3 AND strpos(l.search_title, {query}) > 0))
             """;
     private static final String SEARCH_CLAUSES = """
-            AND (CASE :scope
+            (CASE :scope
                 WHEN 'campus' THEN l.community_id = CAST(:community AS uuid) AND (
-                    catalog_active_member(CAST(:viewer AS uuid), l.community_id)
+                    (SELECT catalog_active_member(CAST(:viewer AS uuid), CAST(:community AS uuid)))
                     OR (CAST(:viewer AS uuid) IS NULL AND :demo AND l.demo AND l.preview_revision = l.material_revision
                         AND EXISTS (SELECT 1 FROM community c WHERE c.id = l.community_id AND c.demo)))
                 WHEN 'nearby' THEN l.scope = 'public' AND l.pickup_zone_id IS NOT NULL
@@ -70,10 +67,12 @@ class CatalogStore {
             CASE :sort
                 WHEN 'price-asc' THEN -l.price_minor
                 WHEN 'price-desc' THEN l.price_minor
-                WHEN 'relevance' THEN CAST(round(1000.0 * ts_rank_cd(l.search_vector, websearch_to_tsquery('simple', :query))) AS bigint)
+                WHEN 'relevance' THEN CASE WHEN :query = '' THEN 0 ELSE
+                    CAST(round(1000.0 * ts_rank_cd(l.search_vector, websearch_to_tsquery('simple', :query))) AS bigint)
                     + CAST(round(100.0 * word_similarity(:query, l.search_title)) AS bigint)
                     + CASE WHEN l.search_title = :query THEN 2000 ELSE 0 END
                     + CASE WHEN :isbn <> '' AND l.search_isbn = :isbn THEN 10000 ELSE 0 END
+                    END
                 ELSE 0 END
             """;
     private static final String FACET_QUERIES = """
@@ -89,10 +88,11 @@ class CatalogStore {
                 SELECT l.id, l.category_id, l.condition, l.pickup_zone_id, l.material_revision, l.published_at,
             """ + SCORE + """
                    AS sort_score
-                FROM listing l LEFT JOIN pickup_zone z ON z.id = l.pickup_zone_id
+                FROM catalog_visible_listings(CAST(:viewer AS uuid), :demo) l
+                LEFT JOIN pickup_zone z ON z.id = l.pickup_zone_id
                 LEFT JOIN pickup_zone origin ON origin.id = CAST(:zone AS uuid)
                 WHERE
-            """ + DISCOVERABLE + " AND " + PUBLIC_ACCESS + "\n" + SEARCH_CLAUSES + """
+            """ + SEARCH_CLAUSES + """
             ), stats AS (
                 SELECT count(*) AS total,
                     COALESCE(bit_xor(hashtextextended(id::text || '/' || material_revision::text, 0)), 0) AS fingerprint,

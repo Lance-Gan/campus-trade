@@ -132,7 +132,7 @@ public class Offers {
         UUID trade = db.queryForObject("""
                 INSERT INTO trade(offer_id,listing_id,buyer_id,seller_id,state,deadline,snapshot)
                 SELECT o.id,l.id,o.buyer_id,o.seller_id,'RESERVED',
-                       least(clock_timestamp()+interval '24 hours',l.available_until),
+                       clock_timestamp()+interval '24 hours',
                        jsonb_build_object('title',l.title,'condition',l.condition,'defects',l.defects,
                            'scope',l.scope,'amountMinor',o.amount_minor,'currency',o.currency,
                            'pickupZoneId',l.pickup_zone_id,'listingRevision',l.material_revision)
