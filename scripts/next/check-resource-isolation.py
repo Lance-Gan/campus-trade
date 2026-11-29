@@ -1,47 +1,48 @@
-"""Render both Next resource sets with dummy settings, without contacting a daemon."""
+"""Render development and test without credentials, a daemon or existing environment files."""
+from pathlib import Path
 import json
 import os
-from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPOSE = ROOT / "deploy/next/compose.yaml"
 
 
 def inspect(scope):
     project = f"ctnext-{scope}"
     database = f"ctnext_{scope}"
     bucket = f"{project}-media"
-    env = {
-        "PATH": os.environ["PATH"], "HOME": os.environ["HOME"],
-        "CTNEXT_DATABASE": database, "CTNEXT_BUCKET": bucket,
-        "CTNEXT_DB_BOOTSTRAP_PASSWORD": "config-validation-only",
-        "CTNEXT_S3_ACCESS_KEY": "config-validation-only",
-        "CTNEXT_S3_SECRET_KEY": "config-validation-only",
-    }
-    result = subprocess.run(["docker", "compose", "--env-file", os.devnull, "-p", project,
-                             "-f", str(COMPOSE), "config", "--format", "json"],
-                            env=env, check=True, text=True, capture_output=True)
-    manifest = json.loads(result.stdout)
-    assert manifest["name"] == project
-    assert set(manifest["services"]) == {"db", "objects"}
-    assert manifest["services"]["db"]["environment"]["POSTGRES_DB"] == database
-    assert manifest["services"]["objects"]["environment"]["S3_BUCKET"] == bucket
-    assert manifest["networks"]["default"]["internal"] is True
-    assert manifest["networks"]["default"]["name"] == f"{project}_default"
-    assert set(manifest["volumes"]) == {"db", "objects"}
-    for name, volume in manifest["volumes"].items():
-        assert volume["name"] == f"{project}_{name}" and not volume.get("external")
-    for name, service in manifest["services"].items():
-        assert not any(service.get(key) for key in ("ports", "container_name", "network_mode"))
-        assert set(service["networks"]) == {"default"}
-        assert len(service["volumes"]) == 1
-        mount = service["volumes"][0]
-        assert mount["type"] == "volume" and mount["source"] == name
-    return {database, bucket, manifest["networks"]["default"]["name"],
-            *(volume["name"] for volume in manifest["volumes"].values())}
+    port = 15173 if scope == "dev" else 25173
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "CTNEXT_SCOPE": scope,
+           "CTNEXT_DATABASE": database, "CTNEXT_BUCKET": bucket, "CTNEXT_EDGE_PORT": str(port),
+           "CTNEXT_ORIGIN": f"http://127.0.0.1:{port}"}
+    for key in ("DB_BOOTSTRAP_PASSWORD", "MIGRATION_PASSWORD", "APP_PASSWORD", "S3_ACCESS_KEY", "S3_SECRET_KEY"):
+        env["CTNEXT_" + key] = "render-only"
+    result = subprocess.check_output(["docker", "compose", "--env-file", os.devnull, "-p", project,
+                                      "-f", str(ROOT / "deploy/next/compose.yaml"), "config", "--format", "json"],
+                                     env=env, text=True)
+    cfg = json.loads(result)
+    services = cfg["services"]
+    assert set(services) == {"api", "edge", "db", "objects", "migrate"}
+    assert cfg["name"] == project and cfg["networks"]["default"]["internal"]
+    assert set(cfg["volumes"]) == {"db", "objects"}
+    for name in ("db", "objects"):
+        assert cfg["volumes"][name]["name"] == f"{project}_{name}" and not cfg["volumes"][name].get("external")
+        mounts = services[name]["volumes"]
+        assert len(mounts) == 1 and mounts[0]["type"] == "volume" and mounts[0]["source"] == name
+    for name, service in services.items():
+        assert "container_name" not in service and not service.get("network_mode")
+        assert not any(mount["type"] == "bind" for mount in service.get("volumes", []))
+        if name != "edge":
+            assert not service.get("ports") and set(service["networks"]) == {"default"}
+    assert services["edge"]["ports"][0]["host_ip"] == "127.0.0.1"
+    assert services["edge"]["ports"][0]["published"] == str(port)
+    assert services["db"]["environment"]["POSTGRES_DB"] == database
+    assert services["objects"]["environment"]["S3_BUCKET"] == bucket
+    assert not {"CTNEXT_DB_BOOTSTRAP_PASSWORD", "CTNEXT_MIGRATION_PASSWORD"} & services["api"]["environment"].keys()
+    return {database, bucket, str(port), *(v["name"] for v in cfg["volumes"].values()),
+            *(v["name"] for v in cfg["networks"].values())}
 
 
 if __name__ == "__main__":
     assert inspect("dev").isdisjoint(inspect("test"))
-    print("Two disjoint namespaces, private networks, dedicated DB/buckets, no host ports or bind mounts.")
+    print("Independent DB users, buckets, named resources and loopback edges. Internal services stay private.")
