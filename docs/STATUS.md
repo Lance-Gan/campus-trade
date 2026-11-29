@@ -1,13 +1,19 @@
-# Milestone status
+# CampusTrade Next milestone status
 
-Baseline v1.0.0 at fde37b9a4f0edef1999410f43368a8180f1524e2. Session dated 2026-11-29. Current scope T00–T03. The owner briefs and .Rhistory remain local untracked inputs.
+2026-11-29. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. No legacy application source or runtime data was changed by the milestone.
 
-| Task | State | Evidence |
+| Task | State | Acceptance evidence |
 |---|---|---|
-| T00 | VERIFIED | NEXT_WORKFLOW, TOOLING, evidence/BASELINE; branch/daemon verified, isolated test resources exercised. |
-| T01 | VERIFIED | LEGACY_AUDIT and evidence/BASELINE: source and schema mapping, cancellation discrepancy, fresh isolated tests and visual baseline. |
-| T02 | VERIFIED | COMPETITOR_UI_RESEARCH and TECHNOLOGY_RESEARCH: campus/marketplace/operations comparisons, licensed upstream candidates, weighted decision and explicit spike criteria. |
-| T03 | IN_PROGRESS | Decision contracts and independent review pending. |
-| T04–T15 | NOT_STARTED | See tasks/REGISTER.md. |
+| T00 | VERIFIED | [Workflow and namespaces](NEXT_WORKFLOW.md), [capabilities](TOOLING.md), [resource checks](evidence/DECISION_CHECKS.md). One checkout, explicit namespaces, disposable tests, separate ports/objects, native capabilities exercised. |
+| T01 | VERIFIED | [Parity and schema audit](LEGACY_AUDIT.md), [commands, test counts and fresh screenshots](evidence/BASELINE.md). Actual cancellation and history differences documented. |
+| T02 | VERIFIED | [Competitor, campus and operations evidence](COMPETITOR_UI_RESEARCH.md), [technology, license and weighted alternatives](TECHNOLOGY_RESEARCH.md). Unobservable user flows and dependency closure clearly scoped. |
+| T03 | VERIFIED | [Product](PRODUCT_SPEC.md), [access](COMMUNITY_ACCESS_SPEC.md), [trade/API/events](TRADE_CONTRACT.md), [trust](TRUST_ENGINE_SPEC.md), [design system](DESIGN_SYSTEM.md), [architecture and schema](adr/0001-marketplace-architecture.md), [threats](THREAT_MODEL.md), [migration/rollback](MIGRATION_PLAN.md), [tests](TEST_PLAN.md), [spikes and independent review](evidence/DECISION_CHECKS.md). |
+| T04–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). Next authorized implementation gate would be T04 guest discovery → permitted listing → authenticated offer → exclusive reservation. |
 
-Last verified source commit: fde37b9. No implementation rollout. See evidence/BASELINE.md for commands, limits, Node 26 teardown failure and working rerun. Lead settings unchanged and unobservable. Selected Sol High for code audit, marketplace UX and OSS research. GitHub identity and branch status verified by ls-remote and gh api; initial server had main only.
+## Checkpoints and limitations
+
+Baseline verified at `fde37b9`. Local evidence checkpoint `446abf2` captured the baseline and workflow. Commit `91e211f` verified T01/T02. The T03 specification/evidence checkpoint contains this document; resolve its exact SHA with `git log -1 --format=%H -- docs/evidence/DECISION_CHECKS.md`. Initial remote check returned the public Lance-Gan/campus-trade repository with main only. GitHub Actions checks the legacy application on branch push; the Next runtime checks above run locally. Branch status is available in [GitHub Actions](https://github.com/Lance-Gan/campus-trade/actions/workflows/ci.yml?query=branch%3Aredesign%2Fcampustrade-next).
+
+The lead kept the client-selected configuration unchanged; effective main model, effort, speed and plan usage were not independently exposed. Three requested GPT-6.2 Sol High workers handled legacy audit/migration, product research/design, and OSS research. One GPT-6.2 Astra Max provided independent high-risk design review after a slot became free. No permanent agent settings or integrations were added.
+
+The legacy fixture on Node 26 required the jsdom-compatible storage flag for 64 unit tests. Playwright's five legacy browser checks mock public APIs. A public product browser navigation was unavailable; official evidence and resulting hypotheses are marked in the research. The new DB and object-store spikes prove infrastructure primitives. Production deployment, real-user demand, score calibration, end-to-end implementation, migration and restore success are outside this verified design milestone.
