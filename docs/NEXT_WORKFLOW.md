@@ -1,8 +1,20 @@
 # CampusTrade Next working agreement
 
-Work in the existing checkout on `redesign/campustrade-next`. The owner's in-place instruction supersedes the separate-worktree paragraph in the locally supplied v3 mission. The historical baseline is tag `v1.0.0` at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Preserve the original working files, history, existing services and owner-supplied briefs. The mission and historical handoff are local inputs at `docs/CAMPUS_NEXT_MISSION.md` and `docs/PROJECT_CONTEXT.md`. Keep personal material out of branch pushes.
+Work in the existing checkout on `redesign/campustrade-next`. The historical baseline is tag `v1.0.0` at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Preserve the original working files, history, existing services and owner-supplied briefs. The mission and historical handoff are local inputs at `docs/CAMPUS_NEXT_MISSION.md` and `docs/PROJECT_CONTEXT.md`. Keep personal material out of branch pushes.
 
-Read STATUS, the active task gate and its referenced contracts on resume. The lead owns policy, schema and integration. Assign bounded files, select an exposed model/effort and require independent review of high-risk decisions. Activate v3 §7 per session. No persistent agent instructions. Use English for product/repo work and Chinese for owner reports.
+## Starting and resuming work
+
+Read the applicable [repository instructions](../AGENTS.md) and the [AI Development Protocol](AI_DEVELOPMENT_PROTOCOL.md) before substantive work. The protocol applies on every start and resume. Use the [status record](STATUS.md), the [task register](tasks/REGISTER.md), the active specifications, ADRs and evidence to establish scope. Use the relevant local mission section for product scope and acceptance gates when available. Inspect branch, HEAD, remote, dirty state and any active assignments. Reuse completed acceptance evidence unless the change introduces a regression risk or a gate requires a rerun.
+
+**Start template**
+
+> Complete [task or milestone range] under `docs/AI_DEVELOPMENT_PROTOCOL.md`. Start from [verified checkpoint] and the applicable gate. Briefly identify the execution mode, critical decisions and implementation owned by the lead, any bounded assignments, and how the result will be verified. Carry out the authorized work, review and verification. Record the actual outcome, evidence and remaining limits in Chinese for the owner. Git or release actions are limited to [explicit authorization].
+
+**Resume template**
+
+> Resume [authorized task] under `docs/AI_DEVELOPMENT_PROTOCOL.md`. Verify the current branch, HEAD, working changes, outstanding assignments and last accepted evidence. Continue from the next unverified requirement within the existing scope and Git authorization. Resolve open findings, run impacted and mandatory checks, and record the checkpoint and remaining work.
+
+A normal request or one supported goal can name the scope. Resume the existing goal when applicable. Starting or resuming work grants no additional Git, deployment, spending or data access authority.
 
 ## Local resource contract
 
@@ -19,7 +31,7 @@ Use dedicated service credentials, synthetic users and demo-only assets. The pro
 
 ## Repository and verification commands
 
-- Check `git status --porcelain=v2 --branch --untracked-files=all`, `git worktree list`, `git remote get-url --push origin` and `git rev-parse HEAD`. Inspect staged names and content before any English checkpoint commit. Push only HEAD to refs/heads/redesign/campustrade-next on origin, without force.
+- Check `git status --porcelain=v2 --branch --untracked-files=all`, `git worktree list`, `git remote get-url --push origin` and `git rev-parse HEAD`. Inspect staged names and content before any English checkpoint commit. When authorized to push, send only HEAD to refs/heads/redesign/campustrade-next on origin, without force.
 - Existing tests and isolation switches are in [the baseline record](evidence/BASELINE.md). Keep local logs out of Git and publish only synthetic evidence. A passing mocked browser test cannot certify a trade.
 - Record every gate in [STATUS](STATUS.md) and [the task register](tasks/REGISTER.md). Use the accepted product, access, trust, design, migration and testing contracts when extending a slice. No deployments, real payments, customer messages, private data or production access under this mandate.
 

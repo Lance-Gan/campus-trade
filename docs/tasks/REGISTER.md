@@ -1,5 +1,7 @@
 # Delivery register
 
+For every new or resumed task, apply the [AI Development Protocol](../AI_DEVELOPMENT_PROTOCOL.md) and the [start and resume templates](../NEXT_WORKFLOW.md#starting-and-resuming-work). Use [STATUS](../STATUS.md) to select the next unverified gate. Task dependencies and acceptance criteria govern delivery. Select implementation and reviewer assignments for the actual risk and scope.
+
 | Task | Prerequisite | Deliverable and exit evidence |
 |---|---|---|
 | T00 | Original checkout | Verify owner branch, launcher isolation, tools, goal and team. See NEXT_WORKFLOW, TOOLING and evidence/BASELINE. |

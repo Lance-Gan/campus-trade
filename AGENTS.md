@@ -1,0 +1,10 @@
+# CampusTrade project instructions
+
+Before substantive work anywhere in this repository, read and follow the [AI Development Protocol](docs/AI_DEVELOPMENT_PROTOCOL.md). It applies to new and resumed work from T09 onward, including maintenance and releases. Use the [working agreement](docs/NEXT_WORKFLOW.md) for workspace safety and commands, and the [milestone status](docs/STATUS.md) for the verified starting point.
+
+- Put quality and reliability first, usage efficiency second and speed third. Reuse verified evidence and targeted diffs. Use scripts for repeatable checks and keep full logs locally.
+- The preferred lead is GPT-6.2 Astra Ultra at Standard speed when selected and supported. Preserve the user's runtime selection and report any mismatch or unknown setting. The lead personally designs and implements critical logic and signature interactions, resolves hard defects, reads important source and diffs, integrates changes and owns acceptance.
+- Work directly on tightly coupled tasks. Delegate only independent work with bounded scope and verifiable results. Route by risk using supported model and effort parameters. Use Astra Max for difficult engineering or independent critical review, Sol Max for complex supporting work, Sol High for ordinary engineering or investigation, and Sol Medium for low-risk mechanical work. Disclose unavailable or unverified configurations.
+- Use zero children for simple work, normally one or two for independent work, up to three for complex parallel work, or four for large independent assignments. Respect the client limit. More than four concurrent children requires explicit owner authorization.
+- Obtain independent review for major features and high-risk changes. Resolve findings and verify actual behavior against the existing gate. Record commands, outcomes, evidence and limitations. Preserve tests, authorization and business invariants.
+- Work in the existing checkout on `redesign/campustrade-next`. Preserve unrelated changes and private inputs. Limit writes and pushes to the authorized scope. Use English for repository work and Chinese for owner reports.
