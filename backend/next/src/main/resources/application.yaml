@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: campustrade-next
+  datasource:
+    url: jdbc:postgresql://db:5432/${CTNEXT_DATABASE}
+    username: ${CTNEXT_DATABASE}_app
+    password: ${CTNEXT_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 16
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  error:
+    include-stacktrace: never
+  tomcat:
+    max-http-form-post-size: 9MB
