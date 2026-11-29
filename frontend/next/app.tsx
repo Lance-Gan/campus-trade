@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { api, currentSessionGeneration, explain, invalidateViewer, invalidateViewerAfterCurrent, replaceSession, suspendViewer, useSession } from './api'
 import type { Session } from './api'
@@ -59,7 +59,7 @@ export function App() {
   const accessPending = useRef(false)
   const [covered, setCovered] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPath.current === location.pathname) return
     previousPath.current = location.pathname
     setMenu(false)

@@ -34,9 +34,22 @@ test('Radar shares authorized area counts and keyboard selections with listings'
   await expect(page).toHaveURL(new RegExp('area=' + zone))
   const title = page.locator('.listing-card h3 a').first()
   const href = await title.getAttribute('href')
+  let releaseScripts!: () => void
+  let scriptRequested = false
+  const pausedScripts = new Promise<void>(resolve => { releaseScripts = resolve })
+  // Back must work as soon as history changes, even on a cold listing-detail route.
+  await page.route('**/*.js', async route => { scriptRequested = true; await pausedScripts; await route.continue() })
+  try {
+    await title.click()
+    await expect(page).toHaveURL(new RegExp(href!.split('?')[0]))
+    await expect.poll(() => scriptRequested).toBe(true)
+    await page.goBack()
+    await expect(title).toBeFocused()
+  } finally {
+    releaseScripts()
+  }
   await title.click()
-  await expect(page).toHaveURL(new RegExp(href!.split('?')[0]))
-  await page.goBack()
+  await page.getByRole('link', {name:'Back to listings'}).click()
   await expect(title).toBeFocused()
   expect(external).toEqual([])
 })

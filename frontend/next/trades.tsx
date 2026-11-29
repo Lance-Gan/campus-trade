@@ -8,7 +8,6 @@ import type { Offer } from './api'
 import { accessKey, listingHref, pickZone, titleCase } from './catalogue'
 import type { Listing } from './catalogue'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status, Unavailable } from './ui'
-import { confirmBrowseDeparture } from './navigation'
 import { DealNavigation } from './rooms'
 import type { Room } from './room-domain'
 import { OfferActions, OfferTerms, OfferTermsField, TradeEvents } from './trade-actions'
@@ -47,7 +46,6 @@ export function ListingDetail() {
   const autoOffer = params.get('action') === 'offer'
   const back = (location.state as { from?: string } | null)?.from ?? (demo ? '/campus' : '/')
 
-  useEffect(() => { confirmBrowseDeparture(id) }, [id])
 
   useEffect(() => {
     if (!viewer || !listed || demo || viewed.current === viewer.id + id) return

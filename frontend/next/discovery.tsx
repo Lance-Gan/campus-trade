@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useLayoutEffect, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -20,7 +20,7 @@ const scopes = [
   { id: 'campus', label: 'My Campus', icon: 'school' },
 ] as const
 
-export function ListingCard({ listing, demo = false, eager = false, onOpen, compare }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string) => void; compare?: {selected:boolean; full:boolean; toggle:()=>void} }) {
+export function ListingCard({ listing, demo = false, eager = false, onOpen, compare }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string, scrollTop: number) => void; compare?: {selected:boolean; full:boolean; toggle:()=>void} }) {
   const session = useSession()
   const location = useLocation()
   const navigate = useNavigate()
@@ -37,10 +37,12 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen, comp
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     // Browser history can advance to a filtered URL while React still shows the previous result card.
     const from = window.location.pathname + window.location.search
-    onOpen?.(from)
-    if (from === state.from) return
+    if (!onOpen && from === state.from) return
+    const scrollTop = window.scrollY
     event.preventDefault()
     navigate(link, { state: { from } })
+    // The detail module may still be loading when the reader presses Back.
+    if (window.location.pathname + window.location.search === link) onOpen?.(from, scrollTop)
   }
 
   async function toggleFavorite() {
@@ -128,7 +130,7 @@ export function Discovery({ scope }: { scope: Scope }) {
   })
   const loaded = listingQuery.isSuccess
   const route = location.pathname + location.search
-  useEffect(() => {
+  useLayoutEffect(() => {
     const saved = loaded ? pendingBrowseReturn(route) : null
     if (!saved) return
     const frame = requestAnimationFrame(() => restoreBrowsePosition(saved))
@@ -219,7 +221,7 @@ export function Discovery({ scope }: { scope: Scope }) {
       {listingQuery.isSuccess && !rows.length && <div className="empty-panel"><Icon name="search" size="medium" /><h3>No listings match these filters</h3><p>Try another category, pickup area or price range.</p><div className="button-row"><button className="button" onClick={() => change({}, true)}>Clear filters</button>{scope !== 'explore' && <Link className="button" to="/">Browse Explore</Link>}</div></div>}
       <div className="card-grid">
         {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} compare={{selected:compareIds.includes(listing.id), full:compareIds.length>=3,
-          toggle:() => updateCompare(compareIds.includes(listing.id) ? compareIds.filter((id) => id!==listing.id) : [...compareIds,listing.id])}} onOpen={(from) => rememberBrowsePosition(from, listing.id)} />)}
+          toggle:() => updateCompare(compareIds.includes(listing.id) ? compareIds.filter((id) => id!==listing.id) : [...compareIds,listing.id])}} onOpen={(from, scrollTop) => rememberBrowsePosition(from, listing.id, scrollTop)} />)}
       </div>
       {(listingQuery.data?.nextCursor || params.has('cursor')) && <nav className="pagination" aria-label="Listing pages">
         {params.has('cursor') && <button type="button" className="button" onClick={() => change({})}><Icon name="previous" />First page</button>}
