@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "noEmit": true, "strict": true },
+  "include": ["next/**/*.ts", "next/**/*.tsx"],
+  "exclude": ["next/dist"]
+}
