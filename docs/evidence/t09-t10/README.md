@@ -20,7 +20,9 @@ On an Apple M4 with a ten-CPU Docker environment and PostgreSQL 18.7, 30 HTTP cl
 
 ## Remote verification
 
-The verified product commit is `12f1358b081246abb1266e962ec7980a20c186b8`. Marketplace, Deal Room, Radar/trust, Want Board, bundle/meetup and trust casework each passed in a fresh isolated stack. The original six compatibility jobs also passed. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
+The verified milestone baseline is `12f1358b081246abb1266e962ec7980a20c186b8`. Marketplace, Deal Room, Radar/trust, Want Board, bundle/meetup and trust casework each passed in a fresh isolated stack. The original six compatibility jobs also passed. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
+
+A subsequent [receipt run](https://github.com/Lance-Gan/campus-trade/actions/runs/46307935344) captured the desktop remaining on the filtered list after Enter. The screenshot did not capture the event ordering. A focused link could disappear between the URL change and the new search, and passive dialog cleanup could reclaim focus. The fix commits the URL and result query together before filter submission returns, keeps browser history as the only source of navigation state, and restores dialog focus before paint. A new browser case observes the result DOM in the submission event and holds the real filtered request open while the user opens and closes Filters. The old implementation still exposed the previous link at that observation. The corrected client withdraws it and allows keyboard activation of the real returned listing. Twelve repetitions of each of the desktop, mobile and delayed-request journeys passed, 36 browser journeys in total.
 
 ## Inspection images
 

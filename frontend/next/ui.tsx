@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import SearchRounded from '@mui/icons-material/SearchRounded'
@@ -45,13 +45,14 @@ export function Status({ children, tone = 'neutral' }: { children: ReactNode; to
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const current = dialog.current
     current?.showModal()
     return () => {
+      const ownedFocus = current?.contains(document.activeElement) || document.activeElement === document.body
       current?.close()
-      active?.focus({ preventScroll: true })
+      if (ownedFocus && active?.isConnected && document.activeElement !== active) active.focus({ preventScroll: true })
     }
   }, [])
   return <dialog ref={dialog} aria-labelledby="modal-title" onCancel={(event) => { event.preventDefault(); onClose() }}>

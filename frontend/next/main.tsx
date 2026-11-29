@@ -5,4 +5,5 @@ import { queryClient } from './api'
 import { App } from './app'
 import './styles.css'
 
-createRoot(document.querySelector('#root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>)
+// Keep history and interactive route content on the same update priority.
+createRoot(document.querySelector('#root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter useTransitions={false}><App /></BrowserRouter></QueryClientProvider>)

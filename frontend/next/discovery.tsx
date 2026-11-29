@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { amountToMinor, api, explain, price, queryClient, useSession } from './api'
@@ -142,7 +143,8 @@ export function Discovery({ scope }: { scope: Scope }) {
       else next.delete(key)
     }
     next.delete('cursor')
-    setParams(next)
+    // Replace the active result links before another keyboard event can target the old query.
+    flushSync(() => setParams(next))
   }
 
   function search(event: FormEvent<HTMLFormElement>) {

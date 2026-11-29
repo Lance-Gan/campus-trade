@@ -99,6 +99,43 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
   })
 }
 
+test('keyboard activates the current listing after filtering during a pending search', async ({ page }) => {
+  await page.goto('/')
+  const title = await page.getByRole('article').first().getByRole('link').innerText()
+  const result = page.getByRole('link', { name: title, exact: true })
+  let markRequested!: () => void
+  const requested = new Promise<void>(resolve => { markRequested = resolve })
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  const filteredRequest = (url: URL) => url.pathname === '/api/v2/listings' && url.searchParams.get('q') === title
+  // Delay the real request so a keyboard user can open and dismiss Filters during the change.
+  await page.route(filteredRequest, async route => { markRequested(); await pending; await route.continue() })
+  try {
+    const input = page.getByRole('textbox', { name: 'Search listings' })
+    await input.fill(title)
+    const oldResultStillActive = await input.evaluate(element => {
+      const form = (element as HTMLInputElement).form!
+      form.requestSubmit()
+      return document.querySelector('.card-grid article a') !== null
+    })
+    expect(oldResultStillActive, 'Withdraw previous result links in the submission event').toBe(false)
+    await requested
+    await expect(page.getByRole('status').filter({ hasText: 'Loading listings' })).toBeVisible()
+    await expect(result).toHaveCount(0)
+    const filters = page.getByRole('button', { name: 'Filters', exact: true })
+    await filters.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(filters).toBeFocused()
+  } finally {
+    release()
+  }
+  await result.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+})
+
 test('guest scopes show curated demo only and preserve authorised reads', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: campusTitle, exact: true })).toHaveCount(0)

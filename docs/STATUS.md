@@ -2,7 +2,7 @@
 
 2026-11-30. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. The original release and its runtime data are preserved.
 
-**Verified through T10.** The latest verified product commit is `12f1358b081246abb1266e962ec7980a20c186b8`. All six Next acceptance jobs and all six original compatibility jobs passed on that revision. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
+**Verified through T10.** The verified T09–T10 product baseline is `12f1358b081246abb1266e962ec7980a20c186b8`. All six Next acceptance jobs and all six original compatibility jobs passed on that revision. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
 
 [AI Development Protocol v1.1](AI_DEVELOPMENT_PROTOCOL.md) applies from T09 onward through the [root instructions](../AGENTS.md). The T07–T08 checkpoint `ee42a807351b4cc3dfe375124b46a0fb04343e98` passed both [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559645) and [original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559612). The [task register](tasks/REGISTER.md) records the subsequent scope.
 
@@ -26,6 +26,8 @@ On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions 
 ## T09–T10 checkpoints
 
 `2cbb7fb` integrated community discovery, bundles, meetup reminders and the reputation engine. The first remote run exposed a first-viewport regression and a discovery fixture that depended on incidental ordering. `62335c4` corrected both and passed [Next](https://github.com/Lance-Gan/campus-trade/actions/runs/46306291749) and [original compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46306291662). `12f1358` bounded search work by distinct eligible sellers and pickup areas. Two 600-request runs at 30 concurrent clients and 50,000 listings met the original 300 ms p95 budget at 230.87 ms and 182.87 ms. The final review and tests also covered restricted area reclassification, membership regrant, single-submission privacy, reversal chains and both instants of the Melbourne clock fold. The [evidence record](evidence/t09-t10/README.md) includes the test environment, screenshots, team assignments and limitations.
+
+A subsequent run of the documentation receipt exposed intermittent loss of keyboard activation when filtering the desktop list. The client now switches to the submitted query as part of the input event and restores dialog focus during teardown. A delayed real search checks the keyboard path through an open filter dialog. [Current development branch checks](https://github.com/Lance-Gan/campus-trade/actions/workflows/next.yml?query=branch%3Aredesign%2Fcampustrade-next)
 
 ## T07–T08 checkpoints
 
