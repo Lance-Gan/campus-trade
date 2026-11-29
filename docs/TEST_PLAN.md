@@ -1,6 +1,6 @@
 # Verification plan by release gate
 
-Executed legacy checks live in evidence/BASELINE.md. T03 executable design evidence consists of scripts/next/claim-spike.py and scripts/next/trust-examples.py. The [T04–T06 verification record](evidence/t04-t06/README.md) identifies the implemented checks and their results on the isolated Next stack. Later task rows describe their respective acceptance criteria.
+Executed legacy checks live in evidence/BASELINE.md. T03 executable design evidence consists of scripts/next/claim-spike.py and scripts/next/trust-examples.py. The [T04–T06 marketplace record](evidence/t04-t06/README.md) and [T07–T08 transaction and Deal Room record](evidence/t07-t08/README.md) identify the checks exercised on the isolated Next stack. Later task rows describe their respective acceptance criteria.
 
 Use isolated dev/test names from NEXT_WORKFLOW, a fresh synthetic corpus per test, fixed UTC clock/seed, real PostgreSQL and private object service when required, separate empty browser contexts per role. Never load old data or credentials. Fixtures: anonymous, two ordinary users, active members from campuses A/B, an expired member, new and experienced sellers, a disabled account, two case staff with different assignments; add a simulated demo-only identity. All browser assertions must establish control of their own backend/edge with a run-ID and fixtures. Capture sanitized trace, screenshot, table counts and event IDs only.
 

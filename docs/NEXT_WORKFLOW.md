@@ -41,3 +41,19 @@ python3 scripts/next/restore-smoke.py
 ```
 
 The browser, catalogue and trade suites create synthetic transactions in the test instance. The benchmark adds and removes its own 50,000 listings. Run it without other load on the test stack. Health is available at `/api/v2/health`. Use `stack.py status test` to inspect services and `stack.py stop test` to stop them while retaining data. The dev and test databases and object stores stay internal to each environment. Starting without `--demo` on a new environment creates an ordinary instance with empty inventory. Use the explicit local operator provisioner to authorize membership or listing review there.
+
+## T07–T08 verification
+
+Start the synthetic test stack as above. Run the restart suite after other live HTTP checks finish. It stops the test API between a committed transaction and its first delivery attempt. During that stop it ages three newly created room fixtures to exercise the 180-day retention policy on restart. It checks both private image renditions directly in the test object store. The final command restores the same consistent backup twice into fresh, internally networked PostgreSQL and object-store instances.
+
+```sh
+python3 scripts/next/generate-api-types.py --check
+(cd frontend && npx playwright test -c playwright.next.config.ts deal-room.spec.ts)
+python3 scripts/next/trade-lifecycle-smoke.py
+python3 scripts/next/trade-race-smoke.py
+python3 scripts/next/room-smoke.py
+python3 scripts/next/room-restart-smoke.py
+python3 scripts/next/restore-smoke.py --require-room
+```
+
+The [trade and communication OpenAPI document](api/next-trade-v2.json) owns the generated browser wire types. To reconcile an uncertain write, reuse its original command key, expected revision and payload. The case duty and lead queues carry the exact public or campus scope of the accepted trade. Staff need an active trade-dispute grant and explicit case assignment to read evidence. An operator with the appropriate database role can replay a dead outbox delivery using `communication_replay_dead(account_id, sequence)`. The call records its audit entry and leaves the durable message and Inbox item intact.

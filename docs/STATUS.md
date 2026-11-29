@@ -11,7 +11,17 @@
 | T04 | VERIFIED | [Live marketplace and browser evidence](evidence/t04-t06/README.md). Real guest to authenticated offer and exclusive reservation, persistent records and participant timeline. |
 | T05 | VERIFIED | [Wire and cross-tab evidence](evidence/t04-t06/README.md). Scoped affiliation, staff actions, CSRF, expiry, recovery, block and revocation. |
 | T06 | VERIFIED | [Studio, media and search](evidence/t04-t06/README.md), [50,000-row measurements](evidence/t04-t06/search-results.json) and [paired restores](evidence/t04-t06/RESTORE.md). |
-| T07–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
+| T07 | VERIFIED | [Transaction, concurrency and retry results](evidence/t07-t08/README.md). Twenty competing accepts produced one reservation. Deadline, handoff, cancellation, assigned case resolution, snapshot immutability and permanent consumption were verified in PostgreSQL. |
+| T08 | VERIFIED | [Participant workflows, crash recovery and restoration](evidence/t07-t08/README.md). Two independent browser users, recipient-only delivery, offline catch-up, scoped photo access and 180-day retention were exercised on the isolated stack. |
+| T09–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
+
+## T07–T08 checkpoints
+
+`0797783` implemented the trading lifecycle and durable rooms on top of the verified T06 checkpoint `dc27317`. `1a91986` changed read acknowledgements to individual visible message UUIDs and protected private pagination positions. Both Next CI jobs and all six original compatibility jobs passed on `1a91986169a980e4f4802edf062feafdb51673eb`. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46295934845) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46295934854)
+
+All ten local Chromium journeys passed without retries. A database failure rolled back the claim and every notification. A process kill left six committed deliveries pending and the restarted worker delivered each. Two database and private-media restores matched the source. The 180-day cleanup removed both image renditions for an abandoned room and preserved evidence for an active handoff and an open historical case. [Commands](NEXT_WORKFLOW.md) · [Measurements and browser screenshots](evidence/t07-t08/README.md)
+
+Section 7 was active. GPT-6.2 Sol Max workers handled the transaction lifecycle and durable messaging, GPT-6.2 Sol High handled the browser, and GPT-6.2 Astra Max independently reviewed authority, concurrency and privacy and rechecked the fixes. Up to three children ran concurrently. The lead integrated the database, API contracts, tests and recovery exercises. The client did not expose the effective lead model, effort or speed for independent verification. The next task range is T09–T10.
 
 ## T04–T06 checkpoints
 
@@ -23,7 +33,7 @@ Local checkpoints `6f091f9`, `2ff0914` and `d29bc45` introduced the API, isolate
 
 Section 7 was active for this implementation. GPT-6.2 Sol High handled identity and recovery, the browser UI and integration journeys, and dependency admission. GPT-6.2 Sol Max handled the catalog, private media, Studio and search. A separate GPT-6.2 Astra Max reviewed authority and concurrency and rechecked fixes. At most three child agents worked concurrently. The client did not independently expose the lead model, effort or speed.
 
-T07 starts versioned counteroffers, cancellation, handoff and secondary reservation transitions. T08 adds durable messaging and notification delivery. Public-release dependency remediation and the full legacy cutover rehearsal remain separate gates.
+Public-release dependency remediation and the full legacy cutover rehearsal remain separate gates.
 
 ## T00–T03 checkpoints and limitations
 

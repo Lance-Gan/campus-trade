@@ -9,7 +9,8 @@
 | T04 | T03 | First real guest → listing → authenticated offer → exclusive reservation, persisted locally; desktop and mobile. |
 | T05 | T04 | Scoped identity, membership, recovery, session and WebSocket policy. [Live evidence](../evidence/t04-t06/README.md). |
 | T06 | T05 | Listing Studio, audience-bound media, discovery and consented alerts. [Search results](../evidence/t04-t06/search-results.json) and [recovery](../evidence/t04-t06/RESTORE.md). |
-| T07–T08 | T06; claims before messaging | Complete the trade state machine, durable chat, notification delivery and Deal Room. |
+| T07 | T06 | Versioned offers, one exclusive claim, pickup, case holds, completion and immutable snapshots. [Real database outcomes](../evidence/t07-t08/README.md). |
+| T08 | T07 | Participant-only Deal Rooms, private attachments, durable notifications and recipient sync. [Browser, restart and restore evidence](../evidence/t07-t08/README.md). |
 | T09–T11 | T06/07 for Radar/match; T05/07/08 for trust; T09/10 for ops | Working P1 signatures, reviewed trust/replay/appeals, case-scoped operations, reconciled metrics. |
 | T12 | Core verified | Measured optional experiments and explicit deferrals. |
 | T13–T15 | Applicable core slices; then sequential | Real-stack regression, recovery and privacy, load/observability and release evidence. No implicit deployment authorization. |

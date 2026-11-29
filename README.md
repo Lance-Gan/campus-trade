@@ -11,6 +11,8 @@ python3 scripts/next/stack.py up dev --demo
 
 Open [the local marketplace](http://127.0.0.1:15173). Explore the seeded catalogue as a guest. The sign-in page provides synthetic buyer, seller and moderator sessions for trying an offer or reviewing a new listing. For the independent test instance, use `up test --demo` and port `25173`. Each environment keeps its data when stopped with `python3 scripts/next/stack.py stop dev` or `stop test`. See the [resource and verification guide](docs/NEXT_WORKFLOW.md) and [milestone status](docs/STATUS.md).
 
+To try a deal, use separate browser profiles for buyer and seller. Open a listing, send an offer, then open its Deal Room in each profile. The room shows the current offer, reservation deadline, proposed pickup, messages and handoff actions for that participant. System notifications arrive in Inbox.
+
 ## Original CampusTrade release
 
 **Full-Stack Campus Second-Hand Marketplace**
