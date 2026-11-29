@@ -1,3 +1,4 @@
+import { TrustProfile } from './trust-profile'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -169,6 +170,7 @@ export function Account() {
         })}>Unblock {member.displayName}</button></li>)}</ul>
       </section>
       <section className="panel">
+        <Link to="/account/trust" className="button">Your Trust History</Link>
         <h2>Recovery and sessions</h2>
         <p className="subtle">Save a one-time recovery code somewhere private. This local service does not send email.</p>
         <div className="button-row">
@@ -212,6 +214,7 @@ export function PublicProfile() {
   if (!profile.data || profile.isError) return <section className="narrow empty-panel"><h1>Profile unavailable</h1><Link className="button" to="/">Browse Explore</Link></section>
   return <section className="narrow">
     <PageIntro title={profile.data.displayName} description="Public profile">{profile.data.demo && <span className="demo-tag">Demo member</span>}</PageIntro>
+    <TrustProfile key={key + id + location.search} id={id} identity={key} initialRole={new URLSearchParams(location.search).get('role') === 'BUYER' ? 'BUYER' : 'SELLER'} />
     <div className="panel form-stack">
       <div className="button-row">
         {viewer && viewer.id !== id && blocks.isSuccess && <button className="button" type="button" onClick={() => { setConfirm(true); setError('') }}>{blocked ? 'Unblock member' : 'Block member'}</button>}

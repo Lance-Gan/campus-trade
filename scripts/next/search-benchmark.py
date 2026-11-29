@@ -114,8 +114,21 @@ def corpus():
     try:
         yield
     finally:
-        sql(f"""BEGIN; DELETE FROM listing WHERE owner_id='{SELLER}';
+        remove_corpus()
+
+
+def remove_corpus():
+    if settings("test",True)["CTNEXT_DATABASE"] != "ctnext_test":
+        raise RuntimeError("The synthetic test database is required.")
+    if sql(f"SELECT count(*) FROM listing WHERE owner_id='{SELLER}' AND demo AND id::text LIKE '{ITEM_PREFIX}%'") != "50000":
+        raise RuntimeError("Benchmark corpus identity mismatch.")
+    sql(f"""BEGIN; UPDATE listing SET editorial='draft' WHERE owner_id='{SELLER}' AND demo AND NOT sold AND NOT reserved;
+                DELETE FROM listing_inventory WHERE owner_id='{SELLER}';
+                DELETE FROM catalog_inventory_item WHERE owner_id='{SELLER}';
+                DELETE FROM listing WHERE owner_id='{SELLER}';
                 DELETE FROM membership WHERE account_id='{SELLER}';
+                DELETE FROM recipient_stream WHERE account_id='{SELLER}' AND NOT EXISTS (
+                    SELECT FROM recipient_change WHERE account_id='{SELLER}');
                 DELETE FROM account WHERE id='{SELLER}'; COMMIT; ANALYZE listing;""")
 
 
@@ -124,7 +137,7 @@ def search(client, **filters):
 
 
 def assert_private_counts(page):
-    assert page["total"] == 0 and not page["items"] and all(not f for f in page["facets"].values()), page["total"]
+    assert page["total"] == 0 and not page["items"] and not page["radarZones"] and all(not f for f in page["facets"].values()), page["total"]
 
 
 def sessions():

@@ -1,0 +1,566 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade Next verified reviews and casework",
+    "version": "2.0.0",
+    "description": "UTC timestamps, participant-blind reviews, exact-scope case access and independent appeal."
+  },
+  "servers": [{"url":"/api/v2"}],
+  "security": [{"SessionCookie":[]}],
+  "paths": {
+    "/trades/{id}/reviews": {
+      "get": {
+        "operationId": "getReviewWindow",
+        "summary": "Read the caller’s blind review window.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ReviewWindow"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "submitVerifiedReview",
+        "summary": "Submit or edit the caller’s sealed review under the trade lock.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ReviewSubmission"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/members/{id}/trust/reviews": {
+      "get": {
+        "operationId": "getReleasedReviews",
+        "summary": "Read up to twenty safely projected reviews in one profile role.",
+        "security": [{},{"SessionCookie":[]}],
+        "parameters": [{"$ref":"#/components/parameters/Id"},{"$ref":"#/components/parameters/Role"}],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/PublicVerifiedReview"}}}
+            }
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/trades/{id}/trust-evidence-options": {
+      "get": {
+        "operationId": "getEvidenceOptions",
+        "summary": "List bounded source records currently readable by this participant.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/EvidenceOption"}}}
+            }
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "operationId": "reportTradeConcern",
+        "summary": "Create a private case for the participant’s immutable trade counterparty.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CaseReport"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/me/trust/cases": {
+      "get": {
+        "operationId": "getOwnTrustCases",
+        "summary": "List up to eighty of the member’s reports and noticed cases.",
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/TrustCaseSummary"}}}
+            }
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/cases/{id}": {
+      "get": {
+        "operationId": "getParticipantTrustCase",
+        "summary": "Read the participant’s decisions and submitted evidence.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseDetail"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/cases/{id}/appeals": {
+      "post": {
+        "operationId": "appealTrustDecision",
+        "summary": "Challenge the current ruling for an independent review.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CaseAppeal"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/cases/{id}/evidence": {
+      "post": {
+        "operationId": "attachCaseEvidence",
+        "summary": "Deposit an authorised, consented record into a participant’s current case.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/EvidenceAttachment"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-cases": {
+      "get": {
+        "operationId": "getTrustCaseQueue",
+        "summary": "Read up to eighty queue summaries under current exact-scope case or appeal grants.",
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/TrustCaseSummary"}}}
+            }
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-cases/{id}/assign": {
+      "post": {
+        "operationId": "assignTrustCase",
+        "summary": "Take a scoped, expiring assignment for an available case.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-cases/{id}": {
+      "get": {
+        "operationId": "getAssignedTrustCase",
+        "summary": "Audit and read a currently assigned case and its consented evidence.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseDetail"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-cases/{id}/evidence": {
+      "post": {
+        "operationId": "admitTradeRecord",
+        "summary": "Admit a canonical trade event from this assigned case’s trade.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/EvidenceAttachment"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/cases/{id}/decisions": {
+      "post": {
+        "operationId": "recordTrustDecision",
+        "summary": "Record the finding, member-facing reason, evidence reference and notice.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustFinding"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-signals": {
+      "get": {
+        "operationId": "getPrivateTriage",
+        "summary": "List expiring activity signals within the reviewer’s original trade scope.",
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {
+              "application/json": {"schema":{"type":"array","items":{"$ref":"#/components/schemas/ActivitySignal"}}}
+            }
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/ops/trust-signals/{id}/review": {
+      "post": {
+        "operationId": "reviewPrivateSignal",
+        "summary": "Record a human triage outcome.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Id"},
+          {"$ref":"#/components/parameters/Origin"},
+          {"$ref":"#/components/parameters/Csrf"},
+          {"$ref":"#/components/parameters/Key"},
+          {"$ref":"#/components/parameters/Version"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TriageDisposition"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Authorised response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAck"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"SessionCookie":{"type":"apiKey","in":"cookie","name":"CTNEXT_SESSION"}},
+    "parameters": {
+      "Id": {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+      "Role": {"name":"role","in":"query","required":true,"schema":{"$ref":"#/components/schemas/TrustRole"}},
+      "Origin": {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+      "Csrf": {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
+      "Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {"type":"string","pattern":"^[a-zA-Z0-9_-]{8,128}$"}
+      },
+      "Version": {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","example":"\"2\""}}
+    },
+    "schemas": {
+      "TrustRole": {"type":"string","enum":["BUYER","SELLER"]},
+      "TrustCaseState": {"type":"string","enum":["OPEN","DECIDED","APPEALED","REOPENED"]},
+      "ReviewState": {"type":"string","enum":["OPEN","SEALED","CLOSED","RELEASED","INELIGIBLE"]},
+      "Experience": {"type":"string","enum":["SMOOTH","MIXED","DIFFICULT"]},
+      "Assessment": {"type":"string","enum":["AS_DISCLOSED","DISCREPANCY","NOT_ASSESSED"]},
+      "CaseIssue": {"type":"string","enum":["MISSED_MEETUP","MISDESCRIPTION","REFUSAL","REVIEW_CONTENT"]},
+      "EvidenceKind": {"type":"string","enum":["ROOM_EXCERPT","RELEASED_REVIEW","TRADE_EVENT"]},
+      "FindingOutcome": {"type":"string","enum":["DISMISS","CONFIRM","REDACT","UPHOLD","CORRECT","OVERTURN","REOPEN"]},
+      "TrustDimension": {"type":"string","enum":["FULFILLMENT","MEETUP","AS_DESCRIBED"]},
+      "SignalKind": {
+        "type": "string",
+        "enum": ["REPEATED_PAIR","RECIPROCAL_EXCHANGES","SHARED_PARTNERS","REVIEW_BURST","POSSIBLE_RETALIATION"]
+      },
+      "TrustCaseAck": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"type":"integer","minimum":0,"format":"int64"},
+          "state": {"type":"string"},
+          "requestId": {"type":"string","format":"uuid"}
+        },
+        "required": ["id","version","state","requestId"]
+      },
+      "ReviewSubmission": {
+        "type": "object",
+        "properties": {
+          "experience": {"$ref":"#/components/schemas/Experience"},
+          "description": {"$ref":"#/components/schemas/Assessment"},
+          "note": {"anyOf":[{"type":"string","maxLength":500},{"type":"null"}]},
+          "publicNote": {
+            "type": "boolean",
+            "default": false,
+            "description": "Affirmative consent to publish the note when both the original and current public pickup scopes remain compatible."
+          }
+        },
+        "required": ["experience","description"]
+      },
+      "VerifiedFeedback": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "version": {"type":"integer","minimum":0,"format":"int64"},
+          "experience": {"$ref":"#/components/schemas/Experience"},
+          "description": {"$ref":"#/components/schemas/Assessment"},
+          "note": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "publicNote": {"type":"boolean"},
+          "releasedAt": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        },
+        "required": ["id","version","experience","description","note","publicNote","releasedAt"]
+      },
+      "ReviewWindow": {
+        "type": "object",
+        "properties": {
+          "state": {"$ref":"#/components/schemas/ReviewState"},
+          "authorRole": {"$ref":"#/components/schemas/TrustRole"},
+          "version": {"type":"integer","minimum":0,"format":"int64"},
+          "deadline": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},
+          "canWrite": {"type":"boolean"},
+          "canAddNote": {"type":"boolean"},
+          "canPublishNote": {"type":"boolean"},
+          "mine": {"anyOf":[{"$ref":"#/components/schemas/VerifiedFeedback"},{"type":"null"}]},
+          "received": {"anyOf":[{"$ref":"#/components/schemas/VerifiedFeedback"},{"type":"null"}]}
+        },
+        "required": [
+          "state",
+          "authorRole",
+          "version",
+          "deadline",
+          "canWrite",
+          "canAddNote",
+          "canPublishNote",
+          "mine",
+          "received"
+        ]
+      },
+      "PublicVerifiedReview": {
+        "type": "object",
+        "properties": {
+          "month": {"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"},
+          "experience": {"$ref":"#/components/schemas/Experience"},
+          "description": {"$ref":"#/components/schemas/Assessment"},
+          "note": {"anyOf":[{"type":"string"},{"type":"null"}]}
+        },
+        "required": ["month","experience","description","note"]
+      },
+      "EvidenceOption": {
+        "type": "object",
+        "properties": {
+          "kind": {"$ref":"#/components/schemas/EvidenceKind"},
+          "sourceId": {"type":"string","format":"uuid"},
+          "label": {"type":"string"}
+        },
+        "required": ["kind","sourceId","label"]
+      },
+      "EvidenceAttachment": {
+        "type": "object",
+        "properties": {
+          "kind": {"$ref":"#/components/schemas/EvidenceKind"},
+          "sourceId": {"type":"string","format":"uuid"},
+          "consent": {"type":"boolean","description":"Must be true to deposit this specific authorised excerpt."}
+        },
+        "required": ["kind","sourceId","consent"]
+      },
+      "CaseReport": {
+        "type": "object",
+        "properties": {
+          "tradeId": {"type":"string","format":"uuid"},
+          "issue": {"$ref":"#/components/schemas/CaseIssue"},
+          "statement": {"type":"string","minLength":8,"maxLength":1000},
+          "attachment": {"anyOf":[{"$ref":"#/components/schemas/EvidenceAttachment"},{"type":"null"}]}
+        },
+        "required": ["tradeId","issue","statement"]
+      },
+      "CaseAppeal": {
+        "type": "object",
+        "properties": {
+          "reason": {"type":"string","minLength":8,"maxLength":1000},
+          "attachment": {"anyOf":[{"$ref":"#/components/schemas/EvidenceAttachment"},{"type":"null"}]}
+        },
+        "required": ["reason"]
+      },
+      "TrustFinding": {
+        "type": "object",
+        "properties": {
+          "outcome": {"$ref":"#/components/schemas/FindingOutcome"},
+          "evidenceId": {"type":"string","format":"uuid"},
+          "reason": {"type":"string","minLength":8,"maxLength":500},
+          "dimension": {"anyOf":[{"$ref":"#/components/schemas/TrustDimension"},{"type":"null"}]}
+        },
+        "required": ["outcome","evidenceId","reason"]
+      },
+      "TrustCaseSummary": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "issue": {"$ref":"#/components/schemas/CaseIssue"},
+          "state": {"$ref":"#/components/schemas/TrustCaseState"},
+          "version": {"type":"integer","minimum":0,"format":"int64"},
+          "openedAt": {"type":"string","format":"date-time"},
+          "canAssign": {"type":"boolean"},
+          "canOpen": {"type":"boolean"}
+        },
+        "required": ["id","issue","state","version","openedAt","canAssign","canOpen"]
+      },
+      "CaseRuling": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "revision": {"type":"integer","minimum":0,"format":"int64"},
+          "outcome": {"$ref":"#/components/schemas/FindingOutcome"},
+          "reason": {"type":"string"},
+          "ruleVersion": {"type":"string"},
+          "decidedAt": {"type":"string","format":"date-time"}
+        },
+        "required": ["id","revision","outcome","reason","ruleVersion","decidedAt"]
+      },
+      "CaseEvidence": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "kind": {"type":"string","enum":["REPORT","APPEAL","ROOM_EXCERPT","RELEASED_REVIEW","TRADE_EVENT"]},
+          "excerpt": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "createdAt": {"type":"string","format":"date-time"}
+        },
+        "required": ["id","kind","excerpt","createdAt"]
+      },
+      "CaseCustody": {
+        "type": "object",
+        "properties": {
+          "action": {"type":"string","enum":["DEPOSITED","ASSIGNED","READ","RULED","APPEALED"]},
+          "purpose": {"type":"string","enum":["REPORT","APPEAL","trust-case","trust-appeal"]},
+          "evidenceId": {"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},
+          "occurredAt": {"type":"string","format":"date-time"}
+        },
+        "required": ["action","purpose","evidenceId","occurredAt"]
+      },
+      "TrustCaseDetail": {
+        "type": "object",
+        "properties": {
+          "summary": {"$ref":"#/components/schemas/TrustCaseSummary"},
+          "tradeId": {"type":"string","format":"uuid"},
+          "subjectRole": {"$ref":"#/components/schemas/TrustRole"},
+          "staff": {"type":"boolean"},
+          "canAppeal": {"type":"boolean"},
+          "canAttach": {"type":"boolean"},
+          "outcomes": {"type":"array","items":{"$ref":"#/components/schemas/FindingOutcome"}},
+          "rulings": {"type":"array","items":{"$ref":"#/components/schemas/CaseRuling"}},
+          "evidence": {"type":"array","items":{"$ref":"#/components/schemas/CaseEvidence"}},
+          "custody": {"type":"array","items":{"$ref":"#/components/schemas/CaseCustody"}},
+          "needsHumanReview": {"type":"boolean"},
+          "assignedUntil": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        },
+        "required": [
+          "summary",
+          "tradeId",
+          "subjectRole",
+          "staff",
+          "canAppeal",
+          "canAttach",
+          "outcomes",
+          "rulings",
+          "evidence",
+          "custody",
+          "needsHumanReview",
+          "assignedUntil"
+        ]
+      },
+      "ActivitySignal": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "kind": {"$ref":"#/components/schemas/SignalKind"},
+          "reviewUntil": {"type":"string","format":"date-time"}
+        },
+        "required": ["id","kind","reviewUntil"]
+      },
+      "TriageDisposition": {
+        "type": "object",
+        "properties": {"disposition":{"type":"string","enum":["CLEARED","MONITOR"]}},
+        "required": ["disposition"]
+      },
+      "TrustProblem": {
+        "type": "object",
+        "properties": {"status":{"type":"integer"},"title":{"type":"string"},"detail":{"type":"string"}},
+        "required": ["status"]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "A malformed request, inactive session, denied authority, conflict, precondition, validation or rate limit error.",
+        "content": {"application/problem+json":{"schema":{"$ref":"#/components/schemas/TrustProblem"}}}
+      }
+    }
+  }
+}

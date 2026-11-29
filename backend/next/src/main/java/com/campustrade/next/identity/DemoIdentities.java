@@ -19,7 +19,8 @@ class DemoIdentities implements ApplicationRunner {
             "buyer", UUID.fromString("00000000-0000-4000-8000-000000000001"),
             "seller", UUID.fromString("00000000-0000-4000-8000-000000000002"),
             "moderator", UUID.fromString("00000000-0000-4000-8000-000000000003"),
-            "outsider", UUID.fromString("00000000-0000-4000-8000-000000000004")
+            "outsider", UUID.fromString("00000000-0000-4000-8000-000000000004"),
+            "appeal-reviewer", UUID.fromString("00000000-0000-4000-8000-000000000005")
     );
     private final IdentitySettings settings;
     private final Credentials credentials;
@@ -60,6 +61,7 @@ class DemoIdentities implements ApplicationRunner {
         seedAccount("seller", "Sam Rivera", CAMPUS, password);
         seedAccount("moderator", "Alex Morgan", null, password);
         seedAccount("outsider", "Jordan Reed", OTHER_CAMPUS, password);
+        seedAccount("appeal-reviewer", "Taylor Brooks", null, password);
         UUID moderator = DEMO_ACCOUNTS.get("moderator");
         grant(moderator, "listing-review", null, null);
         grant(moderator, "listing-review", CAMPUS, null);
@@ -68,6 +70,13 @@ class DemoIdentities implements ApplicationRunner {
             grant(moderator, capability, null, null);
             grant(moderator, capability, CAMPUS, null);
         }
+        for (String role : java.util.List.of("moderator", "appeal-reviewer")) {
+            for (UUID scope : java.util.Arrays.asList(null, CAMPUS)) {
+                grant(DEMO_ACCOUNTS.get(role), "trust-appeal", scope, null);
+            }
+        }
+        grant(moderator, "trust-case", null, null);
+        grant(moderator, "trust-case", CAMPUS, null);
     }
 
     private void community(UUID id, String name) {
@@ -79,7 +88,7 @@ class DemoIdentities implements ApplicationRunner {
 
     private void seedAccount(String role, String alias, UUID community, String password) {
         UUID id = DEMO_ACCOUNTS.get(role);
-        boolean staff = role.equals("moderator");
+        boolean staff = role.equals("moderator") || role.equals("appeal-reviewer");
         int inserted = jdbc.sql("""
                 INSERT INTO account(id, display_name, demo, principal_kind)
                 VALUES (:id, :name, true, :kind) ON CONFLICT (id) DO NOTHING
@@ -105,7 +114,7 @@ class DemoIdentities implements ApplicationRunner {
         String scope = environment.getRequiredProperty("CTNEXT_OPERATOR_SCOPE");
         String communitySetting = environment.getRequiredProperty("CTNEXT_OPERATOR_COMMUNITY");
         if (!java.util.Set.of("listing-review", "membership-review", "trade-dispute",
-                "trade-dispute-duty", "trade-dispute-lead").contains(scope)) {
+                "trade-dispute-duty", "trade-dispute-lead", "trust-case", "trust-appeal").contains(scope)) {
             throw new IllegalArgumentException("Unknown local operator capability");
         }
         UUID community = "public".equals(communitySetting) ? null : UUID.fromString(communitySetting);

@@ -1,3 +1,4 @@
+import { TrustTradePanel } from './TrustCasework'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, dateTime, explain, price, useSession } from './api'
@@ -54,6 +55,7 @@ export function TradeDetail() {
     <Link className="back-link" to="/trades"><Icon name="back" />Trade history</Link>
     <PageIntro title="Trade details" description="Manage the reservation and view the recorded outcome." />
     <TradePanel trade={trade.data} onChange={(next) => { if (next.hidden) navigate('/trades') }} />
+    <TrustTradePanel tradeId={trade.data.id} />
     <section className="panel"><h2>Trade timeline</h2><TradeEvents tradeId={id} identity={identity} /></section>
   </section>
 }

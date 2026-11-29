@@ -1,3 +1,5 @@
+import type { ListingRepresentation } from './catalogue'
+
 export interface FormFields {
   title: string
   description: string
@@ -9,8 +11,10 @@ export interface FormFields {
   communityId: string
   pickupZoneId: string
   availableUntil: string
+  pickupOccurrence: string
   pickupPreference: string
   attributes: Record<string, string>
+  representation: ListingRepresentation
 }
 
 export interface PendingUpload {

@@ -206,17 +206,20 @@ public class TradeWork {
         var facts = trade.snapshot();
         Long amount = facts.path("amountMinor").isIntegralNumber() ? facts.path("amountMinor").asLong() : null;
         String currency = facts.path("currency").asString("AUD");
-        if (!snapshotAudience(trade, listing)) {
+        if (!store.snapshotAudience(trade, listing)) {
             return new Snapshot("Reserved item", null, null, null, amount, currency, null, null, null,
-                    null, null, null, null);
+                    null, null, null, null, List.of());
         }
         String zone = facts.path("pickupZoneId").asString(null);
         String pickupBy = facts.path("availableUntil").asString(null);
+        var bundle = new ArrayList<BundleComponent>();
+        facts.path("bundleItems").forEach(item ->
+                bundle.add(new BundleComponent(item.path("name").asString(), item.path("defects").asString())));
         return new Snapshot(facts.path("title").asString("Reserved item"), facts.path("condition").asString(null),
                 facts.path("defects").asString(null), facts.path("scope").asString(null), amount, currency,
                 zone == null ? null : UUID.fromString(zone), pickupBy == null ? null : Instant.parse(pickupBy),
                 facts.path("listingRevision").isIntegralNumber() ? facts.path("listingRevision").asLong() : null,
-                trade.buyerAlias(), trade.sellerAlias(), trade.mediaClassification(), facts.path("terms").asString(null));
+                trade.buyerAlias(), trade.sellerAlias(), trade.mediaClassification(), facts.path("terms").asString(null), bundle);
     }
 
     private void requireMeetingPolicy(Trade trade, Listing listing) {

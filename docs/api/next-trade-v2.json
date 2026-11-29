@@ -643,6 +643,72 @@
         }
       }
     },
+    "/trades/{id}/meeting-reminder": {
+      "get": {
+        "summary": "Read your reminder preference for the current confirmed pickup",
+        "description": "Only the authenticated participant's preference is visible. The meeting revision is null when an upcoming confirmed pickup is unavailable under current trade and access rules.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The participant's reminder preference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingReminderPreference"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Set your reminder preference for a specific confirmed pickup revision",
+        "description": "Consent applies to this participant and revision. Enable before the one-hour reminder window. A replacement confirmation requires its own consent.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PathId"
+          },
+          {
+            "$ref": "#/components/parameters/HeaderOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/HeaderXcsrftoken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingReminderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated participant preference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingReminderPreference"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/trades/{id}/handoff": {
       "post": {
         "summary": "Handoff",
@@ -1859,6 +1925,22 @@
           "requestId"
         ]
       },
+      "BundleComponent": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "defects": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "defects"
+        ]
+      },
       "TradeSnapshot": {
         "type": "object",
         "properties": {
@@ -1979,6 +2061,12 @@
               }
             ]
           },
+          "bundleItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleComponent"
+            }
+          },
           "terms": {
             "anyOf": [
               {
@@ -2004,7 +2092,62 @@
           "listingRevision",
           "buyerAlias",
           "sellerAlias",
-          "mediaClassification"
+          "mediaClassification",
+          "bundleItems"
+        ]
+      },
+      "MeetingReminderInput": {
+        "type": "object",
+        "properties": {
+          "meetingRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meetingRevision",
+          "enabled"
+        ]
+      },
+      "MeetingReminderPreference": {
+        "type": "object",
+        "properties": {
+          "meetingRevision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "canEnable": {
+            "type": "boolean"
+          },
+          "canDisable": {
+            "type": "boolean"
+          },
+          "sent": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meetingRevision",
+          "enabled",
+          "canEnable",
+          "canDisable",
+          "sent"
         ]
       },
       "TradeMeeting": {

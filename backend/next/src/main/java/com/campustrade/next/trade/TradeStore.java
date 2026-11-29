@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -97,8 +98,9 @@ class TradeStore {
                 SELECT l.*, statement_timestamp() AS decision_time,
                     b.active AND s.active AND b.demo=l.demo AND s.demo=l.demo
                         AND b.principal_kind='member' AND s.principal_kind='member' AS accounts_eligible,
-                    l.scope='public' OR (catalog_active_member(b.id,l.community_id)
-                        AND catalog_active_member(s.id,l.community_id)) AS campus_eligible,
+                    catalog_area_compatible(l.pickup_zone_id,l.scope,l.community_id,l.demo)
+                    AND (l.scope='public' OR (catalog_active_member(b.id,l.community_id)
+                        AND catalog_active_member(s.id,l.community_id))) AS campus_eligible,
                     EXISTS (SELECT 1 FROM account_block
                         WHERE (blocker_id=b.id AND blocked_id=s.id) OR (blocker_id=s.id AND blocked_id=b.id)) AS blocked,
                     EXISTS (SELECT 1 FROM consumed_listing WHERE listing_id=l.id) AS consumed
@@ -184,6 +186,10 @@ class TradeStore {
                         'scope',l.scope,'amountMinor',?::bigint,'currency',l.currency,
                         'pickupZoneId',l.pickup_zone_id,'availableUntil',l.available_until,'listingRevision',l.material_revision)
                     || coalesce((SELECT jsonb_build_object('terms',terms) FROM deal_offer WHERE id=? AND terms IS NOT NULL), '{}'::jsonb)
+                    || CASE WHEN l.kind='bundle' THEN jsonb_build_object('bundleItems', (
+                        SELECT jsonb_agg(jsonb_build_object('name',i.name,'defects',i.defects) ORDER BY i.position)
+                        FROM listing_inventory i WHERE i.listing_id=l.id))
+                        ELSE '{}'::jsonb END
                     || CASE WHEN l.scope='campus' THEN jsonb_build_object('communityId',l.community_id) ELSE '{}'::jsonb END,
                     b.display_name,s.display_name,
                     CASE WHEN NOT EXISTS (SELECT 1 FROM listing_photo p JOIN listing_media m ON m.id=p.media_id
@@ -195,7 +201,14 @@ class TradeStore {
                 """, rows -> rows.next() ? uuid(rows, "id") : null,
                 offer, room, now, now, amount, offer, parties.buyer(), parties.listing());
         if (id == null) throw conflict("This item already has a claim.");
-        db.update("UPDATE listing SET reserved=true,revision=revision+1,updated_at=? WHERE id=?", now, parties.listing());
+        try {
+            db.update("UPDATE listing SET reserved=true,revision=revision+1,updated_at=? WHERE id=?", now, parties.listing());
+        } catch (DataIntegrityViolationException failure) {
+            if (failure.getMostSpecificCause() instanceof SQLException sql && "23P01".equals(sql.getSQLState())) {
+                throw conflict("An inventory item is already listed or claimed on another listing.");
+            }
+            throw failure;
+        }
         appendTrade(id, 1, "TradeReserved.v1", actor, cause, null, listing.now(),
                 Map.of("origin", Origin.NATIVE, "state", State.RESERVED));
         return id;
@@ -255,9 +268,13 @@ class TradeStore {
         return second;
     }
 
-    static boolean snapshotAudience(Trade trade, Listing listing) {
+    boolean snapshotAudience(Trade trade, Listing listing) {
         var scope = trade.snapshot().get("scope");
         if (!listing.hasAudience() || listing.moderationHold() || scope == null) return false;
+        String zone = trade.snapshot().path("pickupZoneId").asString(null);
+        if (zone != null && !Boolean.TRUE.equals(db.queryForObject(
+                "SELECT catalog_area_compatible(?,?,?,?)",Boolean.class,UUID.fromString(zone),
+                scope.asString(),listing.communityId(),listing.demo()))) return false;
         if ("public".equals(scope.asString())) return "public".equals(listing.scope());
         // A campus scope change must not expose a previous community's accepted terms.
         var community = trade.snapshot().get("communityId");

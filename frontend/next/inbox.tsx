@@ -21,8 +21,11 @@ const inboxLabels: Record<string, string> = {
   TradeAppointmentProposed: 'Pickup proposed',
   MeetingConfirmed: 'Pickup confirmed',
   TradeAppointmentConfirmed: 'Pickup confirmed',
+  TradeMeetingReminder: 'Pickup in about an hour',
   HandoffReported: 'Item handoff reported',
   TradeCompleted: 'Trade completed',
+  ReviewReleased: 'Verified review published',
+  TrustCaseDecision: 'Trust case decision',
   TradeDisputeOpened: 'Trade under review',
 }
 
@@ -85,6 +88,7 @@ export function Inbox() {
       return <li className="panel offer-card" key={item.id}>
         <div className="form-stack"><div className="tag-row"><h2>{label}</h2>{!item.readAt && <span className="label-pill">Unread</span>}</div><p className="subtle"><time dateTime={item.createdAt}>{dateTime(item.createdAt)}</time></p></div>
         <div className="button-row">
+          {item.type.split('.')[0] === 'TrustCaseDecision' && <Link className="button" to="/account/trust">View your Trust History</Link>}
           {item.roomId && <Link className="button" to={'/rooms/' + item.roomId}><Icon name="chat" />Open Deal Room</Link>}
           {!item.readAt && <button className="button" disabled={!!pending} onClick={() => void update(item, 'read')}>Mark as read</button>}
           <button className="button" disabled={!!pending} onClick={() => void update(item, 'archive')}>Archive notice</button>

@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -23,13 +24,16 @@ class ListingStudio {
     private final ObjectMapper json;
     private final CatalogStore store;
     private final CatalogActor accounts;
+    private final ListingInventory inventory;
 
-    ListingStudio(JdbcTemplate jdbc, NamedParameterJdbcTemplate sql, ObjectMapper json, CatalogStore store, CatalogActor accounts) {
+    ListingStudio(JdbcTemplate jdbc, NamedParameterJdbcTemplate sql, ObjectMapper json, CatalogStore store, CatalogActor accounts,
+                  ListingInventory inventory) {
         this.jdbc = jdbc;
         this.sql = sql;
         this.json = json;
         this.store = store;
         this.accounts = accounts;
+        this.inventory = inventory;
     }
 
     @Transactional
@@ -57,6 +61,7 @@ class ListingStudio {
                 VALUES (:id, :owner, :title, :description, :condition, :defects, :price, :category, :scope, :community,
                     :zone, :preference, :deadline, CAST(:attributes AS jsonb), :demo, :key, :hash)
                 """, draft.parameters(id, actor, json).addValue("demo", demo).addValue("key", key).addValue("hash", key == null ? null : hash));
+        if (draft.representation() != null) inventory.replace(id, actor, draft.representation(), List.of());
         return store.find(id, actor, "studio", false);
     }
 
@@ -80,6 +85,9 @@ class ListingStudio {
                     attributes = CAST(:attributes AS jsonb), editorial = 'draft'
                 WHERE id = :id
                 """, after.parameters(id, actor, json));
+        if (!before.representation().equals(after.representation())) {
+            inventory.replace(id, actor, after.representation(), current.photos());
+        }
         contentChanged(id);
         return store.find(id, actor, "studio", false);
     }
@@ -142,13 +150,13 @@ class ListingStudio {
         CatalogData.Listing current = lockOwner(actor, id);
         checkRevision(expected, current.revision());
         checkEditable(current);
+        contentChanged(id);
         List<Integer> position = jdbc.query("DELETE FROM listing_photo WHERE listing_id = ? AND media_id = ? RETURNING position",
                 (row, number) -> row.getInt(1), id, photoId);
         if (position.isEmpty()) throw missing();
         jdbc.execute("SET CONSTRAINTS listing_photo_slot DEFERRED");
         jdbc.update("UPDATE listing_photo SET position = position - 1 WHERE listing_id = ? AND position > ?", id, position.getFirst());
         jdbc.update("UPDATE listing_media SET state = 'discarded' WHERE id = ?", photoId);
-        contentChanged(id);
         return store.find(id, actor, "studio", false);
     }
 
@@ -178,19 +186,29 @@ class ListingStudio {
         if (listing.communityId() != null && !member(listing.seller().id(), listing.communityId())) {
             throw forbidden();
         }
+        if (listing.pickupZone().communityId() != null && (!listing.scope().equals("campus")
+                || !listing.pickupZone().communityId().equals(listing.communityId()))) {
+            throw invalid("Choose a pickup area available to the listing audience.");
+        }
         Instant deadline = listing.availableUntil();
         if (deadline != null && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT CAST(? AS timestamptz) > statement_timestamp()",
                 Boolean.class, java.sql.Timestamp.from(deadline)))) throw invalid("Pickup-by must be in the future.");
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT active FROM account WHERE id = ?", Boolean.class, listing.seller().id()))) {
             throw conflict("The seller is currently unavailable.");
         }
+        inventory.checkPublication(listing);
     }
 
     void publish(UUID id) {
-        jdbc.update("""
-                UPDATE listing SET editorial = 'approved', availability = 'listed', revision = revision + 1,
-                    published_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?
-                """, id);
+        try {
+            jdbc.update("""
+                    UPDATE listing SET editorial = 'approved', availability = 'listed', revision = revision + 1,
+                        published_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?
+                    """, id);
+        } catch (DataIntegrityViolationException failure) {
+            if (ListingInventory.overlaps(failure)) throw conflict(ListingInventory.unavailable());
+            throw failure;
+        }
         jdbc.update("""
                 INSERT INTO catalog_publication (listing_id, material_revision, published_at)
                 SELECT id, material_revision, published_at FROM listing WHERE id = ?
@@ -219,9 +237,9 @@ class ListingStudio {
         if (audienceChanged && draft.communityId() != null && !member(actor, draft.communityId())) throw forbidden();
         if (draft.pickupZoneId() != null && !Boolean.TRUE.equals(sql.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM pickup_zone WHERE id = :id AND demo = :demo
-                    AND (community_id IS NULL OR community_id = CAST(:community AS uuid)))
+                    AND (community_id IS NULL OR (:scope='campus' AND community_id = CAST(:community AS uuid))))
                 """, new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("id", draft.pickupZoneId())
-                .addValue("demo", demo).addValue("community", draft.communityId()), Boolean.class))) {
+                .addValue("demo", demo).addValue("community", draft.communityId()).addValue("scope",draft.scope()), Boolean.class))) {
             throw invalid("Choose a pickup zone available for this listing.");
         }
     }

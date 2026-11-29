@@ -30,6 +30,11 @@ const TradeDetail = lazy(() => import('./trade-history').then((module) => ({ def
 const TradeCases = lazy(() => import('./trade-cases').then((module) => ({ default: module.TradeCases })))
 const TradeCaseDetail = lazy(() => import('./trade-cases').then((module) => ({ default: module.TradeCaseDetail })))
 
+const WantBoard = lazy(() => import('./WantBoard').then((m) => ({default:m.WantBoard})))
+const TrustHistory = lazy(() => import('./trust-profile').then((m) => ({default:m.TrustHistory})))
+const TrustOperations = lazy(() => import('./TrustCasework').then((m) => ({default:m.TrustCaseOperations})))
+const TrustCaseDetail = lazy(() => import('./TrustCasework').then((m) => ({default:m.TrustCaseDetail})))
+
 export function App() {
   const sessionQuery = useSession()
   const session = sessionQuery.data
@@ -206,6 +211,7 @@ export function App() {
           <NavLink to="/saved"><Icon name="heart" />Saved</NavLink>
           {!viewer?.staff && <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>}
           {viewer && <NavLink to="/inbox"><Icon name="notification" />Inbox<Suspense fallback={null}><InboxCount /></Suspense></NavLink>}
+          {viewer?.staff && <NavLink to="/review/trust-cases">Trust cases</NavLink>}
           {viewer?.staff && <NavLink to="/review"><Icon name="check" />Listing review</NavLink>}
           {viewer ? <><NavLink to="/account"><Icon name="account" />{viewer.displayName}</NavLink><button type="button" className="button minimal" disabled={busy} onClick={() => void logout()}>{busy ? 'Signing out…' : 'Sign out'}</button></> : <NavLink to={'/sign-in?returnTo=' + encodeURIComponent(location.pathname + location.search)}><Icon name="account" />Sign in</NavLink>}
           {session && !viewer?.staff && <NavLink to="/studio" className="button primary"><Icon name="plus" />List an item</NavLink>}
@@ -225,6 +231,11 @@ export function App() {
         <Route path="/profiles/:id" element={<PublicProfile />} />
         <Route path="/studio" element={viewer?.staff ? <Navigate to="/review" replace /> : <Studio />} />
         <Route path="/studio/:id" element={viewer?.staff ? <Navigate to="/review" replace /> : <EditStudio />} />
+        <Route path="/want-board" element={<WantBoard />} />
+        <Route path="/account/trust" element={<TrustHistory />} />
+        <Route path="/trust/cases/:id" element={<TrustCaseDetail />} />
+        <Route path="/review/trust-cases" element={<TrustOperations />} />
+        <Route path="/review/trust-cases/:id" element={<TrustCaseDetail />} />
         <Route path="/saved" element={<Saved />} />
         <Route path="/offers" element={<Offers />} />
         <Route path="/rooms" element={<Rooms />} />

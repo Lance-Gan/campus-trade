@@ -1,0 +1,9 @@
+.detail-copy > .bundle-manifest { margin-top: 14px; }
+.bundle-manifest ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.bundle-manifest li { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
+.bundle-manifest li p { margin: 3px 0 0; white-space: pre-line; }
+.bundle-editor { border-top: 1px solid var(--divider); padding-top: 12px; }
+.bundle-editor-item { border: 1px solid var(--divider); border-radius: 8px; padding: 10px; overflow-wrap: anywhere; }
+.bundle-editor-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.bundle-editor-row > label, .bundle-editor-row > strong { flex: 1 0 12ch; min-width: 0; }
+.bundle-editor .button.minimal { justify-self: start; }

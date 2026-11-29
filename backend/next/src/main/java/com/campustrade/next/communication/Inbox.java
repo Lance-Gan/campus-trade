@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 class Inbox {
     private static final String ACTIVE_INBOX = """
             FROM inbox_item i JOIN deal_room r ON r.id = i.room_id
-            WHERE i.recipient_id = ? AND i.archived_at IS NULL AND communication_room_readable(r, i.recipient_id)
+            WHERE i.recipient_id = ? AND i.archived_at IS NULL AND communication_inbox_visible(i, r)
             """;
 
     private final JdbcTemplate jdbc;
@@ -106,7 +106,7 @@ class Inbox {
     private Item find(UUID actor, UUID id) {
         return jdbc.query("""
                 SELECT i.* FROM inbox_item i JOIN deal_room r ON r.id = i.room_id
-                WHERE i.id = ? AND i.recipient_id = ? AND communication_room_readable(r, i.recipient_id)
+                WHERE i.id = ? AND i.recipient_id = ? AND communication_inbox_visible(i, r)
                 """, (row, index) -> item(row), id, actor).stream().findFirst().orElseThrow(CommunicationHttp::missing);
     }
 

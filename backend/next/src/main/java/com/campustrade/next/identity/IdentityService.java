@@ -182,7 +182,7 @@ public class IdentityService {
                 .param("alias", Credentials.alias(alias)).param("actor", actor).update();
     }
 
-    Profile profile(UUID viewer, UUID accountId) {
+    public Profile profile(UUID viewer, UUID accountId) {
         return jdbc.sql("""
                 SELECT id, display_name, demo FROM account a
                 WHERE a.id = :account AND a.active AND a.demo = :demo AND a.principal_kind = 'member'

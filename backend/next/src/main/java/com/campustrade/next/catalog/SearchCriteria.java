@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 record SearchCriteria(String scope, UUID community, boolean demo, String q, String isbn, String category,
                       String condition, UUID zone, int radiusKm, Long minPriceMinor, Long maxPriceMinor,
-                      Instant pickupBy, String sort) {
+                      Instant pickupBy, String sort, UUID area, String semester, Integer minScore, boolean includeNew) {
     static final long MAX_PRICE = 100_000_000;
 
     static SearchCriteria parse(Map<String, String> values) {
@@ -38,14 +38,20 @@ record SearchCriteria(String scope, UUID community, boolean demo, String q, Stri
         Instant pickupBy = pickup == null ? null : CatalogHttp.instant(pickup, "Pickup-by");
         String sort = values.getOrDefault("sort", q.isBlank() ? "newest" : "relevance");
         if (!Set.of("relevance", "newest", "price-asc", "price-desc").contains(sort)) throw invalid("Choose an available sort order.");
+        String semester = optional(values.get("semester"));
+        if (semester != null) semester = CatalogHttp.text(semester, "Semester", 80).toLowerCase(Locale.ROOT);
+        Integer minScore = optional(values.get("minScore")) == null ? null : (int) number(values.get("minScore"), "Minimum seller score", 0, 100);
+        String includeNew = values.getOrDefault("includeNew", "true");
+        if (!Set.of("true", "false").contains(includeNew)) throw invalid("Choose whether to include new members.");
         return new SearchCriteria(scope, community, Boolean.parseBoolean(demoValue), q, isbn, category, condition,
-                zone, radiusKm, minimum, maximum, pickupBy, sort);
+                zone, radiusKm, minimum, maximum, pickupBy, sort, optionalId(values.get("area"), "pickup area"), semester, minScore, Boolean.parseBoolean(includeNew));
     }
 
     MapSqlParameterSource parameters(UUID viewer) {
         return new MapSqlParameterSource().addValue("viewer", viewer).addValue("scope", scope).addValue("community", community)
                 .addValue("demo", demo).addValue("query", q).addValue("isbn", isbn).addValue("category", category)
                 .addValue("condition", condition).addValue("zone", zone).addValue("radius", radiusKm)
+                .addValue("area", area).addValue("semester", semester).addValue("minScore", minScore).addValue("includeNew", includeNew)
                 .addValue("minimum", minPriceMinor).addValue("maximum", maxPriceMinor)
                 .addValue("pickup", pickupBy == null ? null : Timestamp.from(pickupBy)).addValue("sort", sort);
     }
@@ -53,7 +59,7 @@ record SearchCriteria(String scope, UUID community, boolean demo, String q, Stri
     String cursorContext(UUID viewer) {
         return String.join("\u0000", String.valueOf(viewer), scope, String.valueOf(community), String.valueOf(demo), q,
                 String.valueOf(category), String.valueOf(condition), String.valueOf(zone), String.valueOf(radiusKm),
-                String.valueOf(minPriceMinor), String.valueOf(maxPriceMinor), String.valueOf(pickupBy), sort);
+                String.valueOf(minPriceMinor), String.valueOf(maxPriceMinor), String.valueOf(pickupBy), sort, String.valueOf(area), String.valueOf(semester), String.valueOf(minScore), String.valueOf(includeNew));
     }
 
     private static UUID optionalId(String value, String field) {

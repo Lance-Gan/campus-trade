@@ -43,6 +43,8 @@ class Rooms {
                 SELECT t.id, t.reserved_at,
                     CASE WHEN l.editorial NOT IN ('hidden','removed')
                         AND peer.active AND peer.principal_kind = 'member' AND peer.demo = l.demo AND NOT room_policy.blocked
+                        AND catalog_area_compatible(l.pickup_zone_id,l.scope,l.community_id,l.demo)
+                        AND catalog_area_compatible((t.snapshot->>'pickupZoneId')::uuid,l.scope,l.community_id,l.demo)
                         AND t.snapshot->>'scope' = l.scope
                         AND (l.scope = 'public' OR (
                             catalog_active_member(r.buyer_id, l.community_id) AND catalog_active_member(r.seller_id, l.community_id)

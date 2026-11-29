@@ -4,12 +4,14 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { queryClient } from './api'
 import { amountToMinor, api, currentSessionGeneration, dateTime, explain, price, useSession } from './api'
-import { accessKey, australianTime, getOptions, optionsKey, titleCase } from './catalogue'
+import { accessKey, australianTimes, getOptions, optionsKey, titleCase } from './catalogue'
 import type { CatalogOptions } from './catalogue'
 import type { Negotiation, Trade, TradeEvent } from './trade-domain'
 import { useTradeCommand, useTradePages } from './trade-domain'
 import { TradePageMore } from './trade-pagination'
 import { Icon, Modal, Status } from './ui'
+import { BundleManifest } from './listing-bundles'
+import { MeetingReminder } from './meeting-reminder'
 
 const offerVerbs = {
   accept: 'Accept and reserve',
@@ -172,6 +174,9 @@ export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; 
     <h2>{trade.snapshot.title}</h2>
     <p className="offer-amount">{trade.snapshot.amountMinor !== null && trade.snapshot.currency ? price(trade.snapshot.amountMinor, trade.snapshot.currency) : 'Amount unavailable'}</p>
     <OfferTerms terms={trade.snapshot.terms} accepted />
+    <BundleManifest items={trade.snapshot.bundleItems} />
+    {!!trade.snapshot.bundleItems?.length && trade.snapshot.availableUntil &&
+      <p className="subtle">Bundle pickup by <time dateTime={trade.snapshot.availableUntil}>{dateTime(trade.snapshot.availableUntil)}</time></p>}
     {trade.state === 'RESERVED' && !trade.disputeHold && <p>{trade.side === 'SELLER' ? 'Item reserved for the buyer' : 'Reserved for you'}</p>}
     {trade.state === 'HANDOFF_REPORTED' && !trade.disputeHold && <p>{trade.side === 'SELLER' ? 'Waiting for the buyer to confirm receipt.' : 'The seller reported a handoff. Confirm receipt once you have the item.'}</p>}
     {(trade.disputeHold || trade.restrictionHold) && <p>A review is in progress. Check your Inbox for updates.</p>}
@@ -183,6 +188,8 @@ export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; 
       {trade.meeting.status === 'PROPOSED' && trade.meeting.proposerSide === trade.side && <p className="subtle">Waiting for the other person to confirm.</p>}
     </section>}
     {trade.confirmedMeeting && trade.confirmedMeeting.revision !== trade.meeting?.revision && <p className="subtle">Existing confirmed pickup remains scheduled for {dateTime(trade.confirmedMeeting.startsAt)}.</p>}
+    {trade.state === 'RESERVED' && !trade.disputeHold && !trade.restrictionHold && trade.confirmedMeeting &&
+      <MeetingReminder key={trade.confirmedMeeting.revision} tradeId={trade.id} meetingRevision={trade.confirmedMeeting.revision} />}
     {!!trade.disputes?.length && <section className="pickup-summary"><h3>Trade cases</h3><ul className="record-list">{trade.disputes.map((entry) => <li key={entry.id}>
       <span>{titleCase(entry.issue)}</span><span className="label-pill">{titleCase(entry.state)}</span>
     </li>)}</ul></section>}
@@ -213,8 +220,11 @@ function TradeDialog({ trade, action, zones, selectedZoneName, close, onChange }
   const command = useTradeCommand()
   const [invalid, setInvalid] = useState('')
   const [pickupTime, setPickupTime] = useState('')
+  const [pickupZone,setPickupZone] = useState(trade.meeting?.pickupZoneId ?? trade.snapshot.pickupZoneId ?? '')
+  const [pickupOccurrence, setPickupOccurrence] = useState('')
   const attendanceMeeting = trade.attendanceMeeting ?? trade.confirmedMeeting ?? trade.meeting
-  const startsAt = australianTime(pickupTime)
+  const possibleTimes = australianTimes(pickupTime)
+  const startsAt = possibleTimes.length === 1 ? possibleTimes[0] : possibleTimes.find((option) => option === pickupOccurrence)
   const hardLimit = trade.hardDeadline ? Date.parse(trade.hardDeadline) : null
   const cutoff = startsAt && hardLimit && Number.isFinite(hardLimit)
     ? new Date(Math.min(hardLimit, Date.parse(startsAt) + 2 * 60 * 60 * 1000)).toISOString() : null
@@ -225,7 +235,7 @@ function TradeDialog({ trade, action, zones, selectedZoneName, close, onChange }
     const form = new FormData(event.currentTarget)
     let body: object = {}
     if (action === 'propose-meeting') {
-      if (!startsAt || Date.parse(startsAt) <= Date.now() || (hardLimit !== null && Date.parse(startsAt) >= hardLimit)) {
+      if (!startsAt || (hardLimit !== null && Date.parse(startsAt) >= hardLimit)) {
         setInvalid('Choose a future Melbourne pickup time before the latest permitted time.')
         return
       }
@@ -252,10 +262,16 @@ function TradeDialog({ trade, action, zones, selectedZoneName, close, onChange }
       <p><strong>{trade.snapshot.title}</strong></p>
       {detailCopy[action] && <p>{detailCopy[action]}</p>}
       {action === 'propose-meeting' && <>
-        <label>Public pickup area<select name="pickupZoneId" required defaultValue={trade.meeting?.pickupZoneId ?? trade.snapshot.pickupZoneId ?? ''} disabled={command.pending}>
+        <label>Public pickup area<select name="pickupZoneId" required value={pickupZone} onChange={event => setPickupZone(event.target.value)} disabled={command.pending}>
           <option value="">Choose an area</option>{zones?.zones.filter((zone) => !zone.communityId).map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
         </select></label>
-        <label>Pickup date and time (Melbourne)<input type="datetime-local" required value={pickupTime} readOnly={command.pending || command.uncertain} onChange={(event) => setPickupTime(event.target.value)} /></label>
+        <label>Pickup date and time (Melbourne)<input type="datetime-local" required value={pickupTime}
+          readOnly={command.pending || command.uncertain} onChange={(event) => { setPickupTime(event.target.value); setPickupOccurrence('') }} /></label>
+        {possibleTimes.length > 1 && <label>Pickup time zone<select value={pickupOccurrence} required disabled={command.pending || command.uncertain}
+          onChange={(event) => setPickupOccurrence(event.target.value)}>
+          <option value="">Choose which local time</option>
+          {possibleTimes.map((option) => <option key={option} value={option}>{dateTime(option)}</option>)}
+        </select></label>}
         {hardLimit !== null && <p className="subtle">Pickup must be before {dateTime(trade.hardDeadline)}.</p>}
         {cutoff && <p className="subtle">If confirmed, reservation deadline {dateTime(cutoff)}.</p>}
       </>}

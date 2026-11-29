@@ -6,6 +6,7 @@ import { api, dateTime, explain, price, queryClient, useSession } from './api'
 import type { Community } from './api'
 import { accessKey, listingHref, pickZone, savedHref, titleCase } from './catalogue'
 import type { Listing, SavedSearch } from './catalogue'
+import { BundleManifest } from './listing-bundles'
 import { ListingCard } from './discovery'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status } from './ui'
 
@@ -133,6 +134,7 @@ export function ReviewListing() {
     <PageIntro title={listing.title} description={'Seller · ' + listing.seller.displayName}><span className="label-pill">{titleCase(listing.editorial)}</span></PageIntro>
     {feedback && <Status tone="success">{feedback}</Status>}
     <section className="panel form-stack">
+      <BundleManifest items={listing.bundleItems} photos={listing.photos} />
       {listing.photos.length > 0 && <div className="review-photos">{listing.photos.map((photo, index) => <div key={photo.id}><Photo src={photo.url} alt={'Listing photo ' + (index + 1)} /></div>)}</div>}
       <dl className="detail-attributes"><div><dt>Price</dt><dd>{price(listing.priceMinor, listing.currency)}</dd></div><div><dt>Condition</dt><dd>{titleCase(listing.condition)}</dd></div><div><dt>Pickup area</dt><dd>{pickZone(listing.pickupZone)}</dd></div><div><dt>Audience</dt><dd>{titleCase(listing.scope)}</dd></div></dl>
       <h2>Description</h2><p>{listing.description}</p><h2>Reported defects</h2><p>{listing.defects}</p>

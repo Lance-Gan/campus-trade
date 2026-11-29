@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -9,13 +9,17 @@ import type { BrowseResult, CatalogOptions, Listing, Scope } from './catalogue'
 import { Icon, Modal, Photo, SignInLink, Status } from './ui'
 import { pendingBrowseReturn, rememberBrowsePosition, restoreBrowsePosition } from './navigation'
 
+import { ListingComparison } from './comparison'
+import './radar.css'
+const Radar = lazy(() => import('./radar').then((m) => ({ default: m.Radar })))
+
 const scopes = [
   { id: 'explore', label: 'Explore', icon: 'explore' },
   { id: 'nearby', label: 'Nearby', icon: 'pin' },
   { id: 'campus', label: 'My Campus', icon: 'school' },
 ] as const
 
-export function ListingCard({ listing, demo = false, eager = false, onOpen }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string) => void }) {
+export function ListingCard({ listing, demo = false, eager = false, onOpen, compare }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string) => void; compare?: {selected:boolean; full:boolean; toggle:()=>void} }) {
   const session = useSession()
   const location = useLocation()
   const navigate = useNavigate()
@@ -63,6 +67,9 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen }: { 
       <div className="card-title-row"><h3 id={id}><Link to={link} state={state} onClick={openListing}>{listing.title}</Link></h3><strong>{price(listing.priceMinor, listing.currency)}</strong></div>
       <p className="card-meta"><Icon name="pin" /> {pickZone(listing.pickupZone)}</p>
       <p className="card-evidence"><Icon name={listing.seller.evidenceCount ? 'check' : 'account'} /> {listing.seller.evidenceCount ? listing.seller.evidenceCount + ' verified ' + (listing.seller.evidenceCount === 1 ? 'trade' : 'trades') : 'New member · 0 verified trades'}</p>
+      {listing.seller.score != null && <p className="card-evidence">Seller score {listing.seller.score}/100</p>}
+      {listing.availableUntil && <p className="card-meta">Pickup by {new Intl.DateTimeFormat('en-AU', { timeZone:'Australia/Melbourne',day:'numeric',month:'short' }).format(new Date(listing.availableUntil))}</p>}
+      {compare && <button className="button minimal compare-select" disabled={!compare.selected && compare.full} aria-pressed={compare.selected} aria-label={'Compare ' + listing.title} onClick={compare.toggle}>{compare.selected ? '✓ In comparison' : '+ Compare'}</button>}
       {demo && <span className="demo-tag">Demo campus</span>}
       {error && <Status tone="danger">{error}</Status>}
     </div>
@@ -76,6 +83,11 @@ export function Discovery({ scope }: { scope: Scope }) {
   const identity = accessKey(viewer)
   const location = useLocation()
   const [params, setParams] = useSearchParams()
+  const mode = params.get('view') || 'list'
+  const compareIds = [...new Set((params.get('compare') || '').split(',').filter((v) => /^[0-9a-f-]{36}$/i.test(v)))].slice(0,3)
+  const updateCompare = useCallback((ids: string[]) => {
+    setParams((prev) => { const next = new URLSearchParams(prev); if (ids.length) next.set('compare',ids.join(',')); else next.delete('compare'); return next }, {replace:true})
+  }, [setParams])
   const [filterOpen, setFilterOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState('')
@@ -97,6 +109,12 @@ export function Discovery({ scope }: { scope: Scope }) {
       : viewerCampuses.find((entry) => entry.communityId === chosenCampus)?.communityId ?? viewerCampuses[0]?.communityId
     : undefined
   const request = new URLSearchParams(params)
+  request.delete('compare')
+  request.delete('view')
+  if (mode === 'move-out' && !request.has('pickupBy')) {
+    const end = new Date(); end.setUTCDate(end.getUTCDate()+30); end.setUTCHours(23,59,59,999)
+    request.set('pickupBy',end.toISOString())
+  }
   request.set('scope', scope)
   request.set('limit', '12')
   if (community) request.set('community', community)
@@ -138,7 +156,7 @@ export function Discovery({ scope }: { scope: Scope }) {
   const viewSearch = new URLSearchParams(params)
   viewSearch.delete('cursor')
   viewSearch.delete('community')
-  viewSearch.delete('radiusKm')
+  for (const name of ['radiusKm', 'zone', 'area', 'compare']) viewSearch.delete(name)
   return <>
     <header className="market-heading">
       <h1>{sectionTitle}</h1>
@@ -146,6 +164,12 @@ export function Discovery({ scope }: { scope: Scope }) {
     <nav className="scope-tabs" aria-label="Marketplace scope">
       {scopes.map(({ id, label, icon }) => <NavLink key={id} to={scopePath[id] + (viewSearch.size ? '?' + viewSearch : '')} end><Icon name={icon} />{label}</NavLink>)}
     </nav>
+    <nav className="discovery-modes" aria-label="Discovery experiences">
+      {([['list','Listings','items'],['radar','Community Radar','pin'],['move-out','Move-out Market','trade']] as const).map(([view,label,icon]) =>
+        <button key={view} aria-pressed={mode===view} onClick={() => change({view:view==='list'?'':view})}><Icon name={icon}/>{label}</button>)}
+      <Link to="/want-board"><Icon name="chat"/>Want Board</Link>
+    </nav>
+    {mode==='move-out' && <section className="moveout-banner"><h2>Move-out Market</h2><p>Listings with a pickup deadline {params.has('pickupBy') ? 'within your selected dates' : 'in the next 30 days'}.</p></section>}
     {demo && <p className="scope-notice"><span className="demo-tag">Demo campus</span> Sample listings only. This preview gives no private campus access.</p>}
     {scope === 'campus' && demoCampuses.length > 1 && <label className="campus-select">Demo campus <select value={community ?? ''} onChange={(event) => change({ community: event.target.value })}>{!community && <option value="" disabled>Finding a preview campus</option>}{demoCampuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.name}</option>)}</select></label>}
     {scope === 'campus' && viewerCampuses.length > 1 && <label className="campus-select">Campus <select value={community} onChange={(event) => change({ community: event.target.value })}>{viewerCampuses.map((campus) => <option key={campus.communityId} value={campus.communityId}>{campus.name}</option>)}</select></label>}
@@ -162,6 +186,10 @@ export function Discovery({ scope }: { scope: Scope }) {
       <button type="button" aria-pressed={!params.has('category')} onClick={() => change({ category: '' })}>All items</button>
       {options.data?.categories.map(({ id, name }) => <button type="button" aria-pressed={params.get('category') === id} onClick={() => change({ category: params.get('category') === id ? '' : id })} key={id}>{name}</button>)}
     </nav> : null}
+    {mode==='radar' && (!viewer && scope==='campus' ? demo : true) && <Suspense fallback={<Status>Loading Community Radar</Status>}>
+      <Radar zones={options.data?.zones ?? []} counts={!listingQuery.isError ? listingQuery.data?.radarZones ?? [] : []} selected={params.get('area')} select={(id) => change({area:id})}/>
+    </Suspense>}
+    <ListingComparison ids={compareIds} demo={demo} identity={identity} update={updateCompare}/>
     <section className="listings-section" aria-labelledby="listing-heading" aria-busy={listingQuery.isPending && listingQuery.isFetching}>
       <div className="section-title">
         <div><h2 id="listing-heading" className="sr-only">Listing results</h2>
@@ -186,7 +214,8 @@ export function Discovery({ scope }: { scope: Scope }) {
       {listingQuery.isFetching && !rows.length && <div className="card-grid" aria-hidden="true">{[1, 2, 3, 4].map((item) => <div className="skeleton-card" key={item} />)}</div>}
       {listingQuery.isSuccess && !rows.length && <div className="empty-panel"><Icon name="search" size="medium" /><h3>No listings match these filters</h3><p>Try another category, pickup area or price range.</p><div className="button-row"><button className="button" onClick={() => change({}, true)}>Clear filters</button>{scope !== 'explore' && <Link className="button" to="/">Browse Explore</Link>}</div></div>}
       <div className="card-grid">
-        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} onOpen={(from) => rememberBrowsePosition(from, listing.id)} />)}
+        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} compare={{selected:compareIds.includes(listing.id), full:compareIds.length>=3,
+          toggle:() => updateCompare(compareIds.includes(listing.id) ? compareIds.filter((id) => id!==listing.id) : [...compareIds,listing.id])}} onOpen={(from) => rememberBrowsePosition(from, listing.id)} />)}
       </div>
       {(listingQuery.data?.nextCursor || params.has('cursor')) && <nav className="pagination" aria-label="Listing pages">
         {params.has('cursor') && <button type="button" className="button" onClick={() => change({})}><Icon name="previous" />First page</button>}
@@ -226,7 +255,7 @@ function Filters({ scope, params, options, results, onClose, onApply, onClear }:
     }
     const cutoff = values.pickupBy && australianTime(values.pickupBy + 'T23:59')
     onApply({
-      ...values, minPriceMinor: min?.toString() ?? '', maxPriceMinor: max?.toString() ?? '',
+      ...values, includeNew: values.minScore && !values.includeNew ? 'false' : '', minPriceMinor: min?.toString() ?? '', maxPriceMinor: max?.toString() ?? '',
       pickupBy: cutoff ? new Date(Date.parse(cutoff) + 59_999).toISOString() : '',
     })
   }
@@ -236,6 +265,9 @@ function Filters({ scope, params, options, results, onClose, onApply, onClear }:
     <label>Pickup area<select name="zone" defaultValue={params.get('zone') ?? ''}><option value="">Any pickup area</option>{options?.zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}{facetCount(results, 'zones', zone.id)}</option>)}</select></label>
     {scope === 'nearby' && <label>Radius from your chosen area (km)<input type="number" min={1} max={50} name="radiusKm" defaultValue={params.get('radiusKm') ?? ''} /></label>}
     <div className="field-pair"><label>Minimum price (AUD)<input inputMode="decimal" name="minPriceMinor" defaultValue={dollars('minPriceMinor')} /></label><label>Maximum price (AUD)<input inputMode="decimal" name="maxPriceMinor" defaultValue={dollars('maxPriceMinor')} /></label></div>
+    <label>Semester<input name="semester" maxLength={80} defaultValue={params.get('semester') ?? ''} placeholder="e.g. Semester 1"/></label>
+    <label>Minimum seller score<input name="minScore" type="number" min="0" max="100" defaultValue={params.get('minScore') ?? ''}/></label>
+    <label className="check-row"><input type="checkbox" name="includeNew" defaultChecked={params.get('includeNew') !== 'false'}/>Include new members in score-filtered results</label>
     <label>Pickup by<input type="date" name="pickupBy" defaultValue={dateOnly} /></label>
     {error && <Status tone="danger">{error}</Status>}
     <div className="button-row"><button className="button" type="button" onClick={onClear}>Clear filters</button><button className="button primary" type="submit">Apply filters</button></div>

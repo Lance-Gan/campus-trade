@@ -2,6 +2,7 @@ package com.campustrade.next.catalog;
 
 import static com.campustrade.next.catalog.CatalogHttp.invalid;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
@@ -14,14 +15,15 @@ import tools.jackson.databind.ObjectMapper;
 
 record Draft(String title, String description, String condition, String defects, Long priceMinor, String categoryId,
              String scope, UUID communityId, UUID pickupZoneId, Instant availableUntil, String pickupPreference,
-             Map<String, String> attributes) {
+             Map<String, String> attributes, @JsonInclude(JsonInclude.Include.NON_NULL) ListingInventory.Input representation) {
     private static final Set<String> FIELDS = Set.of("title", "description", "condition", "defects", "priceMinor",
-            "currency", "categoryId", "scope", "communityId", "pickupZoneId", "availableUntil", "pickupPreference", "attributes");
-    static final Draft EMPTY = new Draft("", "", null, "", null, null, "public", null, null, null, "flexible", Map.of());
+            "currency", "categoryId", "scope", "communityId", "pickupZoneId", "availableUntil", "pickupPreference", "attributes", "representation");
+    static final Draft EMPTY = new Draft("", "", null, "", null, null, "public", null, null, null, "flexible", Map.of(), null);
 
     static Draft from(CatalogData.Listing value) {
         return new Draft(value.title(), value.description(), value.condition(), value.defects(), value.priceMinor(), value.categoryId(),
-                value.scope(), value.communityId(), value.pickupZoneId(), value.availableUntil(), value.pickupPreference(), value.attributes());
+                value.scope(), value.communityId(), value.pickupZoneId(), value.availableUntil(), value.pickupPreference(), value.attributes(),
+                ListingInventory.Input.from(value.id(), value.representation()));
     }
 
     Draft patch(JsonNode change) {
@@ -44,7 +46,8 @@ record Draft(String title, String description, String condition, String defects,
         return new Draft(orEmpty(string(change, "title", title, 120)), orEmpty(string(change, "description", description, 4000)),
                 currentCondition, orEmpty(string(change, "defects", defects, 1500)), amount(change), category, currentScope,
                 identifier(change, "communityId", communityId), identifier(change, "pickupZoneId", pickupZoneId),
-                pickup == null ? null : CatalogHttp.instant(pickup, "Pickup-by"), preference, attributes(change, currentAttributes));
+                pickup == null ? null : CatalogHttp.instant(pickup, "Pickup-by"), preference, attributes(change, currentAttributes),
+                change.has("representation") ? ListingInventory.input(change.get("representation")) : representation);
     }
 
     MapSqlParameterSource parameters(UUID id, UUID owner, ObjectMapper json) {

@@ -1,3 +1,4 @@
+import { TrustTradePanel } from './TrustCasework'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -130,12 +131,14 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
   return <>
     <Link className="back-link" to="/rooms"><Icon name="back" />Your Deal Rooms</Link>
     <PageIntro title={room.title} description={'Deal Room with ' + room.counterpartName}>
+      {canSend && <Link className="button" to={'/profiles/' + room.counterpartId + '?role=' + (room.side === 'buyer' ? 'SELLER' : 'BUYER')}>View {room.counterpartName}’s trading reputation</Link>}
       {room.listingId && <Link className="button" to={'/listings/' + room.listingId}>View listing</Link>}
     </PageIntro>
     <div className="deal-layout">
       <aside className="deal-side" aria-label="Offer and trade details">
         {trade.isSuccess ? <>
           <TradePanel trade={trade.data} inRoom />
+          <TrustTradePanel tradeId={trade.data.id} />
           <section className="panel"><h2>Trade timeline</h2><TradeEvents tradeId={trade.data.id} identity={identity} /></section>
         </> : null}
         {showOffer && <NegotiationPanel offer={offer.data} />}

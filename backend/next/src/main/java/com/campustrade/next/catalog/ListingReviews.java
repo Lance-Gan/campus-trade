@@ -98,9 +98,17 @@ class ListingReviews {
         if (!Set.of("approve", "reject", "takedown").contains(action)) throw missing();
         String explanation = reason == null ? null : text(reason, "Review reason", 500);
         if (!action.equals("approve") && (explanation == null || explanation.isBlank())) throw invalid("Record a reason for the seller.");
-        accounts.lock(actor);
+        MapSqlParameterSource target = new MapSqlParameterSource("viewer", actor).addValue("id", id);
+        // Studio and trade commands acquire the seller account before listing
+        // and inventory rows. Take the same lock even when a seller is inactive.
+        List<UUID> parties = sql.queryForList("""
+                SELECT a.id FROM account a WHERE a.id IN (CAST(:viewer AS uuid),
+                    (SELECT l.owner_id FROM listing l WHERE l.id = :id AND
+                """ + CatalogStore.REVIEW_ACCESS + ")) ORDER BY a.id FOR UPDATE", target, UUID.class);
+        accounts.requireCurrent(actor);
+        if (parties.size() != 2) throw missing();
         List<UUID> locks = sql.query("SELECT l.id FROM listing l WHERE l.id = :id AND " + CatalogStore.REVIEW_ACCESS + " FOR UPDATE",
-                new MapSqlParameterSource("viewer", actor).addValue("id", id), (row, number) -> row.getObject(1, UUID.class));
+                target, (row, number) -> row.getObject(1, UUID.class));
         if (locks.isEmpty()) throw missing();
         Listing current = store.find(id, actor, "review", false);
         checkRevision(expected, current.revision());

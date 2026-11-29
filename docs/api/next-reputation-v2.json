@@ -1,0 +1,317 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade role reputation and personal history",
+    "version": "2.0.0",
+    "description": "The public role aggregate uses full UTC days and the active rule. Private history uses participant-specific event identifiers as cursors."
+  },
+  "servers": [
+    {
+      "url": "/api/v2"
+    }
+  ],
+  "paths": {
+    "/members/{id}/trust": {
+      "get": {
+        "summary": "Read current aggregate for an accessible member and role",
+        "security": [
+          {},
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TrustRole"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized evidence projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A current member session is required for private history."
+          },
+          "404": {
+            "description": "Profile unavailable to this reader."
+          },
+          "422": {
+            "description": "Invalid role."
+          }
+        }
+      }
+    },
+    "/me/trust/history": {
+      "get": {
+        "summary": "Page through your own trading evidence",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized evidence projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A current member session is required for private history."
+          },
+          "404": {
+            "description": "Profile unavailable to this reader."
+          },
+          "422": {
+            "description": "Invalid role."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {},
+    "schemas": {
+      "TrustRole": {
+        "type": "string",
+        "enum": [
+          "BUYER",
+          "SELLER"
+        ]
+      },
+      "TrustDimension": {
+        "type": "object",
+        "required": [
+          "dimension",
+          "observations",
+          "positives",
+          "raw",
+          "estimate",
+          "weight"
+        ],
+        "properties": {
+          "dimension": {
+            "type": "string"
+          },
+          "observations": {
+            "type": "integer"
+          },
+          "positives": {
+            "type": "integer"
+          },
+          "raw": {
+            "type": "number"
+          },
+          "estimate": {
+            "type": "number"
+          },
+          "weight": {
+            "type": "integer"
+          }
+        }
+      },
+      "TrustSummary": {
+        "type": "object",
+        "required": [
+          "role",
+          "asOf",
+          "windowStart",
+          "ruleVersion",
+          "prior",
+          "verifiedTrades",
+          "verifiedReviews",
+          "eligibleTrades",
+          "counterparties",
+          "score",
+          "strength",
+          "dimensions"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/TrustRole"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "windowStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "ruleVersion": {
+            "type": "string"
+          },
+          "prior": {
+            "type": "object",
+            "required": [
+              "positive",
+              "negative"
+            ],
+            "properties": {
+              "positive": {
+                "type": "number"
+              },
+              "negative": {
+                "type": "number"
+              }
+            }
+          },
+          "verifiedTrades": {
+            "type": "integer"
+          },
+          "verifiedReviews": {
+            "type": "integer"
+          },
+          "eligibleTrades": {
+            "type": "integer"
+          },
+          "counterparties": {
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strength": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT",
+              "LIMITED",
+              "MORE_HISTORY"
+            ]
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrustDimension"
+            }
+          }
+        }
+      },
+      "HistoryEntry": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "role",
+          "dimension",
+          "reason",
+          "effectiveAt",
+          "ruleVersion",
+          "caseId",
+          "operation"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TrustRole"
+          },
+          "dimension": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ruleVersion": {
+            "type": "string"
+          },
+          "caseId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operation": {
+            "type": "string"
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            }
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "CTNEXT_SESSION"
+      }
+    }
+  }
+}

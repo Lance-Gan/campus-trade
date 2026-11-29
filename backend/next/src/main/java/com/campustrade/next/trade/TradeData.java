@@ -104,7 +104,9 @@ final class TradeData {
 
     record Snapshot(String title, String condition, String defects, String scope, Long amountMinor, String currency,
                     UUID pickupZoneId, Instant availableUntil, Long listingRevision, String buyerAlias, String sellerAlias,
-                    String mediaClassification, String terms) {}
+                    String mediaClassification, String terms, List<BundleComponent> bundleItems) {}
+
+    record BundleComponent(String name, String defects) {}
 
     record Meeting(long revision, UUID pickupZoneId, String pickupZoneName, Instant startsAt, Side proposerSide,
                    String status, Instant confirmationDeadline) {}

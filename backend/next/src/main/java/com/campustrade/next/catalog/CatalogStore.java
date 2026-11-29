@@ -25,13 +25,21 @@ class CatalogStore {
             z.community_id AS zone_community
             """;
     static final String COLUMNS = """
-            l.*, a.display_name AS seller_name,
+            l.*, a.display_name AS seller_name, trust_summary(l.owner_id,'SELLER')::text AS seller_evidence,
             EXISTS (SELECT 1 FROM favorite f WHERE f.account_id = CAST(:viewer AS uuid) AND f.listing_id = l.id) AS is_favorite,
             EXISTS (SELECT 1 FROM account v WHERE v.id = CAST(:viewer AS uuid) AND v.active AND v.demo = l.demo
                          AND v.principal_kind = 'member' AND v.id <> l.owner_id) AS eligible_actor,
             (SELECT COALESCE(jsonb_agg(jsonb_build_array(m.id, m.width, m.height) ORDER BY p.position), '[]'::jsonb)::text
                  FROM listing_photo p JOIN listing_media m ON m.id = p.media_id AND m.state = 'ready'
                  WHERE p.listing_id = l.id) AS photos_json,
+            CASE WHEN l.kind = 'bundle' OR :access = 'studio' THEN
+                (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                        'itemId', CASE WHEN :access = 'studio' THEN i.item_id END,
+                        'name', coalesce(i.name, item.name, nullif(btrim(source.title), ''), 'Untitled item'),
+                        'photoId', i.photo_id, 'defects', i.defects) ORDER BY i.position), '[]'::jsonb)::text
+                    FROM listing_inventory i JOIN catalog_inventory_item item ON item.id = i.item_id
+                    LEFT JOIN listing source ON source.id = item.id AND item.name IS NULL AND i.name IS NULL
+                    WHERE i.listing_id = l.id) ELSE '[]' END AS inventory_json,
             CASE WHEN :access = 'studio' THEN (SELECT count(*) FROM viewed v WHERE v.listing_id = l.id) END AS view_count,
             """ + ZONE_COLUMNS;
     static final String JOINS = """
@@ -59,6 +67,9 @@ class CatalogStore {
                 THEN catalog_zone_distance(z, origin) <= :radius ELSE l.pickup_zone_id = CAST(:zone AS uuid) END))
             AND (CAST(:category AS text) IS NULL OR l.category_id = :category)
             AND (CAST(:condition AS text) IS NULL OR l.condition = :condition)
+            AND (CAST(:semester AS text) IS NULL OR lower(l.attributes->>'semester')=:semester)
+            AND (CAST(:minScore AS integer) IS NULL OR trust_matches_filter(l.owner_id,:minScore,:includeNew))
+            AND (z.community_id IS NULL OR (l.scope='campus' AND l.community_id=z.community_id))
             AND (CAST(:minimum AS bigint) IS NULL OR l.price_minor >= :minimum)
             AND (CAST(:maximum AS bigint) IS NULL OR l.price_minor <= :maximum)
             AND (CAST(:pickup AS timestamptz) IS NULL OR l.available_until <= :pickup)
@@ -84,17 +95,21 @@ class CatalogStore {
                  FROM (SELECT pickup_zone_id, count(*) n FROM candidates WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) c) AS facet_zones
             """;
     static final String SEARCH = """
-            WITH candidates AS MATERIALIZED (
+            WITH scoped AS MATERIALIZED (
                 SELECT l.id, l.category_id, l.condition, l.pickup_zone_id, l.material_revision, l.published_at,
             """ + SCORE + """
                    AS sort_score
                 FROM catalog_visible_listings(CAST(:viewer AS uuid), :demo) l
                 LEFT JOIN pickup_zone z ON z.id = l.pickup_zone_id
-                LEFT JOIN pickup_zone origin ON origin.id = CAST(:zone AS uuid)
+                LEFT JOIN pickup_zone origin ON origin.id = CAST(:zone AS uuid) AND catalog_zone_visible(origin,CAST(:viewer AS uuid),:demo)
                 WHERE
             """ + SEARCH_CLAUSES + """
+            ), candidates AS MATERIALIZED (
+                SELECT * FROM scoped WHERE CAST(:area AS uuid) IS NULL OR pickup_zone_id=:area
             ), stats AS (
                 SELECT count(*) AS total,
+                    (SELECT coalesce(jsonb_agg(jsonb_build_array(pickup_zone_id,n) ORDER BY pickup_zone_id),'[]')::text
+                     FROM (SELECT pickup_zone_id,count(*) n FROM scoped WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) areas) AS radar_zones,
                     COALESCE(bit_xor(hashtextextended(id::text || '/' || material_revision::text, 0)), 0) AS fingerprint,
             """ + FACET_QUERIES + """
                 FROM candidates
@@ -103,9 +118,14 @@ class CatalogStore {
                 WHERE CAST(:last_score AS bigint) IS NULL OR
                     (sort_score, published_at, id) < (CAST(:last_score AS bigint), CAST(:last_time AS timestamptz), CAST(:last_id AS uuid))
                 ORDER BY sort_score DESC, published_at DESC, id DESC LIMIT :rows
+            ), page_sellers AS MATERIALIZED (
+                SELECT seller_id, trust_summary(seller_id,'SELLER')::text AS seller_evidence FROM (
+                    SELECT DISTINCT l.owner_id AS seller_id FROM page JOIN listing l ON l.id=page.id
+                ) owners
             ), projection AS (
                 SELECT page.sort_score,
-            """ + COLUMNS + " FROM page JOIN listing l ON l.id = page.id " + JOINS + """
+            """ + COLUMNS.replace("trust_summary(l.owner_id,'SELLER')::text", "page_sellers.seller_evidence")
+                + " FROM page JOIN listing l ON l.id = page.id JOIN page_sellers ON page_sellers.seller_id=l.owner_id " + JOINS + """
             ) SELECT stats.*, projection.* FROM stats LEFT JOIN projection ON true
             ORDER BY projection.sort_score DESC, projection.published_at DESC, projection.id DESC
             """;
@@ -135,17 +155,18 @@ class CatalogStore {
             }
             long total = results.getLong("total");
             Facets facets = new Facets(facet(results, "facet_categories"), facet(results, "facet_conditions"), facet(results, "facet_zones"));
+            List<Count> radarZones = facet(results, "radar_zones");
             List<Listing> items = new ArrayList<>(limit);
             ListingCursor.Position last = null;
             do {
                 UUID id = results.getObject("id", UUID.class);
                 if (id == null) break;
-                if (items.size() == limit) return new Page(items, cursors.encode(last, context), total, facets);
+                if (items.size() == limit) return new Page(items, cursors.encode(last, context), total, facets, radarZones);
                 Listing listing = listing(results, "public", viewer, criteria.demo());
                 items.add(listing);
                 last = new ListingCursor.Position(fingerprint, results.getLong("sort_score"), listing.publishedAt(), listing.id());
             } while (results.next());
-            return new Page(items, null, total, facets);
+            return new Page(items, null, total, facets, radarZones);
         });
     }
 
@@ -183,8 +204,8 @@ class CatalogStore {
                     return new Category(row.getString(1), row.getString(2), attributes);
                 });
         List<Zone> zones = sql.query("SELECT " + ZONE_COLUMNS + " FROM pickup_zone z "
-                        + "WHERE CAST(:viewer AS uuid) IS NULL OR EXISTS (SELECT 1 FROM account a WHERE a.id = CAST(:viewer AS uuid) AND a.demo = z.demo) "
-                        + "ORDER BY demo DESC, z.name", new MapSqlParameterSource("viewer", viewer), (row, number) -> zone(row));
+                        + "WHERE catalog_zone_visible(z,CAST(:viewer AS uuid),:demo) "
+                        + "ORDER BY demo DESC, z.name", projection(viewer, "public", demoPreview), (row, number) -> zone(row));
         UUID preview = null;
         if (viewer == null && demoPreview) {
             List<UUID> communities = sql.query("""
@@ -215,6 +236,7 @@ class CatalogStore {
         boolean demo = row.getBoolean("demo");
         boolean review = access.equals("review");
         boolean studio = access.equals("studio");
+        String kind = row.getString("kind");
         String mediaQuery = review || studio ? "?context=" + access : (viewer == null && demo && demoPreview ? "?demo=true" : "");
         List<Photo> photos = new ArrayList<>();
         for (JsonNode photo : json.readTree(row.getString("photos_json"))) {
@@ -225,6 +247,16 @@ class CatalogStore {
         }
         Map<String, String> attributes = new LinkedHashMap<>();
         json.readTree(row.getString("attributes")).properties().forEach(entry -> attributes.put(entry.getKey(), entry.getValue().asString()));
+        List<BundleItem> bundle = new ArrayList<>();
+        List<InventoryLink> inventory = new ArrayList<>();
+        for (JsonNode unit : json.readTree(row.getString("inventory_json"))) {
+            String name = unit.get("name").asString();
+            String photo = unit.get("photoId").asString(null);
+            UUID photoId = photo == null ? null : UUID.fromString(photo);
+            String defects = unit.get("defects").asString(null);
+            if ("bundle".equals(kind)) bundle.add(new BundleItem(name, photoId, defects));
+            if (studio) inventory.add(new InventoryLink(UUID.fromString(unit.get("itemId").asString()), name, photoId, defects));
+        }
         List<String> actions = new ArrayList<>();
         if (studio) {
             if (!reserved && !sold && !editorial.equals("removed")) actions.add("edit");
@@ -240,14 +272,17 @@ class CatalogStore {
             actions.addAll(List.of("favorite", "offer"));
             if (row.getObject("price_minor") != null) actions.add("reserve");
         }
+        JsonNode trust = json.readTree(row.getString("seller_evidence"));
         return new Listing(id, row.getLong("revision"), row.getLong("material_revision"), row.getString("title"),
                 row.getString("description"), row.getString("condition"), row.getString("defects"),
                 row.getObject("price_minor", Long.class), row.getString("currency"), row.getString("category_id"),
                 row.getString("scope"), row.getObject("community_id", UUID.class), row.getObject("pickup_zone_id", UUID.class),
                 zone(row), instant(row, "available_until"), row.getString("pickup_preference"), attributes,
                 editorial, availability, reserved, sold, demo, instant(row, "published_at"), instant(row, "updated_at"),
-                new Seller(owner, row.getString("seller_name"), demo, 0), photos, row.getBoolean("is_favorite"), actions,
-                review || studio ? row.getString("review_reason") : null, row.getObject("view_count", Long.class));
+                new Seller(owner, row.getString("seller_name"), demo, trust.path("verifiedTrades").asLong(),
+                        trust.path("score").isNumber() ? trust.path("score").asInt() : null, trust.path("strength").asString()), photos, row.getBoolean("is_favorite"), actions,
+                review || studio ? row.getString("review_reason") : null, row.getObject("view_count", Long.class),
+                kind, bundle, studio ? new Representation(kind, inventory) : null);
     }
 
     private List<Count> facet(ResultSet results, String column) throws SQLException {

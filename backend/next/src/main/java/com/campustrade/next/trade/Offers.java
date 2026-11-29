@@ -21,6 +21,7 @@ public class Offers {
             SELECT o.*, t.id AS trade_id, t.state AS trade_state, t.deadline,
                 (t.id IS NOT NULL OR (policy.audience AND l.editorial='approved' AND l.availability='listed')) AS readable,
                 CASE WHEN t.id IS NOT NULL AND policy.audience AND l.editorial NOT IN ('removed','hidden')
+                    AND catalog_area_compatible((t.snapshot->>'pickupZoneId')::uuid,l.scope,l.community_id,l.demo)
                     AND t.snapshot->>'scope'=l.scope AND (l.scope='public' OR
                         COALESCE(t.snapshot->>'communityId'=l.community_id::text,
                                  t.snapshot->>'listingRevision'=l.material_revision::text))
@@ -39,6 +40,7 @@ public class Offers {
             CROSS JOIN LATERAL (
                 SELECT b.active AND s.active AND b.demo=l.demo AND s.demo=l.demo
                     AND b.principal_kind='member' AND s.principal_kind='member'
+                    AND catalog_area_compatible(l.pickup_zone_id,l.scope,l.community_id,l.demo)
                     AND (l.scope='public' OR (catalog_active_member(b.id,l.community_id)
                         AND catalog_active_member(s.id,l.community_id)))
                     AND NOT EXISTS (SELECT 1 FROM account_block

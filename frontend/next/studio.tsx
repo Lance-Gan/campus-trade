@@ -3,32 +3,49 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { amountToMinor, api, ApiError, currentSessionGeneration, dateTime, explain, fallbackError, price, queryClient, useSession } from './api'
-import { accessKey, australianTime, getOptions, optionsKey, pickupInput, titleCase } from './catalogue'
+import { accessKey, australianTimes, getOptions, optionsKey, pickupInput, titleCase } from './catalogue'
 import type { CatalogOptions, Listing } from './catalogue'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status } from './ui'
+import { BundleEditor, BundleManifest } from './listing-bundles'
 
 import { readDraftScratch, retainDraftScratch } from './draft-memory'
 import type { FormFields, PendingUpload } from './draft-memory'
 
 function formOf(listing: Listing): FormFields {
+  const localPickup = pickupInput(listing.availableUntil)
+  const savedPickup = listing.availableUntil ? Date.parse(listing.availableUntil) : null
+  const occurrence = savedPickup === null ? '' : australianTimes(localPickup)
+    .find((option) => Date.parse(option) === Math.floor(savedPickup / 60_000) * 60_000) ?? ''
+  const kind = listing.representation?.kind ?? 'single'
+  const items = (listing.representation?.items ?? []).filter((item) => kind === 'bundle' || item.itemId !== listing.id)
+    .map(({ itemId, photoId, defects }) => ({ itemId, photoId, defects }))
   return {
     title: listing.title ?? '', description: listing.description ?? '', condition: listing.condition ?? '', defects: listing.defects ?? '',
     price: Number.isFinite(listing.priceMinor) ? (listing.priceMinor / 100).toFixed(2) : '',
     categoryId: listing.categoryId ?? '', scope: listing.scope ?? 'public', communityId: listing.communityId ?? '',
-    pickupZoneId: listing.pickupZoneId ?? '', availableUntil: pickupInput(listing.availableUntil),
+    pickupZoneId: listing.pickupZoneId ?? '', availableUntil: localPickup, pickupOccurrence: occurrence,
     pickupPreference: listing.pickupPreference ?? 'flexible', attributes: listing.attributes ?? {},
+    representation: { kind, items },
   }
 }
 
-function patchFor(form: FormFields) {
-  const { price: amount, ...details } = form
+function pickupDeadline(availableUntil: string, pickupOccurrence: string, listing: Listing) {
+  const times = australianTimes(availableUntil)
+  const instant = times.length === 1 ? times[0] : times.find((option) => option === pickupOccurrence)
+  const current = listing.availableUntil
+  if (instant && current && Date.parse(instant) === Math.floor(Date.parse(current) / 60_000) * 60_000) return current
+  return instant ?? null
+}
+
+function patchFor(form: FormFields, listing: Listing) {
+  const { price: amount, pickupOccurrence, ...details } = form
   const cents = amountToMinor(amount)
   return {
     ...details,
     categoryId: details.categoryId || null,
     communityId: details.scope === 'campus' ? details.communityId || null : null,
     pickupZoneId: details.pickupZoneId || null,
-    availableUntil: australianTime(details.availableUntil),
+    availableUntil: pickupDeadline(details.availableUntil, pickupOccurrence, listing),
     ...(cents !== null ? { priceMinor: cents } : amount.trim() === '' ? { priceMinor: null } : {}),
   }
 }
@@ -118,6 +135,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   const locked = useRef(false)
   const stepHead = useRef<HTMLHeadingElement>(null)
   const formDirty = JSON.stringify(savedForm) !== JSON.stringify(form)
+  const pickupTimes = australianTimes(form.availableUntil)
   const editable = listing.allowedActions.includes('edit') && listing.editorial !== 'pending'
   const canHide = listing.allowedActions.includes('hide')
   const canRelist = listing.allowedActions.includes('relist')
@@ -151,6 +169,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     live.current.form = target
     remember()
     setForm(target)
+    setError('')
     setSuccess('')
     setSaveState(JSON.stringify(target) === JSON.stringify(live.current.saved) ? 'Draft saved' : 'Draft changes pending')
   }
@@ -166,10 +185,13 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   async function save() {
     const { saved, form: fields, listing: current } = live.current
     if (JSON.stringify(saved) === JSON.stringify(fields)) return current
+    if (fields.availableUntil && !pickupDeadline(fields.availableUntil, fields.pickupOccurrence, current)) {
+      throw new Error('Choose a valid Melbourne pickup deadline before saving.')
+    }
     setSaveState('Saving draft…')
     try {
       const entry = await api<Listing>('/studio/listings/' + current.id, {
-        method: 'PATCH', revision: current.revision, body: patchFor(fields), csrf: session?.csrfToken,
+        method: 'PATCH', revision: current.revision, body: patchFor(fields, current), csrf: session?.csrfToken,
       })
       receive(entry)
       live.current.saved = fields
@@ -192,7 +214,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     try { await action() }
     catch (failure) {
       if (mutationGeneration.current !== currentSessionGeneration()) return
-      if (failure instanceof ApiError && (failure.status === 412 || (failure.status === 409 && label !== 'upload'))) setConflict(true)
+      if (failure instanceof ApiError && failure.status === 412) setConflict(true)
       setError(explain(failure))
     } finally {
       locked.current = false
@@ -290,10 +312,15 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     if (form.title.trim().length < 4 || !form.description.trim() || !form.defects.trim() || !form.condition || !form.categoryId || cents === null) {
       setError('Complete item details with a price, condition and defect disclosure.')
       go(1)
+    } else if (form.representation.kind === 'bundle' && (form.representation.items.length < 2 ||
+      form.representation.items.some((item) => !item.photoId || !item.defects?.trim()))) {
+      setError('Include at least two items, with a photo and defect disclosure for each.')
+      go(1)
     } else if (!listing.photos.length) {
       setError('Upload at least one photo.')
       go(0)
-    } else if (!form.pickupZoneId || (form.scope === 'campus' && !form.communityId) || (form.availableUntil && !australianTime(form.availableUntil))) {
+    } else if (!form.pickupZoneId || (form.scope === 'campus' && !form.communityId) ||
+      (form.availableUntil && !pickupDeadline(form.availableUntil, form.pickupOccurrence, listing))) {
       setError('Choose a pickup area and eligible audience. Times must exist in Melbourne local time.')
       go(2)
     } else void command('submit')
@@ -365,6 +392,18 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
                     <button className="button" type="button" aria-label={'Remove photo ' + (index + 1)} disabled={!!working || conflict} onClick={() => void run('remove', async () => {
                       const current = await save()
                       receive(await api<Listing>('/studio/listings/' + current.id + '/photos/' + photo.id, { method: 'DELETE', revision: current.revision, csrf: session?.csrfToken }))
+                      const clearPhoto = (fields: FormFields): FormFields => ({
+                        ...fields,
+                        representation: {
+                          ...fields.representation,
+                          items: fields.representation.items.map((item) => item.photoId === photo.id ? { ...item, photoId: null } : item),
+                        },
+                      })
+                      live.current.form = clearPhoto(live.current.form)
+                      live.current.saved = clearPhoto(live.current.saved)
+                      setForm(live.current.form)
+                      setSavedForm(live.current.saved)
+                      remember()
                     })}>Remove</button>
                   </div></div>
                 </li>)}
@@ -380,17 +419,27 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
               <label>Reported defects<textarea required maxLength={1500} rows={3} value={form.defects} onChange={(event) => change({ defects: event.target.value })} aria-describedby="disclosure" /></label>
               <p id="disclosure" className="subtle">Describe wear, damage or missing parts. Enter “None known” if you checked and found none.</p>
               <label>Price (AUD)<input required value={form.price} inputMode="decimal" maxLength={10} onChange={(event) => change({ price: event.target.value })} /></label>
+              <BundleEditor identity={identity} listing={listing} value={form.representation} disabled={!!working || conflict}
+                change={(representation) => change({ representation })} />
               {category?.attributes.map((entry) => <label key={entry.key}>{entry.label}<input maxLength={120} value={form.attributes[entry.key] ?? ''} onChange={(event) => change({ attributes: { ...form.attributes, [entry.key]: event.target.value } })} /></label>)}
             </section>}
             {step === 2 && <section className="form-stack">
               {audience}
               <label>Public pickup area<select required value={form.pickupZoneId} onChange={(event) => change({ pickupZoneId: event.target.value })}><option value="">Choose a pickup area</option>{zones.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
               <label>Pickup preference<select value={form.pickupPreference} onChange={(event) => change({ pickupPreference: event.target.value })}><option value="flexible">Flexible</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select></label>
-              <label>Pickup deadline (Melbourne time)<input type="datetime-local" value={form.availableUntil} onChange={(event) => change({ availableUntil: event.target.value })} /></label>
+              <label>Pickup deadline (Melbourne time)<input type="datetime-local" value={form.availableUntil}
+                onChange={(event) => change({ availableUntil: event.target.value, pickupOccurrence: '' })} /></label>
+              {pickupTimes.length > 1 && <label>Pickup deadline time zone<select value={form.pickupOccurrence}
+                onChange={(event) => change({ pickupOccurrence: event.target.value })}>
+                <option value="">Choose which local time</option>
+                {pickupTimes.map((option) => <option key={option} value={option}>{dateTime(option)}</option>)}
+              </select></label>}
               <p className="subtle">Use a public pickup area. Keep private addresses and personal contact details out of the listing.</p>
             </section>}
             {step === 3 && <form className="form-stack" onSubmit={submit}>
               <dl className="detail-attributes"><div><dt>Item</dt><dd>{form.title || 'Title required'}</dd></div><div><dt>Reported defects</dt><dd>{form.defects || 'Disclosure required'}</dd></div><div><dt>Photo count</dt><dd>{listing.photos.length}</dd></div><div><dt>Visibility</dt><dd>{form.scope === 'campus' ? campus.find((entry) => entry.communityId === form.communityId)?.name ?? 'Campus required' : 'Public marketplace'}</dd></div></dl>
+              <BundleManifest items={listing.bundleItems} photos={listing.photos} />
+              {listing.availableUntil && <p>Pickup by <time dateTime={listing.availableUntil}>{dateTime(listing.availableUntil)}</time>.</p>}
               <p>After submission, a moderator checks the photos, condition and pickup details before publication.</p>
               {listing.allowedActions.includes('submit') && <button className="button primary" disabled={!!working || conflict}>{working === 'submit' ? 'Submitting…' : 'Submit for review'}</button>}
               {canHide && <button className="button danger-button" type="button" disabled={!!working} onClick={() => setConfirmHide(true)}>Hide listing</button>}
@@ -402,6 +451,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
             </div>
           </div>
         </> : <section className="panel form-stack"><h2>{titleCase(listing.editorial)} listing</h2><p>{listing.editorial === 'pending' ? 'This listing is waiting for moderator review. You can check the outcome in Listing Studio.' : 'The current listing state controls when edits and review are available.'}</p>
+          <BundleManifest items={listing.bundleItems} photos={listing.photos} />
           {error && <Status tone="danger">{error}</Status>}
           {listing.editorial === 'hidden' && <button className="button primary" disabled={!!working} onClick={() => void command('relist')}>Relist for review</button>}
           <Link className="button" to="/studio">See your listings</Link>

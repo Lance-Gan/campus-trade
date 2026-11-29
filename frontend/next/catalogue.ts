@@ -21,6 +21,23 @@ export interface PhotoRecord {
   height: number
 }
 
+export interface BundleItem {
+  name: string
+  photoId?: string | null
+  defects: string | null
+}
+
+export interface InventorySelection {
+  itemId: string
+  photoId: string | null
+  defects: string | null
+}
+
+export interface ListingRepresentation {
+  kind: 'single' | 'bundle'
+  items: InventorySelection[]
+}
+
 export interface Listing {
   id: string
   revision: number
@@ -46,12 +63,15 @@ export interface Listing {
   demo: boolean
   publishedAt: string | null
   updatedAt: string
-  seller: { id: string; displayName: string; demo: boolean; evidenceCount: number }
+  seller: { id: string; displayName: string; demo: boolean; evidenceCount: number; score: number | null; strength: string }
   photos: PhotoRecord[]
   favorite: boolean
   allowedActions: string[]
   reviewReason?: string | null
   viewCount?: number
+  kind?: ListingRepresentation['kind']
+  bundleItems?: BundleItem[]
+  representation?: { kind: ListingRepresentation['kind']; items: (InventorySelection & { name: string })[] } | null
 }
 
 export interface CatalogOptions {
@@ -65,6 +85,7 @@ export interface BrowseResult {
   items: Listing[]
   nextCursor: string | null
   total: number
+  radarZones: { id: string; count: number }[]
   facets: Record<'categories' | 'conditions' | 'zones', { id: string; count: number }[]>
 }
 
@@ -75,6 +96,10 @@ export interface SavedSearch {
   community?: string
   zone?: string
   radiusKm?: number
+  area?: string
+  semester?: string
+  minScore?: number
+  includeNew?: boolean
   q?: string
   category?: string
   condition?: string
@@ -108,7 +133,7 @@ export function pickZone(zone?: Zone | null) {
   return zone ? zone.name : 'Pickup area to be arranged'
 }
 
-export const filterKeys = ['q', 'category', 'condition', 'zone', 'radiusKm', 'minPriceMinor', 'maxPriceMinor', 'pickupBy', 'sort'] as const
+export const filterKeys = ['q', 'category', 'condition', 'zone', 'radiusKm', 'minPriceMinor', 'maxPriceMinor', 'pickupBy', 'sort', 'area', 'semester', 'minScore', 'includeNew'] as const
 
 export function searchSnapshot(params: URLSearchParams, scope: Scope, name: string) {
   const selected = Object.fromEntries([...params].filter(([key, value]) => value && [...filterKeys, 'community'].some((allowed) => allowed === key)))
@@ -136,10 +161,14 @@ export function pickupInput(value?: string | null): string {
   return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute
 }
 
-export function australianTime(value?: string) {
-  if (!value) return null
+export function australianTimes(value?: string) {
+  if (!value) return []
   const asUtc = Date.parse(value + ':00Z')
-  if (Number.isNaN(asUtc)) return null
+  if (Number.isNaN(asUtc)) return []
   const possibilities = [11, 10].map((hours) => new Date(asUtc - hours * 3_600_000).toISOString())
-  return possibilities.find((candidate) => pickupInput(candidate) === value) ?? null
+  return possibilities.filter((candidate) => pickupInput(candidate) === value)
+}
+
+export function australianTime(value?: string) {
+  return australianTimes(value)[0] ?? null
 }

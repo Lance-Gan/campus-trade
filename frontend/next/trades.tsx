@@ -1,3 +1,4 @@
+import { BundleManifest } from './listing-bundles'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -90,13 +91,14 @@ export function ListingDetail() {
         <p className="detail-pickup"><Icon name="pin" />{pickZone(listed.pickupZone)}</p>
         {listed.availableUntil && <p className="subtle">Pickup by {dateTime(listed.availableUntil)}</p>}
         {listed.description && <section className="detail-section"><h2>About this item</h2><p>{listed.description}</p></section>}
+        <BundleManifest items={listed.bundleItems} photos={listed.photos}/>
         <section className="detail-section"><h2>Reported defects</h2><p>{listed.defects || 'No defects were described by the seller.'}</p></section>
         {Object.entries(listed.attributes).length > 0 && <dl className="detail-attributes">{Object.entries(listed.attributes).map(([key, value]) => <div key={key}><dt>{titleCase(key)}</dt><dd>{value}</dd></div>)}</dl>}
         <section className="seller-summary">
           <span className="square-icon"><Icon name="account" /></span>
           <div><h2>{demo ? listed.seller.displayName : <Link to={'/profiles/' + listed.seller.id}>{listed.seller.displayName}</Link>}</h2>
             <p>{listed.seller.evidenceCount ? listed.seller.evidenceCount + ' verified trades' : 'New member · 0 verified trades'}</p>
-            {!listed.seller.evidenceCount && <p>Not enough trading history</p>}
+            {listed.seller.score == null ? <p>Not enough trading history</p> : <p>Seller score {listed.seller.score}/100</p>}
           </div>
         </section>
         {listed.sold && <Status>This item has been sold.</Status>}

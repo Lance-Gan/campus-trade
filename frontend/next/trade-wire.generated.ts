@@ -34,6 +34,11 @@ export type OfferCard = {
   terms?: string | null
 }
 
+export type BundleComponent = {
+  name: string
+  defects: string
+}
+
 export type TradeSnapshot = {
   title: string
   condition: string | null
@@ -47,7 +52,21 @@ export type TradeSnapshot = {
   buyerAlias: string | null
   sellerAlias: string | null
   mediaClassification: string | null
+  bundleItems: Array<BundleComponent>
   terms?: string | null
+}
+
+export type MeetingReminderInput = {
+  meetingRevision: number
+  enabled: boolean
+}
+
+export type MeetingReminderPreference = {
+  meetingRevision: number | null
+  enabled: boolean
+  canEnable: boolean
+  canDisable: boolean
+  sent: boolean
 }
 
 export type TradeMeeting = {

@@ -1,0 +1,25 @@
+.trust-profile { border:1px solid var(--divider); border-radius:16px; background:white; overflow:hidden; margin:16px 0; }
+.trust-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:20px; }
+.trust-switch { display:flex; background:var(--subtle); border-radius:28px; padding:3px; }
+.trust-switch button { font:inherit; font-weight:600; color:var(--muted); border:0; background:transparent; min-height:44px; padding:6px 14px; cursor:pointer; border-radius:24px; }
+.trust-switch [aria-pressed=true] { color:white; background:var(--action); }
+.trust-overview { display:grid; grid-template-columns:minmax(140px, .95fr) 1.5fr; margin:0 20px; gap:8px; }
+.trust-score { background:#173c32; color:white; padding:22px; border-radius:12px; display:flex; flex-direction:column; justify-content:center; }
+.trust-score strong { font-size:clamp(1.6rem,4vw,2.6rem); line-height:1.15; margin:6px 0; }
+.trust-score strong small { font-size:.95rem; }
+.trust-score>span,.trust-score p { font-size:.88rem; color:#d8efe3; }
+.trust-counts { display:grid; grid-template-columns:1fr 1fr; gap:2px; overflow:hidden; border-radius:12px; }
+.trust-counts div { background:#edf2ed; padding:12px; }
+.trust-counts dd { margin:0; font-size:1.35rem; font-weight:700; }
+.trust-counts dt,.trust-evidence small { color:var(--muted); font-size:.85rem; }
+.trust-evidence { padding:20px; }
+.trust-evidence ul { list-style:none; padding:0; }
+.trust-evidence li { padding:12px 0; border-bottom:1px solid var(--divider); }
+.trust-evidence li div:first-child { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.trust-track { height:6px; margin:7px 0; background:var(--subtle); border-radius:4px; overflow:hidden; }
+.trust-track span { display:block; height:100%; background:var(--action); }
+.trust-evidence details { margin:12px 0; }
+.trust-evidence summary { cursor:pointer; min-height:44px; font-weight:600; }
+.trust-evidence p { margin:.35rem 0; }
+.trust-evidence small { display:block; }
+@media(max-width:520px) { .trust-overview { grid-template-columns:1fr; } .trust-score { padding:16px; } }
