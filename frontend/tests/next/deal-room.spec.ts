@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { nextTestOrigin as origin, verifyRunProof } from './run-proof'
-import type { OfferCard, TradeEvent, TradeView } from '../../next/trade-wire.generated'
+import type { DealRoom, OfferCard, ReadCursor, RoomMessagePage, TradeEvent, TradeView } from '../../next/trade-wire.generated'
 
 type Role = 'buyer' | 'seller' | 'moderator'
 interface FixtureListing { id: string; title: string; revision: number }
@@ -347,15 +347,18 @@ test('room history persists across offline catch-up, retries, photo reads, pagin
     await seller.goto(room)
     const inbound = seller.getByText(committed, { exact: true })
     await expect(inbound).not.toBeInViewport()
-    const sent = () => buyer.request.get('/api/v2' + room + '/messages').then((response) => response.json()) as Promise<{messages: {text: string; readAt: string | null}[]}>
     const possibleOffscreenRead = await seller.waitForRequest((req) => req.url().endsWith(room + '/read') && req.method() === 'PUT', { timeout: 650 }).then(() => true, (error: Error) => {
       if (error.name !== 'TimeoutError') throw error
       return false
     })
     expect(possibleOffscreenRead).toBeFalsy()
-    expect((await sent()).messages.find((entry) => entry.text === committed)?.readAt).toBeNull()
+    const sent = (await records<RoomMessagePage>(buyer, room + '/messages')).messages.find((entry) => entry.text === committed)
+    expect(sent?.readAt).toBeNull()
+    expect(sent).not.toHaveProperty('sequence')
+    const observed = seller.waitForRequest((req) => req.url().endsWith(room + '/read') && req.method() === 'PUT')
     await inbound.scrollIntoViewIfNeeded()
     await expect(inbound).toBeInViewport()
+    expect((await observed).postDataJSON() satisfies ReadCursor).toEqual({ messageIds: [sent!.id] })
     const own = buyer.getByRole('listitem').filter({ has: buyer.getByText(committed, { exact: true }) })
     await expect(own).toContainText('Read')
     await seller.setViewportSize({ width: 1280, height: 720 })
@@ -403,6 +406,8 @@ test('room history persists across offline catch-up, retries, photo reads, pagin
     expect((await guest.request.get('/api/v2' + room + '/messages')).status()).toBe(401)
     expect((await moderator.request.get(photo!)).status()).toBe(404)
     expect((await moderator.request.get('/api/v2' + room + '/messages')).status()).toBe(404)
+    await expect.poll(() => received.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+    await received.scrollIntoViewIfNeeded()
     await seller.screenshot({ path: testInfo.outputPath('deal-room-media.png'), animations: 'disabled' })
 
     const buyerSession = await session(buyer)
@@ -420,6 +425,9 @@ test('room history persists across offline catch-up, retries, photo reads, pagin
     await expect(seller.getByText(committed, { exact: true })).toBeVisible()
     await tradeAction(seller, 'Hide message history', 'Confirm hide')
     await expect(seller.getByText('History fixture 31', { exact: true })).toHaveCount(0)
+    const hidden = await records<DealRoom>(seller, room)
+    expect(Date.parse(hidden.historyHiddenAt!)).toBeGreaterThan(0)
+    expect(hidden).not.toHaveProperty('hiddenThroughSequence')
     await expect(buyer.getByText('History fixture 31', { exact: true })).toBeVisible()
     await buyer.getByLabel('Message', { exact: true }).fill('New message after the private cutoff.')
     await buyer.getByRole('button', { name: 'Send message', exact: true }).click()

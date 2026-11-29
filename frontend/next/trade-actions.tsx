@@ -129,7 +129,7 @@ const detailCopy: Partial<Record<TradeAction, string>> = {
   hide: 'Hide this trade from your own history. The other person keeps their own history.',
 }
 
-export function TradePanel({ trade, onChange }: { trade: Trade; onChange?: (trade: Trade) => void }) {
+export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; inRoom?: boolean; onChange?: (trade: Trade) => void }) {
   const { data } = useSession()
   const identity = accessKey(data?.viewer)
   const [action, setAction] = useState<{ kind: TradeAction; snapshot: Trade } | null>(null)
@@ -193,7 +193,7 @@ export function TradePanel({ trade, onChange }: { trade: Trade; onChange?: (trad
         {value === 'propose-meeting' && trade.meeting?.status === 'PROPOSED' ? 'Suggest another pickup' : tradeVerbs[value]}
       </button>)}
     </div>}
-    {trade.roomId && <Link className="button minimal" to={'/rooms/' + trade.roomId}>Open Deal Room</Link>}
+    {trade.roomId && !inRoom && <Link className="button minimal" to={'/rooms/' + trade.roomId}>Open Deal Room</Link>}
     {action && <TradeDialog trade={action.snapshot} action={action.kind} zones={zoneOptions.data} selectedZoneName={action.snapshot.meeting?.pickupZoneName ?? meetingZone} close={() => setAction(null)} onChange={(next) => {
       setAction(null)
       setFeedback(action.kind === 'hide' ? 'Trade hidden from your history.' : 'Trade updated.')

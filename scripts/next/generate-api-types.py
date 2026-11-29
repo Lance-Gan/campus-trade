@@ -3,11 +3,26 @@
 import argparse
 import json
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs/api/next-trade-v2.json"
 TYPES = ROOT / "frontend/next/trade-wire.generated.ts"
+
+
+def validate_parameters(document):
+    components = document["components"]["parameters"]
+    for path, operations in document["paths"].items():
+        for method, operation in operations.items():
+            fields = []
+            for parameter in operation.get("parameters", []):
+                if "$ref" in parameter:
+                    parameter = components[parameter["$ref"].split("/")[-1]]
+                fields.append((parameter["in"], parameter["name"]))
+            path_names = {name for place, name in fields if place == "path"}
+            if len(fields) != len(set(fields)) or path_names != set(re.findall(r"{([^}]+)}", path)):
+                raise ValueError(f"Invalid OpenAPI parameters for {method.upper()} {path}")
 
 
 def wire_type(schema):
@@ -34,6 +49,7 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     document = json.loads(CONTRACT.read_text())
+    validate_parameters(document)
     lines = ["// Generated from docs/api/next-trade-v2.json by scripts/next/generate-api-types.py."]
     for name, schema in document["components"]["schemas"].items():
         lines.append("export type " + name + " = " + wire_type(schema))

@@ -22,6 +22,7 @@ from trade_fixture import ROOT, SCOPE, ZONE, accept, approve, db, expect_status,
 CAMPUS = "00000000-0000-4000-8000-000000000101"
 OTHER_CAMPUS = "00000000-0000-4000-8000-000000000102"
 ROOM_POSITIONS = {"headSequence", "lastReadSequence", "hiddenThroughSequence", "counterpartLastReadSequence"}
+MESSAGE_FIELDS = {"id", "senderId", "clientMessageId", "text", "attachmentId", "createdAt", "readAt"}
 
 
 class Live:
@@ -125,8 +126,10 @@ def room_path(item, buyer, *, key=None):
 
 def message(client, room, text=None, *, attachment=None, key=None):
     key = key or str(uuid4())
-    return client.call("POST", room + "/messages",
-                       {"clientMessageId": key, "text": text, "attachmentId": attachment}, key=key)
+    reply = client.call("POST", room + "/messages",
+                        {"clientMessageId": key, "text": text, "attachmentId": attachment}, key=key)
+    assert set(reply) == MESSAGE_FIELDS
+    return reply
 
 
 def sync(client, cursor=None, limit=30):
@@ -140,15 +143,17 @@ def rows(client, room, before=None, limit=30):
     query = {"limit": limit}
     if before:
         query["before"] = before
-    return client.call("GET", room + "/messages?" + urlencode(query))
+    reply = client.call("GET", room + "/messages?" + urlencode(query))
+    assert all(set(row) == MESSAGE_FIELDS for row in reply["messages"])
+    return reply
 
 
 def room_in_list(client, room):
     return any(row["id"] == room.rsplit("/", 1)[1] for row in client.call("GET", "/me/rooms")["rooms"])
 
 
-def acknowledge(client, path, *sequences):
-    return client.call("PUT", path + "/read", {"sequences": list(sequences)})
+def acknowledge(client, path, *message_ids):
+    return client.call("PUT", path + "/read", {"messageIds": list(message_ids)})
 
 
 def eventually(predicate, description, timeout=8):
@@ -234,7 +239,7 @@ def activity(config, token):
 
         def read_prior():
             gate.wait()
-            return acknowledge(seller, path, first["sequence"])
+            return acknowledge(seller, path, first["id"])
 
         def send_next():
             gate.wait()
@@ -303,6 +308,10 @@ def activity(config, token):
     assert mine["roomId"] == room["id"] and competing["roomId"] != room["id"]
     other_room = "/rooms/" + competing["roomId"]
     expect_status(422, message, other, other_room, attachment=photo["id"])
+    foreign = message(other, other_room, "Unread message in a different room")
+    unread = seller.call("GET", path)["unreadCount"]
+    assert acknowledge(seller, path, foreign["id"])["unreadCount"] == unread
+    assert rows(other, other_room)["messages"][0]["readAt"] is None
     accepted = accept(seller, mine)
     assert accepted["tradeId"]
     assert buyer.call("GET", path)["tradeId"] == accepted["tradeId"]
@@ -413,20 +422,23 @@ def reordered_delivery(config, token):
     assert latest["messages"][0]["id"] == second["id"] and seller.call("GET", path)["unreadCount"] == 2
     assert all(row["readAt"] is None for row in rows(buyer, path)["messages"])
     expect_status(422, acknowledge, seller, path)
-    seen = acknowledge(seller, path, second["sequence"])
+    expect_status(400, acknowledge, seller, path, "invalid-message-id")
+    assert acknowledge(seller, path, str(uuid4()))["unreadCount"] == 2
+    seen = acknowledge(seller, path, second["id"])
     assert seen["unreadCount"] == 1 and ROOM_POSITIONS.isdisjoint(seen)
     watermark = f"""SELECT to_jsonb(last_read_sequence) FROM room_member_state
                     WHERE room_id='{room_id}' AND account_id='{recipient}'"""
-    assert db(config, watermark) == second["sequence"]
+    second_sequence = db(config, f"SELECT to_jsonb(sequence) FROM room_message WHERE id='{UUID(second['id'])}'")
+    assert db(config, watermark) == second_sequence
     sender_view = {row["id"]: row for row in rows(buyer, path)["messages"]}
     assert not sender_view[first["id"]]["readAt"] and sender_view[second["id"]]["readAt"]
     assert rows(seller, path, limit=1)["messages"][0]["readAt"] == sender_view[second["id"]]["readAt"]
-    assert acknowledge(seller, path, second["sequence"])["unreadCount"] == 1
+    assert acknowledge(seller, path, second["id"])["unreadCount"] == 1
     older = rows(seller, path, latest["nextBefore"], 1)["messages"][0]
     assert older["id"] == first["id"] and not older["readAt"]
-    seen = acknowledge(seller, path, older["sequence"], older["sequence"])
+    seen = acknowledge(seller, path, older["id"], older["id"])
     assert seen["unreadCount"] == 0 and ROOM_POSITIONS.isdisjoint(seen)
-    assert db(config, watermark) == second["sequence"]
+    assert db(config, watermark) == second_sequence
     assert all(row["readAt"] for row in rows(buyer, path)["messages"])
     assert db(config, f"""SELECT to_jsonb(count(*)) FROM recipient_change WHERE account_id='{recipient}'
                            AND room_id='{room_id}' AND event_type='RoomRead.v1'""") == 2
@@ -442,6 +454,17 @@ def campus_listing(seller, staff, title):
     listing = seller.call("POST", path + "/photos", revision=listing["revision"],
                           upload=(ROOT / "deploy/next/fixtures/lamp.jpg").read_bytes())
     return approve(staff, seller.call("POST", path + "/submit", {}, revision=listing["revision"]))
+
+
+def publish_scope(seller, staff, listing_id, source, *, scope, community, title):
+    path = "/studio/listings/" + listing_id
+    draft = seller.call("GET", path)
+    for photo in draft["photos"]:
+        draft = seller.call("DELETE", path + "/photos/" + photo["id"], revision=draft["revision"])
+    draft = seller.call("PATCH", path, {"scope": scope, "communityId": community, "title": title},
+                        revision=draft["revision"])
+    draft = seller.call("POST", path + "/photos", revision=draft["revision"], upload=source)
+    return approve(staff, seller.call("POST", path + "/submit", {}, revision=draft["revision"]))
 
 
 def assert_room_title(client, room_path, title, *, listing_id=None):
@@ -476,10 +499,10 @@ def scoped(config, token):
     asset = path + "/media/" + photo["id"]
     media(buyer, asset, 206, range_="bytes=0-7")
     assert rows(buyer, path)["messages"][0]["id"] == image["id"]
-    assert acknowledge(buyer, path, image["sequence"])["unreadCount"] == 0
+    assert acknowledge(buyer, path, image["id"])["unreadCount"] == 0
     reply = message(buyer, path, "Synthetic campus reply")
     assert rows(seller, path)["messages"][0]["id"] == reply["id"]
-    assert acknowledge(seller, path, reply["sequence"])["unreadCount"] == 0
+    assert acknowledge(seller, path, reply["id"])["unreadCount"] == 0
     trade = accept(seller, propose(buyer, listing, 3500))
     assert_room_title(buyer, path, title)
     trade_path = "/me/trades/" + trade["tradeId"]
@@ -565,8 +588,36 @@ def scoped(config, token):
     assert clipped["text"] == old_message["text"] and clipped["attachmentId"] is None
     fresh = seller.call("POST", path + "/media", upload=source)
     assert fresh["id"] != staged["id"]
-    message(seller, path, attachment=fresh["id"])
+    public_photo = message(seller, path, attachment=fresh["id"])
     media(buyer, path + "/media/" + fresh["id"], 206, range_="bytes=0-7")
+
+    public_before = message(seller, path, "Visible before a campus-only interval")
+    start = rows(buyer, path, limit=1)
+    assert start["messages"][0]["id"] == public_before["id"] and start["nextBefore"]
+    db(config, f"""
+        UPDATE membership SET expires_at=clock_timestamp()+interval '3 days'
+        WHERE account_id='{UUID(buyer_id)}' AND community_id='{CAMPUS}';
+        SELECT to_jsonb(true);
+    """)
+    publish_scope(seller, staff, listing["id"], source, scope="campus", community=CAMPUS,
+                  title="Campus-only interval " + token)
+    hidden = [message(seller, path, f"Unseen campus-only message {i}")["id"] for i in range(10)]
+    db(config, f"""
+        UPDATE membership SET expires_at=clock_timestamp()-interval '1 second'
+        WHERE account_id='{UUID(buyer_id)}' AND community_id='{CAMPUS}';
+        SELECT to_jsonb(true);
+    """)
+    publish_scope(seller, staff, listing["id"], source, scope="public", community=None,
+                  title="Public again " + token)
+    public_after = message(seller, path, "Visible after campus access ends")
+    latest = rows(buyer, path, limit=1)
+    assert latest["messages"][0]["id"] == public_after["id"]
+    assert len(latest["nextBefore"]) == len(start["nextBefore"])
+    authorized = [public_after["id"], public_before["id"], public_photo["id"]]
+    assert [entry["id"] for entry in rows(buyer, path)["messages"]] == authorized
+    assert [entry["id"] for entry in rows(buyer, path, latest["nextBefore"])["messages"]] == authorized[1:]
+    assert acknowledge(buyer, path, *hidden)["unreadCount"] == 3
+    assert acknowledge(buyer, path, public_before["id"])["unreadCount"] == 2
 
 
 def main():
@@ -576,7 +627,7 @@ def main():
     activity(config, token)
     reordered_delivery(config, token)
     scoped(config, token)
-    print("Verified empty rooms, exact sparse read receipts, receipt race, per-viewer hide and opaque paginated history.")
+    print("Verified empty rooms, exact UUID read receipts, receipt race, per-viewer hide and opaque paginated history.")
     print("Verified same-origin multi-tab hinting, actual reordered and retried dispatch, and duplicate-free reconnect catch-up.")
     print("Verified private byte ranges, block, membership expiry, takedown, and rejected attachment re-use after republishing.")
     print("Verified reservation and competing offer notices in a separate recipient-owned Inbox.")

@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -167,7 +168,7 @@ class Rooms {
                 + "/" + context.materialRevision();
         String position = cursor.open(actor, purpose, before);
         Long through = position == null ? null : Long.parseLong(position);
-        List<Message> messages = jdbc.query("""
+        List<PositionedMessage> messages = jdbc.query("""
                 SELECT m.*, communication_room_blocked(r) AS peer_blocked,
                 """ + ATTACHMENT_AVAILABLE + """
                 FROM room_message m JOIN deal_room r ON r.id = m.room_id
@@ -177,11 +178,13 @@ class Rooms {
                   AND m.sequence > own.hidden_through_sequence
                   AND communication_message_visible(m, r, own.account_id, own.hidden_through_sequence)
                 ORDER BY m.sequence DESC LIMIT ?
-                """, (row, index) -> message(row, actor, row.getBoolean("peer_blocked"), row.getBoolean("attachment_available")),
+                """, (row, index) -> new PositionedMessage(row.getLong("sequence"),
+                        message(row, actor, row.getBoolean("peer_blocked"), row.getBoolean("attachment_available"))),
                 actor, room, through, through, limit + 1);
-        List<Message> page = messages.subList(0, Math.min(limit, messages.size()));
-        String nextBefore = messages.size() > limit ? cursor.seal(actor, purpose, Long.toString(page.getLast().sequence())) : null;
-        return new MessagePage(page, nextBefore);
+        List<PositionedMessage> page = messages.subList(0, Math.min(limit, messages.size()));
+        String nextBefore = messages.size() > limit
+                ? cursor.seal(actor, purpose, String.format(Locale.ROOT, "%019d", page.getLast().sequence())) : null;
+        return new MessagePage(page.stream().map(PositionedMessage::message).toList(), nextBefore);
     }
 
     @Transactional
@@ -201,8 +204,7 @@ class Rooms {
                 """,
                 (row, index) -> {
                     if (!room.equals(row.getObject("room_id", UUID.class))) throw differentMessage();
-                    if (row.getObject("redacted_at") != null || row.getLong("sequence") <= context.hidden()
-                            || !visibleMessage(actor, room, row.getLong("sequence"))) throw missing();
+                    if (!visibleMessage(actor, room, row.getObject("id", UUID.class))) throw missing();
                     if (!Objects.equals(row.getString("text"), text)
                             || !Objects.equals(row.getObject("attachment_id", UUID.class), input.attachmentId())) {
                         throw differentMessage();
@@ -242,20 +244,20 @@ class Rooms {
     }
 
     @Transactional
-    Room read(UUID room, List<Long> sequences, HttpServletRequest request) {
+    Room read(UUID room, List<UUID> messageIds, HttpServletRequest request) {
         UUID actor = access.actor(request);
         RoomAccess.Context context = access.lockRoom(request, actor, room);
-        if (sequences == null || sequences.isEmpty() || sequences.size() > 100
-                || sequences.stream().anyMatch(sequence -> sequence == null || sequence < 1)) {
+        if (messageIds == null || messageIds.isEmpty() || messageIds.size() > 100
+                || messageIds.stream().anyMatch(Objects::isNull)) {
             throw invalid("Choose one to 100 messages you viewed.");
         }
-        MapSqlParameterSource params = parameters(actor, room).addValue("sequences", sequences.stream().distinct().toList())
+        MapSqlParameterSource params = parameters(actor, room).addValue("ids", messageIds.stream().distinct().toList())
                 .addValue("hidden", context.hidden());
-        // A high sequence can be viewed before earlier pages. Keep a receipt only for an explicitly seen inbound message.
+        // A newer message can be viewed before earlier pages. Mark only the inbound messages the viewer observed.
         List<Long> marked = sql.queryForList("""
                 UPDATE room_message m SET read_at = clock_timestamp()
                 FROM deal_room r WHERE r.id = m.room_id AND r.id = :room AND m.sender_id <> :viewer AND m.read_at IS NULL
-                  AND m.sequence IN (:sequences) AND communication_message_visible(m, r, :viewer, :hidden)
+                  AND m.id IN (:ids) AND communication_message_visible(m, r, :viewer, :hidden)
                 RETURNING m.sequence
                 """, params, Long.class);
         if (!marked.isEmpty()) {
@@ -304,13 +306,13 @@ class Rooms {
                 .stream().findFirst().orElseThrow(CommunicationHttp::missing);
     }
 
-    private boolean visibleMessage(UUID actor, UUID room, long sequence) {
+    private boolean visibleMessage(UUID actor, UUID room, UUID id) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM room_message m JOIN deal_room r ON r.id = m.room_id
                     JOIN room_member_state own ON own.room_id = r.id AND own.account_id = ?
-                    WHERE r.id = ? AND m.sequence = ?
+                    WHERE r.id = ? AND m.id = ?
                       AND communication_message_visible(m, r, own.account_id, own.hidden_through_sequence))
-                """, Boolean.class, actor, room, sequence));
+                """, Boolean.class, actor, room, id));
     }
 
     private static Room room(ResultSet row, UUID actor) throws SQLException {
@@ -327,7 +329,7 @@ class Rooms {
     private static Message message(ResultSet row, UUID actor, boolean blocked, boolean attachmentAvailable) throws SQLException {
         UUID sender = row.getObject("sender_id", UUID.class);
         boolean own = sender.equals(actor);
-        return new Message(row.getObject("id", UUID.class), row.getLong("sequence"), sender,
+        return new Message(row.getObject("id", UUID.class), sender,
                 row.getObject("client_message_id", UUID.class), row.getString("text"),
                 attachmentAvailable && (own || !blocked) ? row.getObject("attachment_id", UUID.class) : null,
                 row.getObject("created_at", OffsetDateTime.class),
@@ -353,9 +355,10 @@ class Rooms {
                 UUID buyerId, UUID sellerId, String side, UUID tradeId, UUID latestOfferId, List<String> allowedActions,
                 OffsetDateTime historyHiddenAt, long unreadCount, OffsetDateTime updatedAt) {}
     record RoomPage(List<Room> rooms, String nextBefore) {}
-    record Message(UUID id, long sequence, UUID senderId, UUID clientMessageId, String text, UUID attachmentId,
+    record Message(UUID id, UUID senderId, UUID clientMessageId, String text, UUID attachmentId,
                    OffsetDateTime createdAt, OffsetDateTime readAt) {}
     record MessagePage(List<Message> messages, String nextBefore) {}
     record MessageInput(UUID clientMessageId, String text, UUID attachmentId) {}
     record Presence(boolean counterpartOnline) {}
+    private record PositionedMessage(long sequence, Message message) {}
 }

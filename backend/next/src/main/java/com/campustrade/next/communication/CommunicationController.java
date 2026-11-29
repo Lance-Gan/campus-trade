@@ -56,7 +56,7 @@ class CommunicationController {
 
     @PutMapping("/rooms/{room}/read")
     Rooms.Room read(@PathVariable UUID room, @RequestBody Read input, HttpServletRequest request) {
-        return rooms.read(room, input.observedMessages(), request);
+        return rooms.read(room, input.messageIds(), request);
     }
 
     @PostMapping("/rooms/{room}/hide")
@@ -107,11 +107,5 @@ class CommunicationController {
         return inbox.sync(after, pageSize(limit), request);
     }
 
-    record Read(List<Long> sequences, Long throughSequence) {
-        List<Long> observedMessages() {
-            if (throughSequence == null) return sequences;
-            if (sequences != null) throw invalid("Provide one set of viewed message sequences.");
-            return List.of(throughSequence);
-        }
-    }
+    record Read(List<UUID> messageIds) {}
 }

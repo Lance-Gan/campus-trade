@@ -146,7 +146,6 @@ export type RoomPage = {
 
 export type RoomMessage = {
   id: string
-  sequence: number
   senderId: string
   clientMessageId: string
   text: string | null
@@ -175,7 +174,7 @@ export type RoomMessageInput = {
 }
 
 export type ReadCursor = {
-  sequences: Array<number>
+  messageIds: Array<string>
 }
 
 export type EmptyCommand = Record<string, never>

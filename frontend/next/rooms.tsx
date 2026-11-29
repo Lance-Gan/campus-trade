@@ -135,7 +135,7 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
     <div className="deal-layout">
       <aside className="deal-side" aria-label="Offer and trade details">
         {trade.isSuccess ? <>
-          <TradePanel trade={trade.data} />
+          <TradePanel trade={trade.data} inRoom />
           <section className="panel"><h2>Trade timeline</h2><TradeEvents tradeId={trade.data.id} identity={identity} /></section>
         </> : null}
         {showOffer && <NegotiationPanel offer={offer.data} />}
@@ -176,8 +176,8 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
   const list = useRef<HTMLDivElement>(null)
   const intent = useRef<'initial' | 'near-bottom' | 'reading'>('initial')
   const scrollAnchor = useRef<{ height: number; offset: number } | null>(null)
-  const pendingReads = useRef(new Set<number>())
-  const postedReads = useRef(new Set<number>())
+  const pendingReads = useRef(new Set<string>())
+  const postedReads = useRef(new Set<string>())
   const reading = useRef(false)
   const [readSignal, setReadSignal] = useState(0)
   const [errorOlder, setErrorOlder] = useState('')
@@ -191,10 +191,9 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
   })
   const loaded = !messageQuery.isError && !!messageQuery.data
   const present = loaded ? messageQuery.data!.pages.flatMap((page) => page.messages) : []
-  const ordered = Array.from(new Map(present.map((entry) => [entry.id, entry])).values())
-    .sort((a, b) => a.sequence - b.sequence)
-  const lowest = ordered[0]?.sequence
-  const newest = ordered.at(-1)?.sequence
+  const ordered = Array.from(new Map(present.map((entry) => [entry.id, entry])).values()).reverse()
+  const oldest = ordered[0]?.id
+  const newest = ordered.at(-1)?.id
 
   useEffect(() => {
     const element = list.current
@@ -206,7 +205,7 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
       return
     }
     if (intent.current !== 'reading') element.scrollTop = element.scrollHeight
-  }, [lowest, newest, loaded])
+  }, [oldest, newest, loaded])
 
   useEffect(() => {
     const element = list.current
@@ -219,9 +218,9 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
         // The viewport observer already clips against the scroll panel. Compare with the portion that can fit on screen.
         const viewableHeight = Math.min(entry.boundingClientRect.height, element.clientHeight, window.innerHeight)
         if (entry.intersectionRect.height < viewableHeight * 0.6) continue
-        const sequence = Number((entry.target as HTMLElement).dataset.sequence)
-        if (!Number.isSafeInteger(sequence) || pendingReads.current.has(sequence) || postedReads.current.has(sequence)) continue
-        pendingReads.current.add(sequence)
+        const id = (entry.target as HTMLElement).dataset.messageId
+        if (!id || pendingReads.current.has(id) || postedReads.current.has(id)) continue
+        pendingReads.current.add(id)
         queued = true
       }
       if (queued) setReadSignal((signal) => signal + 1)
@@ -240,7 +239,7 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
       document.removeEventListener('visibilitychange', observeUnread)
       window.removeEventListener('online', observeUnread)
     }
-  }, [lowest, newest, loaded, messageQuery.dataUpdatedAt])
+  }, [oldest, newest, loaded, messageQuery.dataUpdatedAt])
 
   useEffect(() => {
     if (!loaded || reading.current || !csrf || !pendingReads.current.size || !navigator.onLine || document.visibilityState !== 'visible') return
@@ -249,18 +248,18 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
     const current = () => generation === currentSessionGeneration() && projection === currentRoomProjection()
     const handle = window.setTimeout(async () => {
       if (reading.current || document.visibilityState !== 'visible' || !current()) return
-      const sequences = Array.from(pendingReads.current).slice(0, 100)
-      if (!sequences.length) return
+      const messageIds = Array.from(pendingReads.current).slice(0, 100)
+      if (!messageIds.length) return
       reading.current = true
       let acknowledged = false
       try {
         await api<Room>(roomPath(room.id) + '/read', {
-          method: 'PUT', csrf, body: { sequences } satisfies ReadCursor,
+          method: 'PUT', csrf, body: { messageIds } satisfies ReadCursor,
         })
         if (!current()) return
-        for (const sequence of sequences) {
-          pendingReads.current.delete(sequence)
-          postedReads.current.add(sequence)
+        for (const id of messageIds) {
+          pendingReads.current.delete(id)
+          postedReads.current.add(id)
         }
         void queryClient.invalidateQueries({ queryKey: roomKey(identity, room.id) })
         void queryClient.invalidateQueries({ queryKey: ['rooms', identity] })
@@ -307,7 +306,7 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
 
 function Message({ message, own, counterpart, roomId }: { message: RoomMessage; own: boolean; counterpart: string; roomId: string }) {
   const attachment = message.attachmentId ? '/api/v2' + roomPath(roomId) + '/media/' + encodeURIComponent(message.attachmentId) : null
-  return <li className={'message-bubble' + (own ? ' message-own' : '')} data-unread-inbound={!own && !message.readAt ? true : undefined} data-sequence={message.sequence}>
+  return <li className={'message-bubble' + (own ? ' message-own' : '')} data-unread-inbound={!own && !message.readAt ? true : undefined} data-message-id={message.id}>
     <p className="message-sender">{own ? 'You' : counterpart}</p>
     {message.text && <p className="message-text">{message.text}</p>}
     {attachment && <a className="message-image" href={attachment} target="_blank" rel="noreferrer"><Photo src={attachment} alt="Photo attached to this message" /></a>}
