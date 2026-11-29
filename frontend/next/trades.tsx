@@ -218,7 +218,7 @@ export function Offers() {
     {feedback && <Status tone="success">{feedback}</Status>}
     {offers.isPending && <Status>Loading offers</Status>}
     {offers.isError && <Status tone="danger">{explain(offers.error)}</Status>}
-    {offers.isSuccess && visible.length === 0 && <div className="empty-panel"><Icon name="trade" size="medium" /><h2>No offers here yet</h2><p>Find something nearby and send your first offer.</p><Link className="button" to="/">Browse Explore</Link></div>}
+    {offers.isSuccess && visible.length === 0 && <div className="empty-panel"><Icon name="trade" size="medium" /><h2>No offers here yet</h2>{!viewer.staff && <p>Find something nearby and send your first offer.</p>}<Link className="button" to="/">Browse Explore</Link></div>}
     <ul className="offers-list">
       {visible.map((offer) => {
         const accepted = offer.state === 'ACCEPTED' && !!offer.tradeId

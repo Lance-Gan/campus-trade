@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { api, currentSessionGeneration, explain, invalidateViewer, invalidateViewerAfterCurrent, replaceSession, suspendViewer, useSession } from './api'
 import type { Session } from './api'
 import { Discovery } from './discovery'
@@ -181,10 +181,10 @@ export function App() {
           if (event.key === 'Escape' && menu) { setMenu(false); menuToggle.current?.focus() }
         }}>
           <NavLink to="/saved"><Icon name="heart" />Saved</NavLink>
-          <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>
+          {!viewer?.staff && <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>}
           {viewer?.staff && <NavLink to="/review"><Icon name="check" />Listing review</NavLink>}
           {viewer ? <><NavLink to="/account"><Icon name="account" />{viewer.displayName}</NavLink><button type="button" className="button minimal" disabled={busy} onClick={() => void logout()}>{busy ? 'Signing out…' : 'Sign out'}</button></> : <NavLink to={'/sign-in?returnTo=' + encodeURIComponent(location.pathname + location.search)}><Icon name="account" />Sign in</NavLink>}
-          <NavLink to="/studio" className="button primary"><Icon name="plus" />List an item</NavLink>
+          {session && !viewer?.staff && <NavLink to="/studio" className="button primary"><Icon name="plus" />List an item</NavLink>}
         </nav>
       </div>
     </header>
@@ -199,8 +199,8 @@ export function App() {
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/account" element={<Account />} />
         <Route path="/profiles/:id" element={<PublicProfile />} />
-        <Route path="/studio" element={<Studio />} />
-        <Route path="/studio/:id" element={<EditStudio />} />
+        <Route path="/studio" element={viewer?.staff ? <Navigate to="/review" replace /> : <Studio />} />
+        <Route path="/studio/:id" element={viewer?.staff ? <Navigate to="/review" replace /> : <EditStudio />} />
         <Route path="/saved" element={<Saved />} />
         <Route path="/offers" element={<Offers />} />
         <Route path="/review" element={<ReviewQueue />} />

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import type { BrowserContext, Locator, Page } from '@playwright/test'
+import type { Browser, BrowserContext, Locator, Page, ViewportSize } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
-const testOrigin = 'http://127.0.0.1:25173'
+import { nextTestOrigin as testOrigin, verifyRunProof } from './run-proof'
 const campusTitle = 'Campus studio reading pair'
 const sellerAsset = fileURLToPath(new URL('../../../deploy/next/fixtures/backpack.jpg', import.meta.url))
 const secondSellerAsset = fileURLToPath(new URL('../../../deploy/next/fixtures/books.jpg', import.meta.url))
@@ -11,14 +11,22 @@ const demoCampuses = {
   Northbank: 'Northbank Campus (demo)',
 }
 
-test.beforeEach(async ({ request }) => {
-  const health = await request.get(testOrigin + '/api/v2/health', { timeout: 8_000 })
-  expect(health.ok(), 'Start the dedicated local test stack before browser acceptance.').toBeTruthy()
-  expect(await health.json()).toMatchObject({ status: 'ready', service: 'campustrade-next' })
-  const response = await request.get(testOrigin + '/api/v2/session')
-  expect(response.ok()).toBeTruthy()
-  expect(await response.json()).toMatchObject({ demoEnabled: true, viewer: null })
+test.beforeEach(async ({ context }, testInfo) => {
+  const runId = await verifyRunProof(context.request)
+  testInfo.annotations.push({ type: 'next-run-id', description: runId })
+  await testInfo.attach('run-id.json', { body: Buffer.from(JSON.stringify({ runId })), contentType: 'application/json' })
 })
+
+async function verifiedContext(browser: Browser, viewport?: ViewportSize): Promise<BrowserContext> {
+  const context = await browser.newContext({ baseURL: testOrigin, viewport })
+  try {
+    await verifyRunProof(context.request)
+    return context
+  } catch (failure) {
+    await context.close()
+    throw failure
+  }
+}
 
 async function signIn(page: Page, role: 'buyer' | 'seller' | 'moderator', destination: string) {
   await page.goto('/sign-in?returnTo=' + encodeURIComponent(destination))
@@ -128,7 +136,7 @@ test('two-context real offer accepted after draft, upload retry and moderation',
   const title = 'Bridge studio sample ' + Date.now().toString(36)
   const contexts: BrowserContext[] = []
   async function separatePage(viewport = { width: 1280, height: 720 }) {
-    const context = await browser.newContext({ baseURL: testOrigin, viewport })
+    const context = await verifiedContext(browser, viewport)
     contexts.push(context)
     return { context, page: await context.newPage() }
   }
@@ -218,6 +226,9 @@ test('two-context real offer accepted after draft, upload retry and moderation',
     await expect(guest.getByRole('heading', { level: 1, name: 'This listing is unavailable' })).toBeVisible()
     const { page: moderator } = await separatePage()
     await signIn(moderator, 'moderator', '/review')
+    await moderator.goto('/studio')
+    await expect(moderator).toHaveURL(testOrigin + '/review')
+    await expect(moderator.getByRole('link', { name: 'List an item', exact: true })).toHaveCount(0)
     const queued = moderator.getByRole('listitem').filter({ has: moderator.getByRole('heading', { name: title, exact: true }) })
     await queued.getByRole('button', { name: 'Assign to me' }).click()
     await expect(moderator.getByRole('heading', { level: 1, name: title })).toBeVisible()
@@ -282,8 +293,8 @@ test('two-context real offer accepted after draft, upload retry and moderation',
 })
 
 test('membership issuance unlocks scoped listing and revocation removes it in an open session', async ({ browser }) => {
-  const member = await browser.newContext({ baseURL: testOrigin })
-  const staff = await browser.newContext({ baseURL: testOrigin })
+  const member = await verifiedContext(browser)
+  const staff = await verifiedContext(browser)
   const alias = 'Browser Member ' + Date.now().toString(36)
   const account = { email: alias.toLowerCase().replaceAll(' ', '.') + '@demo.invalid', password: 'campustrade-demo-ONLY!639' }
   try {
@@ -359,8 +370,8 @@ test('a late real Studio save is discarded after another tab switches identity',
   const password = 'local-playwright-only-91!'
   const initialTitle = 'Original private draft ' + run
   const delayedTitle = 'Private late-save marker ' + run
-  const setup = await browser.newContext({ baseURL: testOrigin })
-  const tabs = await browser.newContext({ baseURL: testOrigin })
+  const setup = await verifiedContext(browser)
+  const tabs = await verifiedContext(browser)
   const forwarded = gate<number>()
   const release = gate<void>()
 

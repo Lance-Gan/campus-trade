@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
+import { nextTestOrigin } from './tests/next/run-proof'
 
 export default defineConfig({
   testDir: './tests/next',
+  globalSetup: './tests/next/run-proof.setup.ts',
   outputDir: './test-results/next',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
@@ -12,7 +14,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://127.0.0.1:25173',
+    baseURL: nextTestOrigin,
     actionTimeout: 15_000,
     navigationTimeout: 20_000,
     screenshot: 'only-on-failure',

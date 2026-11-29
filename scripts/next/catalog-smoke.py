@@ -1,16 +1,18 @@
 """Run listing, search, audience and private-media regressions on the disposable Next test edge."""
+import argparse
 from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor
+import json
 from pathlib import Path
 from struct import pack
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fixture_client import Client
-from stack import settings
+from stack import compose, settings
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -168,6 +170,104 @@ def studio_check(guest, seller, buyer, outsider, staff, token):
     return created
 
 
+def write_test_fixture(config, change):
+    assert config["CTNEXT_DATABASE"] == "ctnext_test" and config["CTNEXT_DEMO"] == "true"
+    result = compose("test", config, "exec", "-T", "db", "psql", "-XAtq", "-v", "ON_ERROR_STOP=1",
+                     "-U", "ctnext_test_owner", "-d", "ctnext_test", input=change,
+                     capture_output=True, text=True)
+    assert result.stdout.strip() == "1", "The fixture change must affect exactly one synthetic record"
+
+
+def boundary_cases(config, guest, staff):
+    token = "ctboundary" + uuid4().hex[:10]
+    seller, seller_id, _ = register(staff, "seller-" + token, "Catalog Boundary Seller")
+    buyer, buyer_id, _ = register(staff, "buyer-" + token, "Catalog Boundary Buyer")
+
+    def publish(title, amount, scope="public"):
+        item = draft(seller, token, title, amount, scope)
+        return approve(staff, assign(staff, submit(seller, upload(seller, item))))
+
+    def assert_facet_counts(page, expected):
+        assert page["total"] == expected
+        for values in page["facets"].values():
+            assert [facet["count"] for facet in values] == ([expected] if expected else [])
+
+    campus = publish("Timebound campus workbook", 4400, "campus")
+    campus_path = "/listings/" + campus["id"]
+    detail = buyer.call("GET", campus_path)
+    assert detail["title"] == campus["title"]
+    image = detail["photos"][0]
+    photo(buyer, image["url"])
+    accessible = search(buyer, q=token, scope="campus", community=CAMPUS)
+    assert [item["id"] for item in accessible["items"]] == [campus["id"]]
+    assert_facet_counts(accessible, 1)
+
+    # Set a future deadline on the newly issued fixture and let server time pass it.
+    write_test_fixture(config, f"""
+        WITH fixture AS (
+            UPDATE membership m SET expires_at = clock_timestamp() + interval '5 seconds'
+            FROM account a WHERE m.account_id = a.id AND a.id = '{UUID(buyer_id)}' AND a.demo
+                AND m.community_id = '{UUID(CAMPUS)}' AND m.status = 'active' AND m.revoked_at IS NULL
+                AND EXISTS (SELECT 1 FROM instance_realm WHERE singleton AND demo)
+            RETURNING m.account_id
+        ) SELECT count(*) FROM fixture;
+    """)
+    assert buyer.call("GET", "/memberships")[0]["status"] == "active"
+    stop = time.monotonic() + 15
+    while buyer.call("GET", "/memberships")[0]["status"] == "active":
+        if time.monotonic() >= stop:
+            raise AssertionError("The synthetic membership deadline did not elapse")
+        time.sleep(0.2)
+    assert buyer.call("GET", "/memberships")[0]["status"] == "expired"
+    viewer = buyer.call("GET", "/session")["viewer"]
+    assert viewer["id"] == buyer_id and not viewer["memberships"]
+    hidden = search(buyer, q=token, scope="campus", community=CAMPUS)
+    assert not hidden["items"] and campus["title"] not in json.dumps(hidden)
+    assert_facet_counts(hidden, 0)
+    try:
+        with buyer.opener.open(buyer.origin + "/api/v2" + campus_path, timeout=10) as response:
+            raise AssertionError(f"Expired member received listing detail with status {response.status}")
+    except HTTPError as error:
+        assert error.code == 404 and campus["title"].encode() not in error.read()
+    assert campus["title"].encode() not in photo(buyer, image["url"], 404)
+    photo(buyer, image["thumbnailUrl"], 404, Range="bytes=0-10")
+    assert seller.call("GET", campus_path)["title"] == campus["title"]
+    print("Elapsed membership deadline kept the session signed in and removed the private title, detail, photos, counts and facets.")
+
+    sold = publish("Sold boundary workbook", 3200)
+    available = publish("Available boundary workbook", 4100)
+    page = search(guest, q=token, scope="explore", sort="price-asc")
+    assert [item["id"] for item in page["items"]] == [sold["id"], available["id"]]
+    assert_facet_counts(page, 2)
+    exact_search = {"q": sold["title"], "scope": "explore", "minPriceMinor": 3200, "maxPriceMinor": 3200}
+    exact = search(guest, **exact_search)
+    assert [item["id"] for item in exact["items"]] == [sold["id"]]
+    assert_facet_counts(exact, 1)
+
+    # Seed the terminal listing projection directly, leaving completion workflow to T07.
+    write_test_fixture(config, f"""
+        WITH fixture AS (
+            UPDATE listing SET sold = true, revision = revision + 1
+            WHERE id = '{UUID(sold["id"])}' AND owner_id = '{UUID(seller_id)}' AND demo AND scope = 'public'
+                AND editorial = 'approved' AND availability = 'listed' AND NOT reserved AND NOT sold
+                AND EXISTS (SELECT 1 FROM instance_realm WHERE singleton AND demo)
+            RETURNING id
+        ) SELECT count(*) FROM fixture;
+    """)
+    assert restore_owner(seller, sold)["sold"]
+    page = search(guest, q=token, scope="explore", sort="price-asc")
+    assert [item["id"] for item in page["items"]] == [available["id"]]
+    assert sold["title"] not in json.dumps(page)
+    assert_facet_counts(page, 1)
+    exact = search(guest, **exact_search)
+    assert not exact["items"] and sold["title"] not in json.dumps(exact)
+    assert_facet_counts(exact, 0)
+    status(404, guest.call, "GET", "/listings/" + sold["id"])
+    for item in (campus, available):
+        seller.call("POST", owner_path(item) + "/hide", {}, revision=item["revision"])
+    print("The sold match disappeared from search and facets while the available control stayed visible.")
+
+
 def main():
     config = settings("test", demo=True)
     token = "ctcatalog" + uuid4().hex[:10]
@@ -267,7 +367,16 @@ def main():
     assert restore_owner(seller, new_photo)["photos"]
     changed_draft = seller.call("PATCH", owner_path(new_photo), {"defects": "An updated owner-only disclosure."}, revision=new_photo["revision"])
     status(403, submit, seller, changed_draft)
+    boundary_cases(config, guest, staff)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--boundary-cases", action="store_true", help="Run just membership expiry and sold search.")
+    if parser.parse_args().boundary_cases:
+        config = settings("test", demo=True)
+        guest, staff = Client("test"), Client("test")
+        staff.demo("moderator")
+        boundary_cases(config, guest, staff)
+    else:
+        main()
