@@ -69,3 +69,21 @@ python3 scripts/next/restore-smoke.py --require-room
 ```
 
 The [trade and communication OpenAPI document](api/next-trade-v2.json) owns the generated browser wire types. To reconcile an uncertain write, reuse its original command key, expected revision and payload. The case duty and lead queues carry the exact public or campus scope of the accepted trade. Staff need an active trade-dispute grant and explicit case assignment to read evidence. An operator with the appropriate database role can replay a dead outbox delivery using `communication_replay_dead(account_id, sequence)`. The call records its audit entry and leaves the durable message and Inbox item intact.
+
+## T09–T10 checks
+
+Use the synthetic test stack. Apply the same authenticated edge, generated API and two-restore gates as for T07–T08. The discovery and trust suites have their own GitHub matrix jobs and synthetic realms. When sharing a local realm, allow its ordinary rate window to roll between sign-up-heavy runs. Each command below runs through actual boundaries. The ledger suite also uses steward-level historical fixtures for calendar cutoffs and rule rollback.
+
+```sh
+python3 scripts/next/generate-api-types.py --check
+python3 scripts/next/discovery-boundaries-smoke.py
+python3 scripts/next/want-board-smoke.py
+python3 scripts/next/bundle-meetup-smoke.py
+python3 scripts/next/trust-ledger-smoke.py
+python3 scripts/next/trust-casework-smoke.py
+(cd frontend && npx playwright test -c playwright.next.config.ts radar-trust.spec.ts want-board.spec.ts bundle-meetup.spec.ts trust-casework.spec.ts)
+python3 scripts/next/search-benchmark.py
+python3 scripts/next/restore-smoke.py --require-room
+```
+
+The fold journey uses a synthetic reservation anchored at the repeated Melbourne hour. Two participants propose, counter and confirm using the normal server time and unchanged reservation cap. See the [verification record](evidence/t09-t10/README.md).

@@ -17,7 +17,9 @@ On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions 
 | T06 | VERIFIED | [Studio, media and search](evidence/t04-t06/README.md), [50,000-row measurements](evidence/t04-t06/search-results.json) and [paired restores](evidence/t04-t06/RESTORE.md). |
 | T07 | VERIFIED | [Transaction, concurrency and retry results](evidence/t07-t08/README.md). Twenty competing accepts produced one reservation. Deadline, handoff, cancellation, assigned case resolution, snapshot immutability and permanent consumption were verified in PostgreSQL. |
 | T08 | VERIFIED | [Participant workflows, crash recovery and restoration](evidence/t07-t08/README.md). Two independent browser users, recipient-only delivery, offline catch-up, scoped photo access and 180-day retention were exercised on the isolated stack. |
-| T09–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
+| T09 | IN_PROGRESS | Radar, Want Board, Smart Match, bundles and meeting reminder integration on the isolated stack. |
+| T10 | IN_PROGRESS | Trust ledger, role-specific projections, blind reviews and casework in implementation and verification. |
+| T11–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
 
 ## T07–T08 checkpoints
 

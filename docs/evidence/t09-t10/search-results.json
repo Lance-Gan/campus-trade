@@ -1,0 +1,163 @@
+{
+  "environment": {
+    "host": "Apple M4",
+    "docker": "linux/aarch64",
+    "dockerCPUs": 10,
+    "dockerMemoryBytes": 8319504384,
+    "postgresql": "18.7"
+  },
+  "ownedSyntheticListings": 50000,
+  "campusRestrictedListings": 10000,
+  "independentCookieJars": 30,
+  "clientComposition": {
+    "guest": 10,
+    "campusMemberSessions": 10,
+    "separatelyRegisteredNonmembers": 10
+  },
+  "p95BudgetMs": 300,
+  "topFiveHits": {
+    "typo": 20,
+    "terms": 15,
+    "isbn": 5
+  },
+  "runs": [
+    {
+      "wallSeconds": 2.592,
+      "n": 600,
+      "p50Ms": 88.61,
+      "p95Ms": 230.87,
+      "p99Ms": 358.57,
+      "workload": {
+        "campus allowed": {
+          "n": 20,
+          "p50Ms": 110.73,
+          "p95Ms": 235.07,
+          "p99Ms": 358.54
+        },
+        "campus denied": {
+          "n": 40,
+          "p50Ms": 64.62,
+          "p95Ms": 174.71,
+          "p99Ms": 225.69
+        },
+        "electronics category": {
+          "n": 60,
+          "p50Ms": 109.11,
+          "p95Ms": 178.62,
+          "p99Ms": 197.64
+        },
+        "filtered home": {
+          "n": 60,
+          "p50Ms": 74.43,
+          "p95Ms": 161.51,
+          "p99Ms": 316.38
+        },
+        "filtered price sort": {
+          "n": 60,
+          "p50Ms": 102.44,
+          "p95Ms": 212.99,
+          "p99Ms": 350.65
+        },
+        "filtered sports text": {
+          "n": 60,
+          "p50Ms": 142.07,
+          "p95Ms": 261.76,
+          "p99Ms": 404.43
+        },
+        "isbn": {
+          "n": 60,
+          "p50Ms": 64.85,
+          "p95Ms": 152.94,
+          "p99Ms": 256.65
+        },
+        "nearby": {
+          "n": 60,
+          "p50Ms": 156.6,
+          "p95Ms": 340.04,
+          "p99Ms": 526.8
+        },
+        "terms": {
+          "n": 60,
+          "p50Ms": 77.93,
+          "p95Ms": 322.57,
+          "p99Ms": 570.2
+        },
+        "typo": {
+          "n": 120,
+          "p50Ms": 64.36,
+          "p95Ms": 124.57,
+          "p99Ms": 139.53
+        }
+      }
+    },
+    {
+      "wallSeconds": 2.503,
+      "n": 600,
+      "p50Ms": 104.91,
+      "p95Ms": 182.87,
+      "p99Ms": 273.94,
+      "workload": {
+        "campus allowed": {
+          "n": 20,
+          "p50Ms": 110.14,
+          "p95Ms": 171.46,
+          "p99Ms": 174.15
+        },
+        "campus denied": {
+          "n": 40,
+          "p50Ms": 89.13,
+          "p95Ms": 129.17,
+          "p99Ms": 147.84
+        },
+        "electronics category": {
+          "n": 60,
+          "p50Ms": 122.86,
+          "p95Ms": 198.65,
+          "p99Ms": 222.66
+        },
+        "filtered home": {
+          "n": 60,
+          "p50Ms": 89.65,
+          "p95Ms": 130.95,
+          "p99Ms": 136.84
+        },
+        "filtered price sort": {
+          "n": 60,
+          "p50Ms": 109.68,
+          "p95Ms": 152.52,
+          "p99Ms": 198.87
+        },
+        "filtered sports text": {
+          "n": 60,
+          "p50Ms": 128.26,
+          "p95Ms": 258.66,
+          "p99Ms": 337.73
+        },
+        "isbn": {
+          "n": 60,
+          "p50Ms": 90.33,
+          "p95Ms": 131.8,
+          "p99Ms": 147.26
+        },
+        "nearby": {
+          "n": 60,
+          "p50Ms": 135.86,
+          "p95Ms": 217.43,
+          "p99Ms": 326.41
+        },
+        "terms": {
+          "n": 60,
+          "p50Ms": 91.78,
+          "p95Ms": 183.49,
+          "p99Ms": 390.05
+        },
+        "typo": {
+          "n": 120,
+          "p50Ms": 87.73,
+          "p95Ms": 130.48,
+          "p99Ms": 140.56
+        }
+      }
+    }
+  ]
+}

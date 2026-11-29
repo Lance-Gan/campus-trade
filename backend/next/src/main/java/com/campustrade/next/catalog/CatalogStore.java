@@ -95,17 +95,21 @@ class CatalogStore {
                  FROM (SELECT pickup_zone_id, count(*) n FROM candidates WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) c) AS facet_zones
             """;
     static String searchSql(boolean nearbyOrigin, boolean hasZone, boolean selectedArea, boolean trustFilter) {
-        String zoneJoin = nearbyOrigin ? """
-                JOIN pickup_zone z ON z.id=l.pickup_zone_id
-                JOIN pickup_zone origin ON origin.id=:zone AND catalog_zone_visible(origin,CAST(:viewer AS uuid),:demo)
+        String nearbyZones = nearbyOrigin ? """
+                nearby_zones AS MATERIALIZED (
+                    SELECT z.id FROM pickup_zone origin CROSS JOIN pickup_zone z
+                    WHERE origin.id=:zone AND catalog_zone_visible(origin,CAST(:viewer AS uuid),:demo)
+                      AND z.community_id IS NULL AND catalog_zone_distance(z,origin)<=:radius
+                ),
                 """ : "";
-        String zoneFilter = nearbyOrigin ? " AND catalog_zone_distance(z,origin)<=:radius"
+        String zoneFilter = nearbyOrigin ? " AND l.pickup_zone_id IN (SELECT id FROM nearby_zones)"
                 : hasZone ? " AND l.pickup_zone_id=:zone" : "";
         // Without a selected area, the facet counts already are the complete radar counts.
         String initial = trustFilter ? "unscored" : selectedArea ? "scoped" : "candidates";
         String scored = trustFilter ? """
-                , eligible_sellers AS MATERIALIZED (
-                    SELECT owner_id FROM (SELECT DISTINCT owner_id FROM unscored) owners
+                , owners AS MATERIALIZED (SELECT DISTINCT owner_id FROM unscored),
+                eligible_sellers AS MATERIALIZED (
+                    SELECT owner_id FROM owners
                     WHERE trust_matches_filter(owner_id,:minScore,:includeNew)
                 ),
                 """ + (selectedArea ? "scoped" : "candidates") + """
@@ -116,13 +120,13 @@ class CatalogStore {
                 (SELECT coalesce(jsonb_agg(jsonb_build_array(pickup_zone_id,n) ORDER BY pickup_zone_id),'[]')::text
                  FROM (SELECT pickup_zone_id,count(*) n FROM scoped WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) areas) AS radar_zones,
                 """ : "";
-        return "WITH " + initial + """
+        return "WITH " + nearbyZones + initial + """
                  AS MATERIALIZED (
                     SELECT l.id,l.owner_id,l.category_id,l.condition,l.pickup_zone_id,l.material_revision,l.published_at,
                 """ + SCORE + """
                      AS sort_score
                     FROM catalog_visible_listings(CAST(:viewer AS uuid), :demo) l
-                """ + zoneJoin + " WHERE " + SEARCH_CLAUSES + zoneFilter + ")" + scored + selected
+                """ + " WHERE " + SEARCH_CLAUSES + zoneFilter + ")" + scored + selected
                 + ", stats AS (SELECT count(*) AS total, " + areaCounts + """
                     COALESCE(bit_xor(hashtextextended(id::text || '/' || material_revision::text, 0)), 0) AS fingerprint,
             """ + FACET_QUERIES + """
