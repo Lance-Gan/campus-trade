@@ -1,0 +1,17 @@
+# Legacy baseline verification
+
+2026-11-29, macOS arm64, source tag v1.0.0 / fde37b9a4f0edef1999410f43368a8180f1524e2. These results are for the historical application. The only networked tests used local disposable containers or a separately bound loopback site. Existing MySQL, Redis, Mailpit, stopped MinIO, three production volumes, data, backups and secrets were left in place.
+
+| Check, run from repo root unless specified | Actual result and limits |
+|---|---|
+| `JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home scripts/next/legacy-backend-baseline.sh` | 34 tests, 0 failures/errors/skips. Fresh test output, 8 Spring/MockMvc integration tests using Testcontainers MySQL 8.4 and Redis 7.2-alpine, test-profile Flyway and mocked MinIO. Remaining 26 are unit/listener tests. This does not exercise a two-client reservation race. |
+| `cd frontend` then `npm run lint` | Exit 0, six warnings in generated legacy coverage assets. No auto-fix. |
+| `npm run test:typecheck`, `./node_modules/.bin/tsc --noEmit -p tsconfig.app.json`, same command for tsconfig.node.json | All three exited 0. No production dist or legacy build-info output replacement required. |
+| `npm run test:coverage -- --no-cache --coverage.reportsDirectory=<temporary-directory>` | On stock Node 26.8.1, all 64 tests failed during teardown because localStorage was undefined in tests/unit/setup.ts:11. Reran with `NODE_OPTIONS=--no-experimental-webstorage` on the same runtime so jsdom supplied storage. Unmodified assertions: 9 files, 64 passed. All-files statements 5.24%, branches 7.14%, functions 3.53%, lines 5.39%. This is narrow application coverage. |
+| `scripts/next/legacy-browser-baseline.sh` | Vite 8.1.3 production compilation to temp passed; Chromium Playwright 5/5 passed. Runs existing assertions with isolated origin, mock API/WS base, separate output and fresh browser contexts. Scope is guest homepage, guards, fallback route, mobile fixture. No real sign-in, media, database, order or WebSocket assertion. |
+| `docker compose --env-file /dev/null -f docker-compose.prod.yml config --quiet` | Static configuration rendered, services were not started. CI's steps to replace .env.prod and create/remove secrets are appropriate only on its ephemeral worker. |
+| `git ls-remote --symref origin HEAD refs/heads/main refs/heads/redesign/campustrade-next` | On entry HEAD and main were at baseline, no redesign branch on server. One original working directory, same local HEAD on both branches. No applicable AGENTS file found. The owner briefs and empty docs/.Rhistory were present untracked and remain private to this checkout. |
+
+The 1280×720 [desktop frame](legacy-home-desktop.png) and 390×844 [mobile frame](legacy-home-mobile.png) came from this run's unmodified guest fixtures. The hero takes the first screen, the mock banner image is broken and the mobile navigation is clipped on the right. The grid's seeded item passes the test further down the page. The mobile assertion on body overflow and the visible text cannot detect unreachable navigation. Preserve the difference between this fixture and the historical gallery under docs/screenshots. New acceptance will time a visible, actionable item and check navigation by keyboard and touch at the actual viewport.
+
+No historical live data, field performance, penetration test, multi-instance delivery or production restore was measured. See LEGACY_AUDIT for source findings and TEST_PLAN for the checks required before a replacement release.
