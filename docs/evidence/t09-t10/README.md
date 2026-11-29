@@ -16,7 +16,11 @@ The tests use the existing development checkout, the loopback test edge on port 
 
 ## Search measurements
 
-On an Apple M4 with a ten-CPU Docker environment and PostgreSQL 18.7, 30 independent browser cookie jars exercised the loopback API against 50,000 synthetic listings including 10,000 campus listings. The first implementation missed the 300 ms p95 budget at 451.14 ms. Reusing authorized facet counts, computing distances once per area and applying a score threshold once per distinct eligible seller reduced repeated SQL work. Two consecutive 600-request runs on the same corpus and sessions returned p50/p95/p99 of 88.61/230.87/358.57 ms and 104.91/182.87/273.94 ms. All 20 typo, 15 term and 5 ISBN judgments placed the expected item in the first five results. Individual query groups had wider first-run tails. The gate applies to the full predefined workload. [Measurements and per-query distributions](search-results.json)
+On an Apple M4 with a ten-CPU Docker environment and PostgreSQL 18.7, 30 HTTP clients with independent cookie jars exercised the loopback API against 50,000 synthetic listings including 10,000 campus listings. The first implementation missed the 300 ms p95 budget at 451.14 ms. Reusing authorized facet counts, computing distances once per area and applying a score threshold once per distinct eligible seller reduced repeated SQL work. Two consecutive 600-request runs on the same corpus and sessions returned p50/p95/p99 of 88.61/230.87/358.57 ms and 104.91/182.87/273.94 ms. All 20 typo, 15 term and 5 ISBN judgments placed the expected item in the first five results. Individual query groups had wider first-run tails. The gate applies to the full predefined workload. The campus member saw 10,000 results and the same sum in each facet dimension and Radar. Two cursor pages were disjoint. The guest received zero rows, counts and cursor results. The guarded cleanup left zero benchmark-owner rows in the account, listing, membership or inventory tables. [Measurements and per-query distributions](search-results.json)
+
+## Remote verification
+
+The verified product commit is `12f1358b081246abb1266e962ec7980a20c186b8`. Marketplace, Deal Room, Radar/trust, Want Board, bundle/meetup and trust casework each passed in a fresh isolated stack. The original six compatibility jobs also passed. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
 
 ## Inspection images
 

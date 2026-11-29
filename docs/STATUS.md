@@ -2,7 +2,9 @@
 
 2026-11-30. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. The original release and its runtime data are preserved.
 
-**Governance active from T09.** [AI Development Protocol v1.1](AI_DEVELOPMENT_PROTOCOL.md) applies to all subsequent project work through the [root instructions](../AGENTS.md). The last verified product checkpoint is `ee42a807351b4cc3dfe375124b46a0fb04343e98`, covering T00–T08. Both the [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559645) and [original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559612) passed on that commit. Earlier agent assignments below describe the sessions in which the work was done. The next authorized task can start from the [register](tasks/REGISTER.md).
+**Verified through T10.** The latest verified product commit is `12f1358b081246abb1266e962ec7980a20c186b8`. All six Next acceptance jobs and all six original compatibility jobs passed on that revision. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
+
+[AI Development Protocol v1.1](AI_DEVELOPMENT_PROTOCOL.md) applies from T09 onward through the [root instructions](../AGENTS.md). The T07–T08 checkpoint `ee42a807351b4cc3dfe375124b46a0fb04343e98` passed both [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559645) and [original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559612). The [task register](tasks/REGISTER.md) records the subsequent scope.
 
 On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions exactly once in `codex debug prompt-input` from the repository root, `frontend/src` and `backend/next`. Each rendering included the canonical protocol path. The probe used a temporary empty Codex home and started no model turn. The installed Recharts package contains dependency-local contributor instructions.
 
@@ -17,9 +19,13 @@ On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions 
 | T06 | VERIFIED | [Studio, media and search](evidence/t04-t06/README.md), [50,000-row measurements](evidence/t04-t06/search-results.json) and [paired restores](evidence/t04-t06/RESTORE.md). |
 | T07 | VERIFIED | [Transaction, concurrency and retry results](evidence/t07-t08/README.md). Twenty competing accepts produced one reservation. Deadline, handoff, cancellation, assigned case resolution, snapshot immutability and permanent consumption were verified in PostgreSQL. |
 | T08 | VERIFIED | [Participant workflows, crash recovery and restoration](evidence/t07-t08/README.md). Two independent browser users, recipient-only delivery, offline catch-up, scoped photo access and 180-day retention were exercised on the isolated stack. |
-| T09 | IN_PROGRESS | Radar, Want Board, Smart Match, bundles and meeting reminder integration on the isolated stack. |
-| T10 | IN_PROGRESS | Trust ledger, role-specific projections, blind reviews and casework in implementation and verification. |
+| T09 | VERIFIED | Scoped Radar and linked search, comparison, bidirectional Want Board matching, atomic bundle claims and safe meetup reminders. [Full-stack evidence](evidence/t09-t10/README.md) · [Search measurements](evidence/t09-t10/search-results.json). |
+| T10 | VERIFIED | Versioned buyer and seller scores, verified blind reviews, private casework, independent appeals, corrected replay and source-event idempotency. [Full-stack evidence](evidence/t09-t10/README.md) · [Architecture and steward procedure](adr/0002-discovery-and-reputation.md). |
 | T11–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
+
+## T09–T10 checkpoints
+
+`2cbb7fb` integrated community discovery, bundles, meetup reminders and the reputation engine. The first remote run exposed a first-viewport regression and a discovery fixture that depended on incidental ordering. `62335c4` corrected both and passed [Next](https://github.com/Lance-Gan/campus-trade/actions/runs/46306291749) and [original compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46306291662). `12f1358` bounded search work by distinct eligible sellers and pickup areas. Two 600-request runs at 30 concurrent clients and 50,000 listings met the original 300 ms p95 budget at 230.87 ms and 182.87 ms. The final review and tests also covered restricted area reclassification, membership regrant, single-submission privacy, reversal chains and both instants of the Melbourne clock fold. The [evidence record](evidence/t09-t10/README.md) includes the test environment, screenshots, team assignments and limitations.
 
 ## T07–T08 checkpoints
 
@@ -27,7 +33,7 @@ On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions 
 
 All ten local Chromium journeys passed without retries. A database failure rolled back the claim and every notification. A process kill left six committed deliveries pending and the restarted worker delivered each. Two database and private-media restores matched the source. The 180-day cleanup removed both image renditions for an abandoned room and preserved evidence for an active handoff and an open historical case. [Commands](NEXT_WORKFLOW.md) · [Measurements and browser screenshots](evidence/t07-t08/README.md)
 
-Section 7 was active. GPT-6.2 Sol Max workers handled the transaction lifecycle and durable messaging, GPT-6.2 Sol High handled the browser, and GPT-6.2 Astra Max independently reviewed authority, concurrency and privacy and rechecked the fixes. Up to three children ran concurrently. The lead integrated the database, API contracts, tests and recovery exercises. The client did not expose the effective lead model, effort or speed for independent verification. The next task range is T09–T10.
+Section 7 was active. GPT-6.2 Sol Max workers handled the transaction lifecycle and durable messaging, GPT-6.2 Sol High handled the browser, and GPT-6.2 Astra Max independently reviewed authority, concurrency and privacy and rechecked the fixes. Up to three children ran concurrently. The lead integrated the database, API contracts, tests and recovery exercises. The client did not expose the effective lead model, effort or speed for independent verification. T09–T10 followed that checkpoint.
 
 ## T04–T06 checkpoints
 
