@@ -1,5 +1,6 @@
 """Rehearse recovery of the synthetic Next test database and its attached private media."""
 
+import argparse
 from contextlib import ExitStack
 from hashlib import sha256
 import json
@@ -28,7 +29,16 @@ TABLE_KEYS = {
     "account": "id", "community": "id", "membership": "account_id, community_id",
     "pickup_zone": "id", "listing": "id", "listing_photo": "listing_id, media_id",
     "listing_media": "id", "deal_offer": "id", "trade": "id", "trade_event": "id",
-    "trade_command_receipt": "actor_id, command, key",
+    "trade_command_receipt": "actor_id, command, key", "offer_submission": "buyer_id, key_digest",
+    "deal_room": "id", "deal_offer_event": "id", "consumed_listing": "listing_id",
+    "trade_meeting": "trade_id, revision", "trade_attendance": "trade_id, meeting_revision, attestor_id",
+    "trade_dispute": "id", "trade_dispute_decision": "dispute_id", "trade_followup": "trade_id, kind",
+    "trade_dispute_escalation": "dispute_id", "trade_dispute_routing": "id",
+    "trade_history_hidden": "trade_id, viewer_id", "room_member_state": "room_id, account_id",
+    "room_media": "id", "room_message": "id", "communication_command": "actor_id, family, key",
+    "inbox_item": "id", "recipient_stream": "account_id", "recipient_change": "account_id, sequence",
+    "communication_outbox": "account_id, sequence", "communication_outbox_audit": "id",
+    "communication_cursor_key": "singleton",
 }
 TABLE_ROWS = "\nUNION ALL\n".join(
     f"""SELECT '{table}' AS name, count(*) AS count,
@@ -50,21 +60,37 @@ SELECT jsonb_build_object(
         OR EXISTS (SELECT 1 FROM trade t WHERE t.listing_id = l.id)
     )),
     'buyerTimeline', (SELECT to_jsonb(record) FROM (
-        SELECT t.id, jsonb_agg(e.event_type ORDER BY e.occurred_at, e.id) AS events
+        SELECT t.id, jsonb_agg(e.event_type ORDER BY e.aggregate_version, e.occurred_at, e.id) AS events
         FROM trade t JOIN trade_event e ON e.trade_id = t.id
-        WHERE t.buyer_id = '{BUYER}' GROUP BY t.id ORDER BY t.reserved_at DESC, t.id LIMIT 1
-    ) record)
+        WHERE t.buyer_id = '{BUYER}' AND trade_event_visible_to_participant(e.event_type,e.actor_id,'{BUYER}',t.buyer_id)
+        GROUP BY t.id ORDER BY t.reserved_at DESC, t.id LIMIT 1
+    ) record),
+    'buyerAttachment', (SELECT jsonb_build_object('id', m.id, 'roomId', r.id, 'messageId', msg.id)
+        FROM room_media m JOIN room_message msg ON msg.attachment_id=m.id
+        JOIN deal_room r ON r.id=m.room_id JOIN room_member_state member ON member.room_id=r.id AND member.account_id='{BUYER}'
+        WHERE m.state='attached' AND communication_can_send(r) AND communication_room_media_current(m,r)
+          AND communication_message_visible(msg,r,member.account_id,member.hidden_through_sequence)
+        ORDER BY msg.created_at DESC, msg.id DESC LIMIT 1)
 )
 """
 MEDIA = """
+WITH assets AS (
+    SELECT m.id, m.listing_id, NULL::uuid AS room_id, m.original_cleared,
+           m.display_key, m.thumbnail_key, m.display_bytes, m.thumbnail_bytes
+    FROM listing_media m JOIN listing_photo p ON p.media_id = m.id AND p.listing_id = m.listing_id
+    JOIN listing l ON l.id = m.listing_id AND l.demo WHERE m.state = 'ready'
+    UNION ALL
+    SELECT m.id, NULL, m.room_id, true,
+           'rooms/' || m.room_id || '/' || m.id || '/display.jpg',
+           'rooms/' || m.room_id || '/' || m.id || '/thumbnail.jpg', m.display_bytes, m.thumbnail_bytes
+    FROM room_media m JOIN room_message msg ON msg.attachment_id=m.id AND msg.room_id=m.room_id
+    JOIN deal_room r ON r.id=m.room_id JOIN listing l ON l.id=r.listing_id AND l.demo
+    WHERE m.state='attached' AND msg.redacted_at IS NULL
+)
 SELECT coalesce(jsonb_agg(jsonb_build_object(
-    'id', m.id, 'listingId', m.listing_id, 'originalCleared', m.original_cleared,
-    'display', m.display_key, 'displayBytes', m.display_bytes,
-    'thumbnail', m.thumbnail_key, 'thumbnailBytes', m.thumbnail_bytes
-) ORDER BY m.listing_id, p.position, m.id), '[]')
-FROM listing_media m JOIN listing_photo p ON p.media_id = m.id AND p.listing_id = m.listing_id
-JOIN listing l ON l.id = m.listing_id AND l.demo
-WHERE m.state = 'ready'
+    'id', id, 'listingId', listing_id, 'roomId', room_id, 'originalCleared', original_cleared,
+    'display', display_key, 'displayBytes', display_bytes, 'thumbnail', thumbnail_key, 'thumbnailBytes', thumbnail_bytes
+) ORDER BY id), '[]') FROM assets
 """
 OBJECT_COMMAND = r'''
 set -eu
@@ -220,7 +246,7 @@ def request(probe, path, *, cookie=None, csrf=None, body=None):
                              "--config", "-", data="\n".join(options).encode()))
 
 
-def check_gateway(probe, fixtures, media, objects, timeline):
+def check_gateway(probe, fixtures, media, objects, manifest):
     cookie = "/tmp/restore-test-cookie"
     status, body = request(probe, "/session", cookie=cookie)
     assert status == 200
@@ -241,11 +267,26 @@ def check_gateway(probe, fixtures, media, objects, timeline):
                 assert request(probe, url.removeprefix("/api/v2"))[0] == 404
         if title == PRIVATE_TITLE:
             assert request(probe, f"/listings/{listing_id}")[0] == 404
+    timeline = manifest["buyerTimeline"]
     if timeline:
         route = f"/me/trades/{timeline['id']}/events"
         status, body = request(probe, route, cookie=cookie)
         assert status == 200 and [event["type"] for event in json.loads(body)] == timeline["events"]
         assert request(probe, route)[0] == 401
+    attachment = manifest["buyerAttachment"]
+    if attachment:
+        staff_cookie = "/tmp/restore-staff-cookie"
+        _, session = request(probe, "/session", cookie=staff_cookie)
+        status, body = request(probe, "/session/demo", cookie=staff_cookie, csrf=json.loads(session)["csrfToken"],
+                               body={"role": "moderator"})
+        assert status == 200 and json.loads(body)["viewer"]["staff"]
+        row = next(record for record in media if record["id"] == attachment["id"] and record["roomId"] == attachment["roomId"])
+        path = f"/rooms/{row['roomId']}/media/{row['id']}"
+        for variant, suffix in (("display", ""), ("thumbnail", "?thumbnail=true")):
+            status, body = request(probe, path + suffix, cookie=cookie)
+            assert status == 200 and sha256(body).hexdigest() == objects[row[variant]][1]
+            assert request(probe, path + suffix, cookie=staff_cookie)[0] == 404
+            assert request(probe, path + suffix)[0] in (401, 404)
 
 
 def restore(source, dump, manifest, media, objects, fixtures, attempt):
@@ -290,17 +331,24 @@ def restore(source, dump, manifest, media, objects, fixtures, attempt):
             for secret in api_settings.values():
                 useful = useful.replace(secret, "[redacted]")
             raise RuntimeError(f"{error}\n{useful}") from error
-        check_gateway(store, fixtures, media, objects, manifest["buyerTimeline"])
+        check_gateway(store, fixtures, media, objects, manifest)
     print(f"Restore {attempt}: matching SQL IDs/counts/row digests, asset checksums and guest/campus media policy.")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-room", action="store_true",
+                        help="Require a participant attachment, completed listing and timeline in the restored fixture.")
+    args = parser.parse_args()
     config = settings(SCOPE, demo=True)
     source = test_source(config)
     dump, manifest, media = backup(source["db"][0])
     assert manifest["demo"] and manifest["tables"]["trade"]["count"] and manifest["tables"]["trade_event"]["count"], (
         "The synthetic test stack needs its seeded listings and at least one exercised reservation"
     )
+    if args.require_room:
+        assert manifest["buyerAttachment"] and manifest["buyerTimeline"], "Exercise the buyer attachment and timeline first"
+        assert manifest["tables"]["consumed_listing"]["count"], "Exercise permanent completion before recovery"
     fixtures = {}
     for listing in manifest["visibility"]:
         title = listing["title"]
@@ -318,6 +366,8 @@ def main():
     print(f"Restored {len(objects)} media objects, {sum(len(body) for body, _ in objects.values())} bytes per pass.")
     if manifest["buyerTimeline"]:
         print("Restored participant timeline matched the source snapshot and denied guests.")
+    if manifest["buyerAttachment"]:
+        print("Restored room photo and thumbnail matched the participant response; guest and unrelated staff were denied.")
     object_manifest = json.dumps({key: digest for key, (_, digest) in objects.items()}, sort_keys=True).encode()
     print(f"Media manifest SHA-256: {sha256(object_manifest).hexdigest()}")
 

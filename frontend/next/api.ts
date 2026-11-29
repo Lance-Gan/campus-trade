@@ -32,19 +32,7 @@ export interface Community {
   demo: boolean
 }
 
-export interface Offer {
-  id: string
-  listingId: string
-  title: string
-  amountMinor: number
-  currency: string
-  state: string
-  revision: number
-  side: 'BUYER' | 'SELLER'
-  expiresAt: string
-  tradeId?: string | null
-  reservationDeadline?: string | null
-}
+export type { OfferCard as Offer } from './trade-wire.generated'
 
 export class ApiError extends Error {
   status: number

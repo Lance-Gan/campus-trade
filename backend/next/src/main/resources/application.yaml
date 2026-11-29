@@ -1,6 +1,10 @@
 spring:
   application:
     name: campustrade-next
+  task:
+    scheduling:
+      pool:
+        size: 4
   datasource:
     url: jdbc:postgresql://db:5432/${CTNEXT_DATABASE}
     username: ${CTNEXT_DATABASE}_app

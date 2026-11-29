@@ -5,13 +5,10 @@ import static com.campustrade.next.catalog.CatalogHttp.*;
 
 import com.campustrade.next.identity.IdentityService;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpRange;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -154,26 +151,7 @@ class CatalogController {
                                  @RequestHeader(value = HttpHeaders.RANGE, required = false) String range) {
         if (!variant.equals("display") && !variant.equals("thumbnail")) throw missing();
         byte[] bytes = media.media(id, identity.viewer(request), context, variant.equals("thumbnail"), demo);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setCacheControl(CacheControl.noStore().cachePrivate());
-        headers.setContentType(MediaType.IMAGE_JPEG);
-        headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
-        if (range == null) return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
-        try {
-            List<HttpRange> segments = HttpRange.parseRanges(range);
-            if (segments.size() == 1) {
-                int start = Math.toIntExact(segments.getFirst().getRangeStart(bytes.length));
-                int end = Math.toIntExact(segments.getFirst().getRangeEnd(bytes.length));
-                if (start >= 0 && start <= end && end < bytes.length) {
-                    headers.set(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + end + "/" + bytes.length);
-                    return new ResponseEntity<>(Arrays.copyOfRange(bytes, start, end + 1), headers, HttpStatus.PARTIAL_CONTENT);
-                }
-            }
-        } catch (IllegalArgumentException | ArithmeticException ignored) {
-            // Return a range error only for a photo the caller is allowed to read.
-        }
-        headers.set(HttpHeaders.CONTENT_RANGE, "bytes */" + bytes.length);
-        return new ResponseEntity<>(null, headers, HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
+        return PrivatePhotoResponse.jpeg(bytes, range);
     }
 
     @GetMapping("/me/favorites")

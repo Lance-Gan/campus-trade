@@ -77,7 +77,7 @@ export function ReviewQueue() {
   if (session.isPending) return <Status>Loading access</Status>
   if (!viewer?.staff) return <section className="empty-panel narrow"><h1>Listing review</h1><p>This workspace is available to authorised moderators.</p><Link className="button" to="/">Browse Explore</Link></section>
   return <>
-    <PageIntro title="Listing review" description="Review assigned listings before they appear in discovery."><Link className="button" to="/review/memberships">Membership review</Link></PageIntro>
+    <PageIntro title="Listing review" description="Review assigned listings before they appear in discovery."><div className="button-row"><Link className="button" to="/review/memberships">Membership review</Link><Link className="button" to="/review/trade-cases">Trade cases</Link></div></PageIntro>
     {queue.isPending && <Status>Loading review queue</Status>}
     {queue.isError && <Status tone="danger">{explain(queue.error)}</Status>}
     {error && <Status tone="danger">{error}</Status>}

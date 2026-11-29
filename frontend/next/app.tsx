@@ -6,6 +6,8 @@ import { Discovery } from './discovery'
 import { accessKey } from './catalogue'
 import { verifyScratchAuthority } from './draft-memory'
 import { Icon, Status, Unavailable } from './ui'
+import { verifyRoomAuthority } from './room-domain'
+import { useRoomWakeup } from './room-sync'
 
 const SignIn = lazy(() => import('./account').then((module) => ({ default: module.SignIn })))
 const Account = lazy(() => import('./account').then((module) => ({ default: module.Account })))
@@ -19,12 +21,21 @@ const MembershipAdmin = lazy(() => import('./workspaces').then((module) => ({ de
 const ReviewQueue = lazy(() => import('./workspaces').then((module) => ({ default: module.ReviewQueue })))
 const ReviewListing = lazy(() => import('./workspaces').then((module) => ({ default: module.ReviewListing })))
 const Saved = lazy(() => import('./workspaces').then((module) => ({ default: module.Saved })))
+const Rooms = lazy(() => import('./rooms').then((module) => ({ default: module.Rooms })))
+const DealRoom = lazy(() => import('./rooms').then((module) => ({ default: module.DealRoom })))
+const Inbox = lazy(() => import('./inbox').then((module) => ({ default: module.Inbox })))
+const InboxCount = lazy(() => import('./inbox').then((module) => ({ default: module.InboxCount })))
+const TradeHistory = lazy(() => import('./trade-history').then((module) => ({ default: module.TradeHistory })))
+const TradeDetail = lazy(() => import('./trade-history').then((module) => ({ default: module.TradeDetail })))
+const TradeCases = lazy(() => import('./trade-cases').then((module) => ({ default: module.TradeCases })))
+const TradeCaseDetail = lazy(() => import('./trade-cases').then((module) => ({ default: module.TradeCaseDetail })))
 
 export function App() {
   const sessionQuery = useSession()
   const session = sessionQuery.data
   const viewer = session?.viewer
   const viewerId = viewer?.id
+  const wakeRooms = useRoomWakeup(viewerId)
   const location = useLocation()
   const navigate = useNavigate()
   const navType = useNavigationType()
@@ -61,6 +72,9 @@ export function App() {
     if (location.pathname.startsWith('/listings/')) title = 'Listing · CampusTrade'
     else if (location.pathname.startsWith('/studio')) title = 'Listing Studio · CampusTrade'
     else if (location.pathname.startsWith('/review')) title = 'Review · CampusTrade'
+    else if (location.pathname.startsWith('/rooms')) title = 'Deal Rooms · CampusTrade'
+    else if (location.pathname.startsWith('/trades')) title = 'Trade history · CampusTrade'
+    else if (location.pathname === '/inbox') title = 'Inbox · CampusTrade'
     document.title = title
   }, [location.pathname])
 
@@ -69,6 +83,7 @@ export function App() {
     const changed = previousAuthority.current !== 'guest' && previousAuthority.current !== authority
     previousAuthority.current = authority
     verifyScratchAuthority(authority)
+    verifyRoomAuthority(authority)
     recentViewer.current = viewerId
     if (changed && (location.pathname === '/campus' || location.state)) navigate(location.pathname, { replace: true, state: null })
   }, [viewerId, session, authority, location, navigate])
@@ -134,6 +149,14 @@ export function App() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(protocol + '//' + window.location.host + '/api/v2/live')
     socket.onopen = () => { reconnectAttempt.current = 0 }
+    socket.onmessage = (event) => {
+      if (inactive || typeof event.data !== 'string') return
+      try {
+        const hint: { type?: string } = JSON.parse(event.data)
+        if (hint.type === 'connected') wakeRooms(true)
+        else if (hint.type === 'changes-available') wakeRooms()
+      } catch { /* Older hosts can send non-JSON keepalive frames. */ }
+    }
     socket.onclose = (event) => {
       if (inactive) return
       const check = ++accessCheck.current
@@ -157,7 +180,7 @@ export function App() {
       inactive = true
       socket.close()
     }
-  }, [viewerId, session?.csrfToken])
+  }, [viewerId, session?.csrfToken, wakeRooms])
 
   async function logout() {
     setBusy(true)
@@ -182,6 +205,7 @@ export function App() {
         }}>
           <NavLink to="/saved"><Icon name="heart" />Saved</NavLink>
           {!viewer?.staff && <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>}
+          {viewer && <NavLink to="/inbox"><Icon name="notification" />Inbox<Suspense fallback={null}><InboxCount /></Suspense></NavLink>}
           {viewer?.staff && <NavLink to="/review"><Icon name="check" />Listing review</NavLink>}
           {viewer ? <><NavLink to="/account"><Icon name="account" />{viewer.displayName}</NavLink><button type="button" className="button minimal" disabled={busy} onClick={() => void logout()}>{busy ? 'Signing out…' : 'Sign out'}</button></> : <NavLink to={'/sign-in?returnTo=' + encodeURIComponent(location.pathname + location.search)}><Icon name="account" />Sign in</NavLink>}
           {session && !viewer?.staff && <NavLink to="/studio" className="button primary"><Icon name="plus" />List an item</NavLink>}
@@ -203,8 +227,15 @@ export function App() {
         <Route path="/studio/:id" element={viewer?.staff ? <Navigate to="/review" replace /> : <EditStudio />} />
         <Route path="/saved" element={<Saved />} />
         <Route path="/offers" element={<Offers />} />
+        <Route path="/rooms" element={<Rooms />} />
+        <Route path="/rooms/:id" element={<DealRoom />} />
+        <Route path="/inbox" element={<Inbox />} />
+        <Route path="/trades" element={<TradeHistory />} />
+        <Route path="/trades/:id" element={<TradeDetail />} />
         <Route path="/review" element={<ReviewQueue />} />
         <Route path="/review/memberships" element={<MembershipAdmin />} />
+        <Route path="/review/trade-cases" element={<TradeCases />} />
+        <Route path="/review/trade-cases/:id" element={<TradeCaseDetail />} />
         <Route path="/review/:id" element={<ReviewListing />} />
         <Route path="*" element={<Unavailable />} />
       </Routes></Suspense></div>}

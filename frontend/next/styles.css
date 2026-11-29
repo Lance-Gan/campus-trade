@@ -189,6 +189,7 @@ dialog::backdrop { background: #16292288; }
 .offer-amount { font-weight: 800; font-size: 1.25rem; color: var(--action); padding: 4px 0; }
 .offer-summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-radius: 8px; background: var(--subtle); padding: 12px; }
 .offer-summary span { flex: 0 0 auto; }
+.offer-terms span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .trade-timeline { padding: 0; margin: 14px 0; list-style: none; display: grid; gap: 12px; }
 .trade-timeline li { display: flex; gap: 9px; }
 .trade-timeline li p { color: var(--muted); font-size: .9rem; }
@@ -269,3 +270,33 @@ progress { width: 100%; accent-color: var(--action); }
 body[data-access-cover="true"] [data-protected-content],
 body[data-access-cover="true"] .account-nav { display: none; }
 .trade-record { flex-basis: 100%; }
+
+.deal-nav { margin: 8px 0 16px; }
+.workspace-page { margin-block: 0 24px; }
+.workspace-page > .panel + .panel { margin-top: 16px; }
+.deal-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.deal-side, .room-thread { display: grid; gap: 12px; min-width: 0; }
+.deal-side > .panel, .offer-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.deal-side > .panel { flex-direction: column; align-items: stretch; }
+.deal-side > .panel > .button, .trade-panel > .button { justify-self: start; align-self: flex-start; }
+.trade-panel { display: grid; gap: 8px; }
+.trade-panel > :is(h2, p) { margin: 0; }
+.pickup-summary { border-left: 2px solid var(--divider); padding-left: 12px; }
+.message-scroll { min-height: 180px; max-height: min(54dvh, 520px); overflow: auto; overscroll-behavior: contain; padding: 4px; }
+.message-list { display: grid; list-style: none; gap: 12px; padding: 0; margin: 0; justify-items: start; }
+.message-bubble { max-width: min(86%, 620px); min-width: 0; display: grid; gap: 6px; padding: 10px 12px; background: var(--subtle); border-radius: 12px; }
+.message-own { justify-self: end; background: var(--selected); }
+.message-sender { font-size: .9rem; font-weight: 700; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.message-meta { color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; font-size: .8rem; }
+.message-image { display: block; max-width: min(100%, 240px); }
+.message-image img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.message-composer { padding-bottom: env(safe-area-inset-bottom); }
+.message-field { display: grid; gap: 4px; }
+.room-attachment { cursor: pointer; }
+.room-attachment:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (min-width: 800px) {
+  .deal-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 36%); }
+  .deal-side { grid-column: 2; grid-row: 1; }
+  .room-thread { grid-column: 1; grid-row: 1; }
+}

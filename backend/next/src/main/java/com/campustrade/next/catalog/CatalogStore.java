@@ -238,6 +238,7 @@ class CatalogStore {
             actions.add("manage");
         } else if (row.getBoolean("eligible_actor")) {
             actions.addAll(List.of("favorite", "offer"));
+            if (row.getObject("price_minor") != null) actions.add("reserve");
         }
         return new Listing(id, row.getLong("revision"), row.getLong("material_revision"), row.getString("title"),
                 row.getString("description"), row.getString("condition"), row.getString("defects"),

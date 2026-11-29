@@ -16,9 +16,13 @@ concurrency:
 
 jobs:
   marketplace:
-    name: Isolated marketplace acceptance
+    name: ${{ matrix.suite == 'marketplace' && 'Isolated marketplace acceptance' || 'Trade and Deal Room acceptance' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [marketplace, deal-room]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -37,24 +41,40 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: python3 scripts/next/check-resource-isolation.py
+      - run: python3 scripts/next/generate-api-types.py --check
       - run: python3 scripts/next/stack.py up test --demo
-      - name: Verify the first visit, Studio, reservation and revocation in Chromium
-        run: npx playwright test -c playwright.next.config.ts
+      - name: Verify the browser journeys against the isolated edge
+        run: npx playwright test -c playwright.next.config.ts ${{ matrix.suite }}.spec.ts
         working-directory: frontend
       - name: Run identity, browser session and module contracts
+        if: matrix.suite == 'marketplace'
         env:
           CTNEXT_IDENTITY_TEST_ORIGIN: http://127.0.0.1:25173
           CTNEXT_IDENTITY_EXPIRY_TEST_DB: ctnext-test-db-1
         run: backend/mvnw -B -ntp -f backend/next/pom.xml test
       - run: python3 scripts/next/catalog-smoke.py
+        if: matrix.suite == 'marketplace'
       - run: python3 scripts/next/trade-smoke.py
+        if: matrix.suite == 'marketplace'
+      - name: Verify competing offers and trade transitions
+        if: matrix.suite == 'deal-room'
+        run: python3 scripts/next/trade-lifecycle-smoke.py
+      - name: Order permission and claim races at the database locks
+        if: matrix.suite == 'deal-room'
+        run: python3 scripts/next/trade-race-smoke.py
+      - name: Verify participant messaging and recipient delivery
+        if: matrix.suite == 'deal-room'
+        run: python3 scripts/next/room-smoke.py
+      - name: Restart the API after commit and before dispatch
+        if: matrix.suite == 'deal-room'
+        run: python3 scripts/next/room-restart-smoke.py
       - name: Restore the synthetic marketplace and private media twice
-        run: python3 scripts/next/restore-smoke.py
+        run: python3 scripts/next/restore-smoke.py ${{ matrix.suite == 'deal-room' && '--require-room' || '' }}
       - name: Collect synthetic browser and test evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: next-acceptance
+          name: next-${{ matrix.suite }}-acceptance
           path: |
             frontend/test-results/next/**/*.png
             backend/next/target/surefire-reports/TEST-*.xml

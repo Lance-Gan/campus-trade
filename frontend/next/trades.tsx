@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { amountToMinor, api, ApiError, dateTime, explain, price, queryClient, useSession } from './api'
+import { amountToMinor, api, ApiError, currentSessionGeneration, dateTime, explain, price, queryClient, useSession } from './api'
 import type { Offer } from './api'
 import { accessKey, listingHref, pickZone, titleCase } from './catalogue'
 import type { Listing } from './catalogue'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status, Unavailable } from './ui'
 import { confirmBrowseDeparture } from './navigation'
+import { DealNavigation } from './rooms'
+import type { Room } from './room-domain'
+import { OfferActions, OfferTerms, OfferTermsField, TradeEvents } from './trade-actions'
+import { useTradeCommand, useTradePages } from './trade-domain'
+import type { Negotiation, Trade } from './trade-domain'
+import { TradePageMore } from './trade-pagination'
 
 function useListing(id: string, demo: boolean) {
   const { data } = useSession()
@@ -30,6 +36,9 @@ export function ListingDetail() {
   const [index, setIndex] = useState(0)
   const [mode, setMode] = useState<'offer' | null>(null)
   const [feedback, setFeedback] = useState('')
+  const [offerRoom, setOfferRoom] = useState<string | null>(null)
+  const [directReserve, setDirectReserve] = useState(false)
+  const openRoom = useTradeCommand()
   const [favoritePending, setFavoritePending] = useState(false)
   const [favoriteError, setFavoriteError] = useState('')
   const viewed = useRef<string | null>(null)
@@ -92,9 +101,15 @@ export function ListingDetail() {
         </section>
         {listed.sold && <Status>This item has been sold.</Status>}
         {listed.reserved && !listed.sold && <Status tone="info">This item is reserved.</Status>}
-        {feedback && <Status tone="success">{feedback} <Link to="/offers">View your offers</Link></Status>}
+        {feedback && <Status tone="success">{feedback} <Link to="/offers">View your offers</Link>{offerRoom && <> · <Link to={'/rooms/' + offerRoom}>Open Deal Room</Link></>}</Status>}
+        {openRoom.error && <Status tone={openRoom.uncertain ? 'warning' : 'danger'}>{openRoom.error}</Status>}
         {favoriteError && <Status tone="danger">{favoriteError}</Status>}
         <div className="button-row detail-actions">
+          {viewer && offerAllowed && <button type="button" className="button" disabled={openRoom.pending || openRoom.conflict} onClick={async () => {
+            const room = await openRoom.run<Room>('/listings/' + listed.id + '/rooms', listed.revision, {})
+            if (room) navigate('/rooms/' + room.id)
+          }}><Icon name="chat" />{openRoom.pending ? 'Opening Deal Room…' : openRoom.uncertain ? 'Retry opening Deal Room' : 'Open Deal Room'}</button>}
+          {viewer && !demo && listed.allowedActions.includes('reserve') && <button type="button" className="button" onClick={() => setDirectReserve(true)}>Reserve at listed price</button>}
           {offerAllowed && !feedback && (viewer
             ? <button className="button primary" type="button" onClick={() => setMode('offer')}><Icon name="tag" />Make offer</button>
             : <SignInLink destination={href + '?action=offer'}>Make offer</SignInLink>)}
@@ -108,20 +123,23 @@ export function ListingDetail() {
       setMode(null)
       if (autoOffer) navigate(href, { replace: true, state: location.state })
       void resource.refetch()
-    }} sent={() => {
+    }} sent={(offer) => {
+      setOfferRoom(offer.roomId ?? null)
       setMode(null)
       if (autoOffer) navigate(href, { replace: true, state: location.state })
       setFeedback('Your offer was sent.')
     }} />}
+    {directReserve && <DirectReservation listing={listed} close={() => setDirectReserve(false)} onReserve={(trade) => navigate(trade.roomId ? '/rooms/' + trade.roomId : '/trades/' + trade.id)} />}
   </div>
 }
 
-function ProposeOffer({ listing, csrf, close, sent }: { listing: Listing; csrf?: string; close: () => void; sent: () => void }) {
+function ProposeOffer({ listing, csrf, close, sent }: { listing: Listing; csrf?: string; close: () => void; sent: (offer: Negotiation) => void }) {
   const [input, setInput] = useState((listing.priceMinor / 100).toFixed(2))
+  const [terms, setTerms] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
-  const request = useRef<{ key: string; amount: number; revision: number } | null>(null)
+  const request = useRef<{ key: string; body: { amountMinor: number; terms: string | null }; revision: number } | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -131,17 +149,24 @@ function ProposeOffer({ listing, csrf, close, sent }: { listing: Listing; csrf?:
       return
     }
     if (pending) return
-    if (!request.current || request.current.amount !== cents) request.current = { key: crypto.randomUUID(), amount: cents, revision: listing.revision }
+    const body = { amountMinor: cents, terms: terms.trim() || null }
+    if (!request.current || request.current.body.amountMinor !== body.amountMinor || request.current.body.terms !== body.terms) {
+      request.current = { key: crypto.randomUUID(), body, revision: listing.revision }
+    }
     const mutation = request.current
+    const generation = currentSessionGeneration()
     setError('')
     setPending(true)
     try {
-      await api<Offer>('/listings/' + listing.id + '/offers', {
-        method: 'POST', csrf, revision: mutation.revision, idempotencyKey: mutation.key, body: { amountMinor: mutation.amount },
+      const offer = await api<Negotiation>('/listings/' + listing.id + '/offers', {
+        method: 'POST', csrf, revision: mutation.revision, idempotencyKey: mutation.key, body: mutation.body,
       })
+      if (generation !== currentSessionGeneration()) return
       void queryClient.invalidateQueries({ queryKey: ['offers'] })
-      sent()
+      void queryClient.invalidateQueries({ queryKey: ['rooms'] })
+      sent(offer)
     } catch (failure) {
+      if (generation !== currentSessionGeneration()) return
       if (!(failure instanceof ApiError) || failure.status >= 500) {
         setUncertain(true)
         setError('The connection ended before the offer was confirmed. Retry the same request or check Your offers.')
@@ -160,10 +185,28 @@ function ProposeOffer({ listing, csrf, close, sent }: { listing: Listing; csrf?:
     <form className="form-stack" onSubmit={submit}>
       <div className="offer-summary"><strong>{listing.title}</strong><span>Listed at {price(listing.priceMinor, listing.currency)}</span></div>
       <label>Offer amount (AUD)<input value={input} minLength={1} maxLength={10} required inputMode="decimal" readOnly={uncertain || pending} onChange={(event) => setInput(event.target.value)} /></label>
+      <OfferTermsField value={terms} onChange={setTerms} readOnly={uncertain || pending} />
       <p>Only one offer can reserve the item. You and the seller arrange pickup separately.</p>
       {error && <Status tone={uncertain ? 'warning' : 'danger'}>{error}</Status>}
       <div className="button-row"><button type="button" className="button" disabled={pending} onClick={close}>Cancel</button><button className="button primary" disabled={pending}>{pending ? 'Sending offer…' : uncertain ? 'Retry same offer' : 'Send offer'}</button>{uncertain && <Link className="button" to="/offers">Your offers</Link>}</div>
     </form>
+  </Modal>
+}
+
+function DirectReservation({ listing, close, onReserve }: { listing: Listing; close: () => void; onReserve: (trade: Trade) => void }) {
+  const command = useTradeCommand()
+  return <Modal title="Reserve at listed price" onClose={close}>
+    <div className="form-stack">
+      <div className="offer-summary"><strong>{listing.title}</strong><span>{price(listing.priceMinor, listing.currency)}</span></div>
+      <p>Reserve the item at the advertised price. This prevents competing claims while you arrange pickup with the seller.</p>
+      {command.error && <Status tone={command.uncertain ? 'warning' : 'danger'}>{command.error}</Status>}
+      <div className="button-row"><button type="button" className="button" onClick={close}>Back</button>
+        {!command.conflict && <button type="button" className="button primary" disabled={command.pending} onClick={async () => {
+          const reserved = await command.run<Trade>('/listings/' + listing.id + '/reserve', listing.revision, {})
+          if (reserved) onReserve(reserved)
+        }}>{command.pending ? 'Reserving…' : command.uncertain ? 'Retry same reservation' : 'Confirm reservation'}</button>}
+      </div>
+    </div>
   </Modal>
 }
 
@@ -197,13 +240,13 @@ export function Offers() {
   const session = useSession()
   const viewer = session.data?.viewer
   const [observedAt, setObservedAt] = useState(Date.now)
-  const [side, setSide] = useState<'ALL' | 'SELLER' | 'BUYER'>('ALL')
+  const [direction, setDirection] = useState<'all' | 'sent' | 'received'>('all')
   const [selected, setSelected] = useState<Offer | null>(null)
   const [feedback, setFeedback] = useState('')
-  const offers = useQuery({
-    queryKey: ['offers', accessKey(viewer)],
-    queryFn: ({ signal }) => api<Offer[]>('/me/offers', { signal }),
-    enabled: !!viewer, refetchInterval: 5000,
+  const offers = useTradePages<Negotiation>({
+    key: ['offers', accessKey(viewer), direction],
+    path: '/me/offers' + (direction === 'all' ? '' : '?direction=' + direction),
+    cursor: 'before', pageSize: 5, id: (row) => row.id, enabled: !!viewer,
   })
   useEffect(() => {
     const timer = window.setInterval(() => setObservedAt(Date.now()), 1000)
@@ -211,28 +254,40 @@ export function Offers() {
   }, [])
   if (session.isPending) return <Status>Loading account</Status>
   if (!viewer) return <section className="narrow empty-panel"><h1>Your offers</h1><p>Sign in to see sent and received offers.</p><SignInLink destination="/offers" /></section>
-  const visible = (offers.isError ? [] : offers.data ?? []).filter((offer) => side === 'ALL' || offer.side === side)
+  const visible = offers.records
   return <>
     <PageIntro title="Your offers" description="Track offers you sent, offers you received and reservations." />
-    <div className="segmented" aria-label="Offer direction">{([['ALL', 'All offers'], ['SELLER', 'Received'], ['BUYER', 'Sent']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={side === value} onClick={() => setSide(value)}>{label}</button>)}</div>
+    <DealNavigation />
+    <div className="segmented" aria-label="Offer direction">{([['all', 'All offers'], ['received', 'Received'], ['sent', 'Sent']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={direction === value} onClick={() => setDirection(value)}>{label}</button>)}</div>
     {feedback && <Status tone="success">{feedback}</Status>}
     {offers.isPending && <Status>Loading offers</Status>}
     {offers.isError && <Status tone="danger">{explain(offers.error)}</Status>}
     {offers.isSuccess && visible.length === 0 && <div className="empty-panel"><Icon name="trade" size="medium" /><h2>No offers here yet</h2>{!viewer.staff && <p>Find something nearby and send your first offer.</p>}<Link className="button" to="/">Browse Explore</Link></div>}
-    <ul className="offers-list">
+    <ul className="offers-list" aria-label="Offers">
       {visible.map((offer) => {
         const accepted = offer.state === 'ACCEPTED' && !!offer.tradeId
+        const reserved = accepted && (!offer.tradeState || offer.tradeState === 'RESERVED')
+        const incoming = offer.proposerSide ? offer.proposerSide !== offer.side : offer.side === 'SELLER'
+        const mayAccept = offer.allowedActions ? offer.allowedActions.includes('accept') : incoming
         const open = offer.state === 'OPEN' && Date.parse(offer.expiresAt) > observedAt
         return <li className="panel offer-card" key={offer.id}>
-          <div><div className="tag-row"><span className="label-pill">{offer.side === 'SELLER' ? 'Received' : 'Sent'}</span><span className={'label-pill ' + (accepted ? 'positive' : '')}>{accepted ? 'Reserved' : offer.state === 'OPEN' && !open ? 'Expired' : titleCase(offer.state)}</span></div>
+          <div><div className="tag-row"><span className="label-pill">{incoming ? 'Received' : 'Sent'}</span><span className={'label-pill ' + (reserved ? 'positive' : '')}>{reserved ? 'Reserved' : accepted && offer.tradeState ? titleCase(offer.tradeState) : offer.state === 'OPEN' && !open ? 'Expired' : titleCase(offer.state)}</span></div>
             <h2>{offer.title}</h2><p className="offer-amount">{price(offer.amountMinor, offer.currency)}</p>
-            {accepted ? <><p>{offer.side === 'BUYER' ? 'Reserved for you' : 'Item reserved for the buyer'}</p>{offer.reservationDeadline && <p className="subtle">Reservation deadline {dateTime(offer.reservationDeadline)}</p>}</> : <p className="subtle">Offer expiry {dateTime(offer.expiresAt)}</p>}
+            <OfferTerms terms={offer.terms} accepted={accepted} />
+            {reserved ? <><p>{offer.side === 'BUYER' ? 'Reserved for you' : 'Item reserved for the buyer'}</p>{offer.reservationDeadline && <p className="subtle">Reservation deadline {dateTime(offer.reservationDeadline)}</p>}</> : <p className="subtle">Offer expiry {dateTime(offer.expiresAt)}</p>}
           </div>
-          {open && offer.side === 'SELLER' && <button className="button primary" onClick={() => setSelected(offer)}>Accept and reserve</button>}
-          {accepted && <TradeTimeline tradeId={offer.tradeId!} identity={accessKey(viewer)} />}
+          <div className="offer-card-actions">
+            {open && mayAccept && <button className="button primary" onClick={() => setSelected(offer)}>Accept and reserve</button>}
+            <OfferActions offer={offer} includeAccept={false} />
+            {offer.roomId && <Link className="button" to={'/rooms/' + offer.roomId}>Open Deal Room</Link>}
+            {offer.tradeId && <Link className="button" to={'/trades/' + offer.tradeId}>Trade details</Link>}
+          </div>
+          {accepted && <TradeEvents tradeId={offer.tradeId!} identity={accessKey(viewer)} expandable />}
         </li>
       })}
     </ul>
+    {offers.isSuccess && <TradePageMore next={offers.hasNextPage} loadedMore={offers.loadedMore}
+      loading={offers.isFetchingNextPage} load={() => void offers.fetchNextPage()} noun="offers" />}
     {selected && <AcceptOffer offer={selected} csrf={session.data?.csrfToken} close={() => setSelected(null)} accepted={() => {
       setSelected(null)
       setFeedback('Offer accepted. The item is reserved for this buyer.')
@@ -248,15 +303,18 @@ function AcceptOffer({ offer, csrf, close, accepted }: { offer: Offer; csrf?: st
   const [error, setError] = useState('')
   async function accept() {
     if (pending) return
+    const generation = currentSessionGeneration()
     setPending(true)
     setError('')
     try {
       const result = await api<Offer>('/offers/' + offer.id + '/accept', { method: 'POST', csrf, revision: offer.revision, idempotencyKey: key.current, body: {} })
+      if (generation !== currentSessionGeneration()) return
       if (result.state === 'ACCEPTED' && result.tradeId) {
         await Promise.all(['offers', 'listings', 'listing', 'studio'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
-        accepted()
+        if (generation === currentSessionGeneration()) accepted()
       } else setError('The offer is no longer actionable. Close this dialog to see its current status.')
     } catch (failure) {
+      if (generation !== currentSessionGeneration()) return
       if (failure instanceof ApiError && failure.status < 500) {
         setError(explain(failure))
         setStale(true)
@@ -266,44 +324,10 @@ function AcceptOffer({ offer, csrf, close, accepted }: { offer: Offer; csrf?: st
   }
   return <Modal title="Accept and reserve" onClose={close}><div className="form-stack">
     <div className="offer-summary"><strong>{offer.title}</strong><span>{price(offer.amountMinor, offer.currency)}</span></div>
+    <OfferTerms terms={offer.terms} />
     <p>Accepting gives this buyer the exclusive reservation and closes competing offers. This does not collect payment.</p>
     <p className="subtle">Offer expires {dateTime(offer.expiresAt)}</p>
     {error && <Status tone="danger">{error}</Status>}
     <div className="button-row"><button className="button" type="button" onClick={close}>{stale ? 'Close' : 'Cancel'}</button>{!stale && <button className="button primary" type="button" disabled={pending} onClick={() => void accept()}>{pending ? 'Reserving item…' : 'Confirm reservation'}</button>}</div>
   </div></Modal>
-}
-
-interface TradeEvent {
-  type: 'TradeReserved.v1' | 'TradeExpired.v1'
-  occurredAt: string
-}
-
-const tradeEventLabels: Record<TradeEvent['type'], string> = {
-  'TradeReserved.v1': 'Item reserved',
-  'TradeExpired.v1': 'Reservation expired',
-}
-
-function TradeTimeline({ tradeId, identity }: { tradeId: string; identity: string }) {
-  const [expanded, setExpanded] = useState(false)
-  const record = useQuery({
-    queryKey: ['trade-history', identity, tradeId],
-    queryFn: ({ signal }) => api<TradeEvent[]>('/me/trades/' + encodeURIComponent(tradeId) + '/events', { signal }),
-    enabled: expanded,
-  })
-  return <div className="trade-record">
-    <button className="button" type="button" aria-expanded={expanded} aria-controls={'timeline-' + tradeId} onClick={() => setExpanded(!expanded)}>
-      {expanded ? 'Hide trade timeline' : 'View trade timeline'}
-    </button>
-    <div id={'timeline-' + tradeId} hidden={!expanded}>
-      {expanded && record.isPending && <Status>Loading trade timeline</Status>}
-      {expanded && record.isError && <Status tone="danger">{explain(record.error)}</Status>}
-      {expanded && record.isSuccess && !record.data.length && <p>No trade events are available.</p>}
-      {expanded && record.isSuccess && record.data.length > 0 && <ol className="trade-timeline" aria-label="Trade timeline">
-        {record.data.map((event) => <li key={event.type + event.occurredAt}>
-          <span className="square-icon"><Icon name={event.type === 'TradeReserved.v1' ? 'check' : 'lock'} /></span>
-          <div><strong>{tradeEventLabels[event.type] ?? 'Trade status updated'}</strong><p><time dateTime={event.occurredAt}>{dateTime(event.occurredAt)}</time></p></div>
-        </li>)}
-      </ol>}
-    </div>
-  </div>
 }

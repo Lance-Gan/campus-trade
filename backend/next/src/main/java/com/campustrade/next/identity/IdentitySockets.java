@@ -3,7 +3,9 @@ package com.campustrade.next.identity;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
@@ -31,7 +34,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableWebSocket
-class IdentitySockets implements WebSocketConfigurer {
+public class IdentitySockets implements WebSocketConfigurer {
     private final LiveSessions handler;
     private final BrowserSessions sessions;
     private final IdentityService identity;
@@ -42,6 +45,19 @@ class IdentitySockets implements WebSocketConfigurer {
         this.sessions = sessions;
         this.identity = identity;
         this.settings = settings;
+    }
+
+    public String policyStamp(UUID account) {
+        return identity.scopeStamp(account);
+    }
+
+    public boolean online(UUID account) {
+        return handler.online(account);
+    }
+
+    /** Sends only an invalidation hint. The recipient reloads authorized changes through HTTP. */
+    public void hintChanges(UUID recipient) {
+        handler.hint(recipient);
     }
 
     @Override
@@ -81,6 +97,7 @@ class IdentitySockets implements WebSocketConfigurer {
 @Component
 class LiveSessions extends TextWebSocketHandler {
     static final String POLICY = LiveSessions.class.getName() + ".policy";
+    private static final long PRESENCE_TTL = TimeUnit.SECONDS.toNanos(65);
     private final BrowserSessions sessions;
     private final IdentityService identity;
     private final JdbcClient jdbc;
@@ -102,6 +119,7 @@ class LiveSessions extends TextWebSocketHandler {
         connections.put(socket.getId(), connection);
         if (valid(connection)) {
             outbound.sendMessage(new TextMessage("{\"type\":\"connected\"}"));
+            connection.ready = true;
         } else {
             disconnect(connection);
         }
@@ -112,6 +130,14 @@ class LiveSessions extends TextWebSocketHandler {
         Connection connection = connections.get(socket.getId());
         if (connection != null) {
             disconnect(connection);
+        }
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession socket, PongMessage message) {
+        Connection connection = connections.get(socket.getId());
+        if (connection != null) {
+            connection.lastPong = System.nanoTime();
         }
     }
 
@@ -169,6 +195,26 @@ class LiveSessions extends TextWebSocketHandler {
         }
     }
 
+    boolean online(UUID account) {
+        return connections.values().stream()
+                .anyMatch(connection -> connection.ready && belongsTo(connection, account) && valid(connection));
+    }
+
+    void hint(UUID recipient) {
+        for (Connection connection : connections.values()) {
+            if (!connection.ready || !belongsTo(connection, recipient)) continue;
+            if (!valid(connection)) {
+                disconnect(connection);
+                continue;
+            }
+            try {
+                connection.socket().sendMessage(new TextMessage("{\"type\":\"changes-available\"}"));
+            } catch (IOException | RuntimeException unavailable) {
+                disconnect(connection);
+            }
+        }
+    }
+
     @Scheduled(fixedDelay = 1_800_000, initialDelay = 1_800_000)
     public void prune() {
         jdbc.sql("""
@@ -187,8 +233,13 @@ class LiveSessions extends TextWebSocketHandler {
 
     private boolean valid(Connection connection) {
         Policy policy = connection.policy();
-        return policy != null && sessions.lookup(policy.principal().hash(), false) != null
+        return connection.socket().isOpen() && System.nanoTime() - connection.lastPong < PRESENCE_TTL
+                && policy != null && sessions.lookup(policy.principal().hash(), false) != null
                 && Objects.equals(policy.stamp(), identity.scopeStamp(policy.principal().accountId()));
+    }
+
+    private boolean belongsTo(Connection connection, UUID account) {
+        return connection.policy() != null && connection.policy().principal().accountId().equals(account);
     }
 
     private void disconnect(Connection connection) {
@@ -202,5 +253,24 @@ class LiveSessions extends TextWebSocketHandler {
     }
 
     record Policy(BrowserSessions.Principal principal, String stamp) {}
-    private record Connection(WebSocketSession socket, Policy policy) {}
+
+    private static final class Connection {
+        private final WebSocketSession socket;
+        private final Policy policy;
+        private volatile boolean ready;
+        private volatile long lastPong = System.nanoTime();
+
+        Connection(WebSocketSession socket, Policy policy) {
+            this.socket = socket;
+            this.policy = policy;
+        }
+
+        WebSocketSession socket() {
+            return socket;
+        }
+
+        Policy policy() {
+            return policy;
+        }
+    }
 }
