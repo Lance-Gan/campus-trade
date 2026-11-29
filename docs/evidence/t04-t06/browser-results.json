@@ -1,0 +1,65 @@
+{
+  "finalSuite": {
+    "startTime": "2026-11-29T16:25:35.110Z",
+    "duration": 34044.661,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "tests": [
+      "guest first useful result at 1280",
+      "guest first useful result at 390",
+      "guest scopes show curated demo only and preserve authorised reads",
+      "two-context real offer accepted after draft, upload retry and moderation",
+      "membership issuance unlocks scoped listing and revocation removes it in an open session",
+      "a late real Studio save is discarded after another tab switches identity"
+    ]
+  },
+  "keyboardNavigationRepeat": {
+    "startTime": "2026-11-29T16:05:03.575Z",
+    "duration": 13023.062,
+    "expected": 20,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "tests": [
+      "guest first useful result at 1280",
+      "guest first useful result at 390"
+    ]
+  },
+  "delayedSaveRepeat": {
+    "startTime": "2026-11-29T16:13:44.917Z",
+    "duration": 19533.36,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "tests": [
+      "a late real Studio save is discarded after another tab switches identity"
+    ]
+  },
+  "firstAction": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "firstActionMs": 428
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "firstActionMs": 243
+    }
+  ],
+  "runProof": {
+    "runId": "64acee14-e550-437f-81de-89c2bc8403ee",
+    "matchedTestAttachments": 6,
+    "controlledDatabase": "ctnext_test",
+    "syntheticRealm": true,
+    "controlledRowsAfterTeardown": 0,
+    "edgeRowsAfterTeardown": 0
+  }
+}

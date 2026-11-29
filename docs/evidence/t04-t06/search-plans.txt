@@ -1,0 +1,27 @@
+Before
+{sort='relevance', query='turntabel'}
+->  Bitmap Heap Scan on listing l_1  (cost=2948.51..3765.94 rows=64 width=293) (actual time=7.262..7.317 rows=1.00 loops=1)
+->  Bitmap Index Scan on listing_search_vector_idx  (cost=0.00..1361.26 rows=236 width=0) (actual time=2.624..2.624 rows=0.00 loops=1)
+->  Bitmap Index Scan on listing_search_title_idx  (cost=0.00..1587.22 rows=5 width=0) (actual time=3.273..3.273 rows=1.00 loops=1)
+Execution Time: 8.552 ms
+{category='electronics'}
+->  Bitmap Heap Scan on listing l_1  (cost=330.83..5528.97 rows=1931 width=62) (actual time=2.102..129.226 rows=5716.00 loops=1)
+Execution Time: 136.246 ms
+{query='bicycle helmet', sort='relevance', category='sports'}
+->  Bitmap Heap Scan on listing l_1  (cost=325.68..5539.03 rows=188 width=293) (actual time=1.120..24.591 rows=519.00 loops=1)
+Execution Time: 37.562 ms
+
+After
+{query='turntabel', sort='relevance'}
+->  Bitmap Heap Scan on listing l_1  (cost=156.50..870.88 rows=151 width=310) (actual time=0.425..0.426 rows=1.00 loops=1)
+->  Bitmap Index Scan on listing_search_vector_idx  (cost=0.00..13.89 rows=218 width=0) (actual time=0.041..0.041 rows=0.00 loops=1)
+->  Bitmap Index Scan on listing_search_title_idx  (cost=0.00..111.55 rows=5 width=0) (actual time=0.370..0.370 rows=1.00 loops=1)
+Execution Time: 1.026 ms
+{category='electronics'}
+->  Bitmap Heap Scan on listing l_1  (cost=632.88..4478.38 rows=4776 width=79) (actual time=1.588..19.460 rows=5716.00 loops=1)
+Execution Time: 28.590 ms
+{category='sports', sort='relevance', query='bicycle helmet'}
+->  Bitmap Heap Scan on listing l_1  (cost=248.98..4133.39 rows=477 width=310) (actual time=2.455..8.168 rows=520.00 loops=1)
+->  Bitmap Index Scan on listing_search_vector_idx  (cost=0.00..27.75 rows=431 width=0) (actual time=0.527..0.528 rows=4546.00 loops=1)
+->  Bitmap Index Scan on listing_search_title_idx  (cost=0.00..190.01 rows=4546 width=0) (actual time=1.701..1.701 rows=4548.00 loops=1)
+Execution Time: 22.806 ms

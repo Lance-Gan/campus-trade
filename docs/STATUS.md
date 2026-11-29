@@ -1,6 +1,6 @@
 # CampusTrade Next milestone status
 
-2026-11-29. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. No legacy application source or runtime data was changed by the milestone.
+2026-11-30. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. The original release and its runtime data are preserved.
 
 | Task | State | Acceptance evidence |
 |---|---|---|
@@ -8,9 +8,24 @@
 | T01 | VERIFIED | [Parity and schema audit](LEGACY_AUDIT.md), [commands, test counts and fresh screenshots](evidence/BASELINE.md). Actual cancellation and history differences documented. |
 | T02 | VERIFIED | [Competitor, campus and operations evidence](COMPETITOR_UI_RESEARCH.md), [technology, license and weighted alternatives](TECHNOLOGY_RESEARCH.md). Unobservable user flows and dependency closure clearly scoped. |
 | T03 | VERIFIED | [Product](PRODUCT_SPEC.md), [access](COMMUNITY_ACCESS_SPEC.md), [trade/API/events](TRADE_CONTRACT.md), [trust](TRUST_ENGINE_SPEC.md), [design system](DESIGN_SYSTEM.md), [architecture and schema](adr/0001-marketplace-architecture.md), [threats](THREAT_MODEL.md), [migration/rollback](MIGRATION_PLAN.md), [tests](TEST_PLAN.md), [spikes and independent review](evidence/DECISION_CHECKS.md). |
-| T04–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). Next authorized implementation gate would be T04 guest discovery → permitted listing → authenticated offer → exclusive reservation. |
+| T04 | VERIFIED | [Live marketplace and browser evidence](evidence/t04-t06/README.md). Real guest to authenticated offer and exclusive reservation, persistent records and participant timeline. |
+| T05 | VERIFIED | [Wire and cross-tab evidence](evidence/t04-t06/README.md). Scoped affiliation, staff actions, CSRF, expiry, recovery, block and revocation. |
+| T06 | VERIFIED | [Studio, media and search](evidence/t04-t06/README.md), [50,000-row measurements](evidence/t04-t06/search-results.json) and [paired restores](evidence/t04-t06/RESTORE.md). |
+| T07–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
 
-## Checkpoints and limitations
+## T04–T06 checkpoints
+
+Verified implementation `735423f24325a1157460e05e39dd502c08b44eb1` passed both GitHub workflows. The Next job exercised the isolated full stack, six Chromium journeys, identity contracts, catalog and trade regression suites, and two restores. All six legacy CI jobs passed on the same commit. The following documentation commit records that result. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46284120362) · [Legacy compatibility](https://github.com/Lance-Gan/campus-trade/actions/runs/46284120357)
+
+Local checkpoints `6f091f9`, `2ff0914` and `d29bc45` introduced the API, isolated launcher and browser product. `5cab298` implemented set-based discovery authorization after measuring the original query. `503df66` updated the Java, JavaScript and image pins, verified the pickup deadline, and added a repeatable recovery rehearsal. The first GitHub Next run exposed a keyboard focus race on mobile. The corrected client records the actual filtered browser location at activation. Cross-tab testing also caught late cookie and identity responses during a valid account switch. `ff69f04` binds private reads to the authenticated cookie pair and reconciles the current browser identity when tabs switch. `735423f` aligns moderator navigation with the API, binds each browser acceptance context to its run fixture, and verifies naturally expired campus access and sold-item visibility.
+
+[Local launcher and exact commands](NEXT_WORKFLOW.md) · [Verification record and screenshots](evidence/t04-t06/README.md) · [License and vulnerability assessment](evidence/t04-t06/DEPENDENCIES.md)
+
+Section 7 was active for this implementation. GPT-6.2 Sol High handled identity and recovery, the browser UI and integration journeys, and dependency admission. GPT-6.2 Sol Max handled the catalog, private media, Studio and search. A separate GPT-6.2 Astra Max reviewed authority and concurrency and rechecked fixes. At most three child agents worked concurrently. The client did not independently expose the lead model, effort or speed.
+
+T07 starts versioned counteroffers, cancellation, handoff and secondary reservation transitions. T08 adds durable messaging and notification delivery. Public-release dependency remediation and the full legacy cutover rehearsal remain separate gates.
+
+## T00–T03 checkpoints and limitations
 
 Baseline verified at `fde37b9`. Local evidence checkpoint `446abf2` captured the baseline and workflow. Commit `91e211f` verified T01/T02. Verified specification and evidence commit **aa3124b972afa30a9715ce63d251a7d2ec1f0497** was pushed to origin/redesign/campustrade-next. GitHub [CampusTrade CI run 46272387288](https://github.com/Lance-Gan/campus-trade/actions/runs/46272387288) completed successfully on that exact revision. Backend Tests, Frontend Checks, Playwright E2E, Production Compose Validation, Docker Build Validation and CI Success all passed. The workflow builds the two images without publishing them. The Next-specific checks in [DECISION_CHECKS](evidence/DECISION_CHECKS.md) ran locally. The subsequent receipt commit records this completed result. [Branch checks](https://github.com/Lance-Gan/campus-trade/actions/workflows/ci.yml?query=branch%3Aredesign%2Fcampustrade-next) track newer revisions.
 

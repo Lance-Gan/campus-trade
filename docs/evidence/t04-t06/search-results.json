@@ -1,0 +1,68 @@
+{
+  "before": {
+    "rows": 50000,
+    "restricted": 10000,
+    "sessions": 30,
+    "requests": 300,
+    "topFiveHits": {
+      "typo": 15,
+      "terms": 15,
+      "isbn": 5
+    },
+    "judgments": {
+      "typo": 20,
+      "terms": 15,
+      "isbn": 5
+    },
+    "missed": [
+      "badmiton",
+      "tripdo",
+      "carabner",
+      "cordoroy",
+      "ukelele"
+    ],
+    "p50Ms": 303.6,
+    "p95Ms": 1343.48,
+    "p99Ms": 2031.21
+  },
+  "after": {
+    "rows": 50000,
+    "restricted": 10000,
+    "sessions": 30,
+    "requests": 600,
+    "topFiveHits": {
+      "typo": 20,
+      "terms": 15,
+      "isbn": 5
+    },
+    "judgments": {
+      "typo": 20,
+      "terms": 15,
+      "isbn": 5
+    },
+    "missed": [],
+    "p50Ms": 77.07,
+    "p95Ms": 211.96,
+    "p99Ms": 336.77
+  },
+  "patchedRuntime": {
+    "rows": 50000,
+    "restricted": 10000,
+    "sessions": 30,
+    "requests": 600,
+    "topFiveHits": {
+      "typo": 20,
+      "terms": 15,
+      "isbn": 5
+    },
+    "judgments": {
+      "typo": 20,
+      "terms": 15,
+      "isbn": 5
+    },
+    "missed": [],
+    "p50Ms": 75.17,
+    "p95Ms": 206.17,
+    "p99Ms": 303.35
+  }
+}

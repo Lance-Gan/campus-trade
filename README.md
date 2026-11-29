@@ -1,5 +1,18 @@
 # CampusTrade
 
+## Run CampusTrade Next locally
+
+On `redesign/campustrade-next`, the Next marketplace uses its own PostgreSQL database, private object storage and browser entry point. Install Java 21, Node.js 22 and Docker with Compose. Run these commands from the repository root.
+
+```sh
+(cd frontend && npm ci)
+python3 scripts/next/stack.py up dev --demo
+```
+
+Open [the local marketplace](http://127.0.0.1:15173). Explore the seeded catalogue as a guest. The sign-in page provides synthetic buyer, seller and moderator sessions for trying an offer or reviewing a new listing. For the independent test instance, use `up test --demo` and port `25173`. Each environment keeps its data when stopped with `python3 scripts/next/stack.py stop dev` or `stop test`. See the [resource and verification guide](docs/NEXT_WORKFLOW.md) and [milestone status](docs/STATUS.md).
+
+## Original CampusTrade release
+
 **Full-Stack Campus Second-Hand Marketplace**
 
 [![CI](https://github.com/Lance-Gan/campus-trade/actions/workflows/ci.yml/badge.svg)](https://github.com/Lance-Gan/campus-trade/actions/workflows/ci.yml)

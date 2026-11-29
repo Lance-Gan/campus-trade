@@ -11,14 +11,33 @@ Read STATUS, the active task gate and its referenced contracts on resume. The le
 | Compose project / network | ctnext-dev / ctnext-dev_default | ctnext-test / ctnext-test_default, or a new per-run Testcontainers network |
 | DB volume / database / application role | ctnext-dev_db / ctnext_dev / ctnext_dev_app | ctnext-test_db (disposable) / ctnext_test / ctnext_test_app |
 | Object volume / private bucket | ctnext-dev_objects / ctnext-dev-media | ctnext-test_objects (disposable) / ctnext-test-media with per-run key prefix |
-| Browser → edge / direct API if needed | loopback 15173 / 18080 | loopback 25173 / 28080 or strict per-run ports |
+| Browser → edge / direct API if needed | loopback 15173 / internal API | loopback 25173 / internal API |
 | DB, object API, admin consoles | private service DNS; no published ports by default | private service DNS or random Testcontainers mappings |
 | Environment / browser | explicit ignored .env.next-dev.local / new local profile | explicit ignored .env.next-test.local or allowlisted per-run env / new browser contexts |
 
-Use dedicated service credentials, synthetic users and demo-only assets. The project name scopes default networks and volumes only. Use deploy/next/compose.yaml for Next data services. Run `python3 scripts/next/check-resource-isolation.py` to render and assert both namespaces with in-memory synthetic config; it creates no services. T04 adds the application, grants least-privilege roles and verifies actual private-bucket access before serving requests. Use a fresh project suffix for concurrent test runs or a per-run Testcontainers network. Do not extend the old Compose files or set a shared volume name, external network, container name or host data mount. Fail startup on an occupied edge port, missing Next configuration, a legacy database name, or a bucket outside the selected environment. Never import root .env/.env.prod, deploy/secrets, legacy backups/data or the default Spring local profile. No inherited Docker cleanup, migration or image push commands. Disposable verification can clean up its own identified resources only.
+Use dedicated service credentials, synthetic users and demo-only assets. The project name scopes default networks and volumes only. Use deploy/next/compose.yaml for Next data services. Run `python3 scripts/next/check-resource-isolation.py` to render and assert both namespaces with in-memory synthetic config; it creates no services. The bootstrap grants separate migration and application roles. The API verifies the database realm and private bucket before serving marketplace requests. Only the edge joins the entry network and publishes a loopback port. The database records its synthetic or ordinary realm on first migration. Use a fresh project suffix for concurrent test runs or a per-run Testcontainers network. Do not extend the old Compose files or set a shared volume name, external network, container name or host data mount. Fail startup on an occupied edge port, missing Next configuration, a legacy database name, or a bucket outside the selected environment. Never import root .env/.env.prod, deploy/secrets, legacy backups/data or the default Spring local profile. No inherited Docker cleanup, migration or image push commands. Disposable verification can clean up its own identified resources only.
 
 ## Repository and verification commands
 
 - Check `git status --porcelain=v2 --branch --untracked-files=all`, `git worktree list`, `git remote get-url --push origin` and `git rev-parse HEAD`. Inspect staged names and content before any English checkpoint commit. Push only HEAD to refs/heads/redesign/campustrade-next on origin, without force.
 - Existing tests and isolation switches are in [the baseline record](evidence/BASELINE.md). Keep local logs out of Git and publish only synthetic evidence. A passing mocked browser test cannot certify a trade.
-- Record every gate in [STATUS](STATUS.md) and [the task register](tasks/REGISTER.md). The next implementation slice requires accepted product, access, trust, design, migration and testing contracts. No deployments, real payments, customer messages, private data or production access under this mandate.
+- Record every gate in [STATUS](STATUS.md) and [the task register](tasks/REGISTER.md). Use the accepted product, access, trust, design, migration and testing contracts when extending a slice. No deployments, real payments, customer messages, private data or production access under this mandate.
+
+
+## T04–T06 commands
+
+Use Java 21, Node 22 and a running Docker Compose installation. Install the locked frontend dependencies with `npm ci` in `frontend`. The launcher creates a mode-0600 local environment file with unique random credentials on the first start. Allow clean image and Maven dependency downloads on first use.
+
+```sh
+python3 scripts/next/stack.py up dev --demo
+python3 scripts/next/stack.py up test --demo
+(cd frontend && npx playwright install chromium && npx playwright test -c playwright.next.config.ts)
+CTNEXT_IDENTITY_TEST_ORIGIN=http://127.0.0.1:25173 CTNEXT_IDENTITY_EXPIRY_TEST_DB=ctnext-test-db-1 backend/mvnw -B -ntp -f backend/next/pom.xml test
+python3 scripts/next/catalog-smoke.py
+python3 scripts/next/trade-smoke.py
+python3 scripts/next/search-benchmark.py --plan-file /tmp/ctnext-search-plan.txt
+node frontend/tests/next/measure-browse.mjs test
+python3 scripts/next/restore-smoke.py
+```
+
+The browser, catalogue and trade suites create synthetic transactions in the test instance. The benchmark adds and removes its own 50,000 listings. Run it without other load on the test stack. Health is available at `/api/v2/health`. Use `stack.py status test` to inspect services and `stack.py stop test` to stop them while retaining data. The dev and test databases and object stores stay internal to each environment. Starting without `--demo` on a new environment creates an ordinary instance with empty inventory. Use the explicit local operator provisioner to authorize membership or listing review there.
