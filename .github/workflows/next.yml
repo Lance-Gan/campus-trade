@@ -84,7 +84,7 @@ jobs:
           python3 scripts/next/p2-evaluation.py --event-proof "$RUNNER_TEMP/reuse-cohort.json"
       - name: Restore the synthetic marketplace and private media twice
         if: contains(fromJSON('["marketplace","deal-room","trust-casework","ops-controls","operations-center"]'), matrix.suite)
-        run: python3 scripts/next/restore-smoke.py ${{ matrix.suite == 'deal-room' && '--require-room' || matrix.suite == 'operations-center' && '--require-export' || '' }}
+        run: python3 scripts/next/restore-smoke.py ${{ matrix.suite == 'deal-room' && '--require-room' || matrix.suite == 'operations-center' && '--require-export' || matrix.suite == 'ops-controls' && '--require-catch-up' || '' }}
       - name: Collect synthetic browser and test evidence
         if: always()
         uses: actions/upload-artifact@v7

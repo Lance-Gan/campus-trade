@@ -101,6 +101,7 @@ python3 scripts/next/ops-controls-smoke.py
 (cd frontend && npx playwright test -c playwright.next.config.ts seller-center.spec.ts operations-center.spec.ts ops-controls.spec.ts)
 python3 scripts/next/p2-evaluation.py --second-life --seller-http --ranking --photos --swap-model
 python3 scripts/next/restore-smoke.py --require-export
+python3 scripts/next/restore-smoke.py --require-catch-up
 ```
 
-The operations restore requires at least one successful export. Add `--require-room` for a combined run after exercising the room attachment journey. The [optional evaluation](evidence/t11-t12/P2.md) explains how to check a preserved pre-migration fixture. Staff access, UTC event definitions and CSV reconciliation are documented in the [milestone evidence](evidence/t11-t12/README.md).
+The operations restore requires at least one successful export. The controls restore backs up an outstanding reservation immediately after its seller disables their account. Each restored worker must quarantine that reservation and open a dispute exactly once. Both restores compare the complete paginated buyer history with the database and check that guests are denied. The flags can be combined. Add `--require-room` after exercising the room attachment journey. The [optional evaluation](evidence/t11-t12/P2.md) explains how to check a preserved pre-migration fixture. Staff access, UTC event definitions and CSV reconciliation are documented in the [milestone evidence](evidence/t11-t12/README.md).

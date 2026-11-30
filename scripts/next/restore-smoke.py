@@ -1,8 +1,10 @@
 """Rehearse recovery of the synthetic Next test database and its attached private media."""
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from datetime import datetime
 from hashlib import sha256
+from importlib import import_module
 import json
 import os
 import re
@@ -11,9 +13,11 @@ import selectors
 import subprocess
 from time import monotonic, sleep
 from urllib.parse import quote
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from fixture_client import Client
 from stack import compose, settings
+from trade_fixture import publish, register
 
 
 SCOPE = "test"
@@ -64,6 +68,23 @@ TABLE_ROWS = "\nUNION ALL\n".join(
         FROM {table} source"""
     for table, keys in TABLE_KEYS.items()
 )
+
+
+def buyer_timeline(trade_id=None):
+    selected = f"AND t.id='{UUID(trade_id)}'" if trade_id else ""
+    return f"""
+        SELECT to_jsonb(record) FROM (
+            SELECT t.id, jsonb_agg(jsonb_build_object(
+                'eventId', e.id, 'type', e.event_type, 'version', e.aggregate_version, 'occurredAt', e.occurred_at
+            ) ORDER BY e.aggregate_version, e.occurred_at, e.id) AS events
+            FROM trade t JOIN trade_event e ON e.trade_id = t.id
+            WHERE t.buyer_id='{BUYER}' {selected}
+              AND trade_event_visible_to_participant(e.event_type,e.actor_id,'{BUYER}',t.buyer_id)
+            GROUP BY t.id ORDER BY t.reserved_at DESC, t.id LIMIT 1
+        ) record
+    """
+
+
 MANIFEST = f"""
 SELECT jsonb_build_object(
     'demo', (SELECT demo FROM instance_realm WHERE singleton),
@@ -77,12 +98,7 @@ SELECT jsonb_build_object(
         (l.title IN ('{PUBLIC_TITLE}', '{PRIVATE_TITLE}') AND l.owner_id = '{SELLER}')
         OR EXISTS (SELECT 1 FROM trade t WHERE t.listing_id = l.id)
     )),
-    'buyerTimeline', (SELECT to_jsonb(record) FROM (
-        SELECT t.id, jsonb_agg(e.event_type ORDER BY e.aggregate_version, e.occurred_at, e.id) AS events
-        FROM trade t JOIN trade_event e ON e.trade_id = t.id
-        WHERE t.buyer_id = '{BUYER}' AND trade_event_visible_to_participant(e.event_type,e.actor_id,'{BUYER}',t.buyer_id)
-        GROUP BY t.id ORDER BY t.reserved_at DESC, t.id LIMIT 1
-    ) record),
+    'buyerTimeline', ({{timeline}}),
     'buyerAttachment', (SELECT jsonb_build_object('id', m.id, 'roomId', r.id, 'messageId', msg.id)
         FROM room_media m JOIN room_message msg ON msg.attachment_id=m.id
         JOIN deal_room r ON r.id=m.room_id JOIN room_member_state member ON member.room_id=r.id AND member.account_id='{BUYER}'
@@ -160,7 +176,7 @@ def psql(container, sql, *, user="postgres"):
                   "-U", user, "-d", DB, data=sql.encode())
 
 
-def backup(container):
+def backup(container, manifest_sql, release_guard):
     with docker_process("exec", "-i", container, "psql", "-XAtq", "-v", "ON_ERROR_STOP=1",
                         "-U", "postgres", "-d", DB, stdin=subprocess.PIPE,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE) as transaction:
@@ -174,9 +190,10 @@ def backup(container):
                 snapshot = transaction.stdout.readline().decode().strip()
             if not re.fullmatch(r"[0-9a-fA-F-]+", snapshot):
                 raise RuntimeError("The source database did not return a snapshot identifier")
+            release_guard()  # The open exporter now owns the point-in-time view independently of fixture locks.
             dump = docker("exec", container, "pg_dump", "-U", "postgres", "-d", DB,
                           "--format=custom", "--snapshot=" + snapshot, timeout=90)
-            query = MANIFEST + ";\n" + MEDIA + ";\nCOMMIT;\n"
+            query = manifest_sql + ";\n" + MEDIA + ";\nCOMMIT;\n"
             output, _ = transaction.communicate(input=query.encode(), timeout=30)
             if transaction.returncode:
                 raise RuntimeError("Could not reconcile the source snapshot")
@@ -264,7 +281,71 @@ def request(probe, path, *, cookie=None, csrf=None, body=None):
                              "--config", "-", data="\n".join(options).encode()))
 
 
-def check_gateway(probe, fixtures, media, objects, manifest):
+@contextmanager
+def catch_up_fixture(config):
+    token = uuid4().hex[:12]
+    seller, _ = register("Recovery seller", token)
+    buyer, moderator = Client(SCOPE), Client(SCOPE)
+    buyer.demo("buyer")
+    moderator.demo("moderator")
+    listing = publish(seller, moderator, "Recovery reservation " + token)
+    trade = buyer.call("POST", f"/listings/{listing['id']}/reserve", {}, revision=listing["revision"])
+    # Commit the restriction but hold the row needed by the worker until the read snapshot is exported.
+    with import_module("trade-race-smoke").hold_guard(config, "listing", listing["id"]):
+        seller.call("POST", "/session/disable", {})
+        yield trade["id"]
+
+
+def check_timeline(pg, probe, cookie, timeline, require_catch_up):
+    route = f"/me/trades/{timeline['id']}/events"
+    assert request(probe, route)[0] == 401, "A guest could access the restored participant timeline"
+    query = buyer_timeline(timeline["id"])
+
+    def ledger():
+        return json.loads(psql(pg, query))["events"]
+
+    if require_catch_up:
+        types = ["TradeReserved.v1", "TradeQuarantined.v1", "TradeDisputeOpened.v1"]
+        wait_ready(lambda: [event["type"] for event in ledger()] == types, "reservation catch-up")
+    before = ledger()
+    backed_up = timeline["events"]
+    assert before[:len(backed_up)] == backed_up, "The restored worker altered the backed-up event history"
+
+    # Compare all pages, including the tail. Workers may append between these two ledger reads.
+    page_size = 2 if require_catch_up else 100
+    received = []
+    seen_ids = set()
+    cursor = ""
+    deadline = monotonic() + 60
+    while True:
+        assert monotonic() < deadline, "Restored participant timeline pagination did not finish within a minute"
+        status, body = request(probe, f"{route}?limit={page_size}{cursor}", cookie=cookie)
+        assert status == 200, f"Participant timeline returned HTTP {status}"
+        page = json.loads(body)
+        assert isinstance(page, list) and len(page) <= page_size
+        for event in page:
+            assert event["eventId"] not in seen_ids, "Participant timeline repeated an event while paging"
+            seen_ids.add(event["eventId"])
+        received.extend(page)
+        if len(page) < page_size:
+            break
+        cursor = f"&after={UUID(page[-1]['eventId'])}"
+    after = ledger()
+    assert len(before) <= len(received) <= len(after), "Participant HTTP history count disagrees with the ledger"
+    assert after[:len(before)] == before, "Restored history changed during the participant read"
+    for actual, expected in zip(received, after):
+        assert actual.keys() == expected.keys(), "Participant event fields disagree with the ledger projection"
+        for field in ("eventId", "version", "type"):
+            assert actual[field] == expected[field], f"Participant event {field} disagrees with the restored ledger"
+        assert datetime.fromisoformat(actual["occurredAt"].replace("Z", "+00:00")) == datetime.fromisoformat(
+            expected["occurredAt"]), "Participant event timestamp disagrees with the restored ledger"
+    if require_catch_up:
+        assert after == before and [event["type"] for event in after] == types, (
+            "Expected exactly one reservation, quarantine and dispute through the final ledger read"
+        )
+
+
+def check_gateway(pg, probe, fixtures, media, objects, manifest, require_catch_up):
     cookie = "/tmp/restore-test-cookie"
     status, body = request(probe, "/session", cookie=cookie)
     assert status == 200
@@ -287,10 +368,7 @@ def check_gateway(probe, fixtures, media, objects, manifest):
             assert request(probe, f"/listings/{listing_id}")[0] == 404
     timeline = manifest["buyerTimeline"]
     if timeline:
-        route = f"/me/trades/{timeline['id']}/events"
-        status, body = request(probe, route, cookie=cookie)
-        assert status == 200 and [event["type"] for event in json.loads(body)] == timeline["events"]
-        assert request(probe, route)[0] == 401
+        check_timeline(pg, probe, cookie, timeline, require_catch_up)
     attachment = manifest["buyerAttachment"]
     if attachment:
         staff_cookie = "/tmp/restore-staff-cookie"
@@ -307,7 +385,7 @@ def check_gateway(probe, fixtures, media, objects, manifest):
             assert request(probe, path + suffix)[0] in (401, 404)
 
 
-def restore(source, dump, manifest, media, objects, fixtures, attempt):
+def restore(source, dump, manifest, media, objects, fixtures, attempt, manifest_sql, require_catch_up):
     name = "ctnext-test-restore-" + uuid4().hex[:10]
     database_secret, api_secret, access, object_secret = (secrets.token_hex(20) for _ in range(4))
     with ExitStack() as cleanup:
@@ -325,7 +403,7 @@ def restore(source, dump, manifest, media, objects, fixtures, attempt):
         psql(pg, f"CREATE ROLE {DB}_owner NOLOGIN; CREATE ROLE {DB}_app LOGIN PASSWORD '{api_secret}';")
         docker("exec", "-i", pg, "pg_restore", "--exit-on-error", "--single-transaction",
                "-U", "postgres", "-d", DB, data=dump, timeout=90)
-        assert json.loads(psql(pg, MANIFEST + ";")) == manifest
+        assert json.loads(psql(pg, manifest_sql)) == manifest
         assert json.loads(psql(pg, MEDIA + ";")) == media
         wait_ready(lambda: object_request(store)[0] == 200, "private object bucket")
         for key, (body, digest) in objects.items():
@@ -349,7 +427,7 @@ def restore(source, dump, manifest, media, objects, fixtures, attempt):
             for secret in api_settings.values():
                 useful = useful.replace(secret, "[redacted]")
             raise RuntimeError(f"{error}\n{useful}") from error
-        check_gateway(store, fixtures, media, objects, manifest)
+        check_gateway(pg, store, fixtures, media, objects, manifest, require_catch_up)
     print(f"Restore {attempt}: matching SQL IDs/counts/row digests, asset checksums and guest/campus media policy.")
 
 
@@ -358,10 +436,20 @@ def main():
     parser.add_argument("--require-room", action="store_true",
                         help="Require a participant attachment, completed listing and timeline in the restored fixture.")
     parser.add_argument("--require-export", action="store_true", help="Require a persisted staff export and audit receipt.")
+    parser.add_argument("--require-catch-up", action="store_true",
+                        help="Back up a pending account restriction and verify the worker resumes it after each restore.")
     args = parser.parse_args()
     config = settings(SCOPE, demo=True)
     source = test_source(config)
-    dump, manifest, media = backup(source["db"][0])
+    with ExitStack() as snapshot:
+        trade_id = snapshot.enter_context(catch_up_fixture(config)) if args.require_catch_up else None
+        manifest_sql = MANIFEST.format(timeline=buyer_timeline(trade_id))
+        dump, manifest, media = backup(source["db"][0], manifest_sql, snapshot.close)
+    if args.require_catch_up:
+        timeline = manifest["buyerTimeline"]
+        assert timeline["id"] == trade_id and [event["type"] for event in timeline["events"]] == ["TradeReserved.v1"], (
+            "The snapshot must precede processing the disabled seller's reservation"
+        )
     assert manifest["demo"] and manifest["tables"]["trade"]["count"] and manifest["tables"]["trade_event"]["count"], (
         "The synthetic test stack needs its seeded listings and at least one exercised reservation"
     )
@@ -383,12 +471,14 @@ def main():
     assert set(fixtures) == {PUBLIC_TITLE, PRIVATE_TITLE}
     objects = capture_media(source["objects"][0], media)
     for attempt in (1, 2):
-        restore(source, dump, manifest, media, objects, fixtures, attempt)
+        restore(source, dump, manifest, media, objects, fixtures, attempt, manifest_sql, args.require_catch_up)
     counts = {table: info["count"] for table, info in manifest["tables"].items()}
     print(f"Source counts: {json.dumps(counts, sort_keys=True)}")
     print(f"Restored {len(objects)} media objects, {sum(len(body) for body, _ in objects.values())} bytes per pass.")
     if manifest["buyerTimeline"]:
-        print("Restored participant timeline matched the source snapshot and denied guests.")
+        print("Restored participant event identities, versions and timestamps matched the ledger and denied guests.")
+    if args.require_catch_up:
+        print("Both restored workers appended exactly one quarantine and one dispute to the backed-up reservation.")
     if manifest["buyerAttachment"]:
         print("Restored room photo and thumbnail matched the participant response; guest and unrelated staff were denied.")
     object_manifest = json.dumps({key: digest for key, (_, digest) in objects.items()}, sort_keys=True).encode()
