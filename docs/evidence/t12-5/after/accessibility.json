@@ -1,0 +1,725 @@
+{
+  "engine": "axe-core",
+  "version": "4.14.1",
+  "source": "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz",
+  "sha512": "FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==",
+  "native": "Accessibility.getFullAXTree",
+  "rows": [
+    {
+      "label": "explore",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 27,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 9,
+          "selectors": [
+            "summary > span",
+            "article:nth-child(1) > .card-image > .condition-label",
+            "article:nth-child(2) > .card-image > .condition-label",
+            "article:nth-child(3) > .card-image > .condition-label",
+            "article:nth-child(4) > .card-image > .condition-label",
+            "article:nth-child(5) > .card-image > .condition-label",
+            "article:nth-child(6) > .card-image > .condition-label",
+            "article:nth-child(7) > .card-image > .condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 401,
+        "controls": 69,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "filters",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 16,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 95,
+        "controls": 15,
+        "unnamedControls": [],
+        "main": 0,
+        "dialogs": [
+          "Filters"
+        ]
+      }
+    },
+    {
+      "label": "radar",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 30,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 16,
+          "selectors": [
+            "summary > span",
+            ".radar-cross",
+            "button[aria-label=\"Zoom out\"]",
+            "button[aria-label=\"Pan west\"]",
+            "button[aria-label=\"Pan east\"]",
+            "button[aria-label=\"Pan north\"]",
+            "button[aria-label=\"Pan south\"]",
+            ".radar-caption"
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "count": 6,
+          "selectors": [
+            "button[aria-label=\"Zoom in\"]",
+            "button[aria-label=\"Zoom out\"]",
+            "button[aria-label=\"Pan west\"]",
+            "button[aria-label=\"Pan east\"]",
+            "button[aria-label=\"Pan north\"]",
+            "button[aria-label=\"Pan south\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 531,
+        "controls": 88,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      },
+      "radar": {
+        "volumeLabel": {
+          "width": 331,
+          "height": 44
+        },
+        "mapGroups": 1,
+        "navigationGroups": 1
+      }
+    },
+    {
+      "label": "listing",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 21,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 111,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "profile",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 27,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 3,
+          "selectors": [
+            "summary[aria-label=\"Switch workspace, Marketplace\"] > span[aria-hidden=\"true\"]",
+            ".trust-scale > span:nth-child(1)",
+            ".trust-scale > span:nth-child(2)"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 185,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "signin",
+      "size": "desktop",
+      "role": "guest",
+      "passes": 23,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 101,
+        "controls": 19,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "explore",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 27,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 12,
+          "selectors": [
+            ".discovery-modes > button:nth-child(3)",
+            ".discovery-modes > a[href$=\"want-board\"][data-discover=\"true\"]",
+            "button[type=\"button\"]:nth-child(5)",
+            "button[type=\"button\"]:nth-child(6)",
+            "button[type=\"button\"]:nth-child(7)",
+            "button[type=\"button\"]:nth-child(8)",
+            "article:nth-child(1) > .card-image > .condition-label",
+            "article:nth-child(2) > .card-image > .condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 410,
+        "controls": 66,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "filters",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 16,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 95,
+        "controls": 15,
+        "unnamedControls": [],
+        "main": 0,
+        "dialogs": [
+          "Filters"
+        ]
+      }
+    },
+    {
+      "label": "radar",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 29,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 19,
+          "selectors": [
+            ".discovery-modes > button:nth-child(3)",
+            ".discovery-modes > a[href$=\"want-board\"][data-discover=\"true\"]",
+            "button[type=\"button\"]:nth-child(5)",
+            "button[type=\"button\"]:nth-child(6)",
+            "button[type=\"button\"]:nth-child(7)",
+            "button[type=\"button\"]:nth-child(8)",
+            ".radar-pin.maplibregl-marker.maplibregl-marker-anchor-center:nth-child(2)",
+            ".radar-marker-label"
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "count": 6,
+          "selectors": [
+            "button[aria-label=\"Zoom in\"]",
+            "button[aria-label=\"Zoom out\"]",
+            "button[aria-label=\"Pan west\"]",
+            "button[aria-label=\"Pan east\"]",
+            "button[aria-label=\"Pan north\"]",
+            "button[aria-label=\"Pan south\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 536,
+        "controls": 84,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      },
+      "radar": {
+        "volumeLabel": {
+          "width": 328,
+          "height": 44
+        },
+        "mapGroups": 1,
+        "navigationGroups": 1
+      }
+    },
+    {
+      "label": "listing",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 19,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 97,
+        "controls": 13,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "profile",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 26,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 171,
+        "controls": 13,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "signin",
+      "size": "mobile",
+      "role": "guest",
+      "passes": 21,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 85,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "want",
+      "size": "desktop",
+      "role": "buyer",
+      "passes": 27,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary[aria-label=\"Switch workspace, Want Board\"] > span[aria-hidden=\"true\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 231,
+        "controls": 31,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "room",
+      "size": "desktop",
+      "role": "buyer",
+      "passes": 26,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "span[aria-hidden=\"true\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 561,
+        "controls": 19,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "trade",
+      "size": "desktop",
+      "role": "buyer",
+      "passes": 22,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary[aria-label=\"Switch workspace, Marketplace\"] > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 154,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "account",
+      "size": "desktop",
+      "role": "buyer",
+      "passes": 25,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 161,
+        "controls": 22,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "want",
+      "size": "mobile",
+      "role": "buyer",
+      "passes": 28,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 146,
+        "controls": 17,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "room",
+      "size": "mobile",
+      "role": "buyer",
+      "passes": 25,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            ".message-bubble[data-unread-inbound=\"true\"]:nth-child(16) > .message-text"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 599,
+        "controls": 13,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "trade",
+      "size": "mobile",
+      "role": "buyer",
+      "passes": 21,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 131,
+        "controls": 10,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "account",
+      "size": "mobile",
+      "role": "buyer",
+      "passes": 23,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 137,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "studio",
+      "size": "desktop",
+      "role": "seller",
+      "passes": 29,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 2,
+          "selectors": [
+            "summary > span",
+            ".condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 207,
+        "controls": 28,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "bundle-editor",
+      "size": "desktop",
+      "role": "seller",
+      "passes": 30,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 2,
+          "selectors": [
+            "summary > span",
+            ".condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 433,
+        "controls": 40,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "seller",
+      "size": "desktop",
+      "role": "seller",
+      "passes": 30,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "span[aria-hidden=\"true\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 416,
+        "controls": 41,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "studio",
+      "size": "mobile",
+      "role": "seller",
+      "passes": 29,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            ".condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 184,
+        "controls": 23,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "bundle-editor",
+      "size": "mobile",
+      "role": "seller",
+      "passes": 30,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            ".condition-label"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 414,
+        "controls": 35,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "seller",
+      "size": "mobile",
+      "role": "seller",
+      "passes": 28,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 394,
+        "controls": 35,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "operations",
+      "size": "desktop",
+      "role": "moderator",
+      "passes": 28,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "span[aria-hidden=\"true\"]"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 845,
+        "controls": 54,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "ops-activity",
+      "size": "desktop",
+      "role": "moderator",
+      "passes": 28,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 315,
+        "controls": 44,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "casework",
+      "size": "desktop",
+      "role": "moderator",
+      "passes": 23,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "count": 1,
+          "selectors": [
+            "summary > span"
+          ]
+        }
+      ],
+      "tree": {
+        "exposed": 137,
+        "controls": 21,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "operations",
+      "size": "mobile",
+      "role": "moderator",
+      "passes": 27,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 825,
+        "controls": 49,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "ops-activity",
+      "size": "mobile",
+      "role": "moderator",
+      "passes": 26,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 312,
+        "controls": 39,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    },
+    {
+      "label": "casework",
+      "size": "mobile",
+      "role": "moderator",
+      "passes": 22,
+      "violations": [],
+      "incomplete": [],
+      "tree": {
+        "exposed": 120,
+        "controls": 16,
+        "unnamedControls": [],
+        "main": 1,
+        "dialogs": []
+      }
+    }
+  ]
+}

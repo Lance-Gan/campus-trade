@@ -27,3 +27,5 @@ A numerical finding needs corroboration and human judgement. Description finding
 A correction supersedes the primary observation for its incident. An overturn explicitly names the affected finding, which can restore an earlier observation or leave the dimension missing. A later appeal can overturn that restored finding. Reopening admits fresh adjudication. Dismissing a reopened case records one reversal per surviving adverse decision. Each envelope records its stream predecessor separately from the finding being undone.
 
 The [database and HTTP acceptance suite](../../scripts/next/trust-casework-smoke.py) and [four-context browser journey](../../frontend/tests/next/trust-casework.spec.ts) exercise these behaviours on the dedicated synthetic stack.
+
+Assigned case screens renew access through `GET /api/v2/ops/trust-cases/{id}/access`. The server applies the same assignment, active grant and scope checks as the evidence view. Its response includes only the current version and assignment deadline. Renewals do not create evidence reads or custody events. The browser discards stale evidence at known expiry, failed renewal, identity change or version mismatch.

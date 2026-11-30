@@ -105,3 +105,14 @@ python3 scripts/next/restore-smoke.py --require-catch-up
 ```
 
 The operations restore requires at least one successful export. The controls restore backs up an outstanding reservation immediately after its seller disables their account. Each restored worker must quarantine that reservation and open a dispute exactly once. Both restores compare the complete paginated buyer history with the database and check that guests are denied. The flags can be combined. Add `--require-room` after exercising the room attachment journey. The [optional evaluation](evidence/t11-t12/P2.md) explains how to check a preserved pre-migration fixture. Staff access, UTC event definitions and CSV reconciliation are documented in the [milestone evidence](evidence/t11-t12/README.md).
+
+## T12.5 experience checks
+
+Run from the existing checkout with the synthetic test edge ready. Each Playwright run verifies an independently created database marker. Use separate artifact directories for simultaneous suites. The test realm enforces its ordinary sign-in limits. Sequence role-heavy local checks across normal windows. CI runs each suite against a separate stack.
+
+```sh
+cd frontend
+./node_modules/.bin/playwright test -c playwright.next.config.ts experience-market.spec.ts experience-editor.spec.ts experience-trust-wants.spec.ts
+```
+
+From the repository root, use `node frontend/tests/next/experience-audit.mjs candidate prepare` when the synthetic subjects have not yet been created. Keep those subjects and viewport presets for both builds. Run `node frontend/tests/next/experience-audit.mjs final` to collect the complete matrix, recordings and timings for one build. The command verifies the pinned axe-core 4.14.1 package in memory and publishes the results to `after/` only after every check passes. The optional `candidate` phase writes exploratory results to the temporary directory. [Protocol and measurements](evidence/t12-5/BASELINE.md)

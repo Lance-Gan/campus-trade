@@ -1,0 +1,194 @@
+{
+  "keyboard": {
+    "desktop": {
+      "firstFocus": "Skip to content",
+      "dialogName": "- dialog \"Filters\":",
+      "focusEnteredDialog": true,
+      "filterFocusRestored": true,
+      "reducedMotion": true
+    },
+    "mobile": {
+      "firstFocus": "Skip to content",
+      "dialogName": "- dialog \"Filters\":",
+      "focusEnteredDialog": true,
+      "filterFocusRestored": true,
+      "menuFocusRestored": true,
+      "reducedMotion": true
+    }
+  },
+  "contrastAndTargets": {
+    "explore-desktop": {
+      "checkedText": 53,
+      "skippedText": 4,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 42,
+      "below24": [],
+      "below44Count": 8
+    },
+    "listing-desktop": {
+      "checkedText": 27,
+      "skippedText": 0,
+      "minimumContrast": 6.12,
+      "lowContrast": [],
+      "targets": 18,
+      "below24": [],
+      "below44Count": 1
+    },
+    "trust-desktop": {
+      "checkedText": 46,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 16,
+      "below24": [],
+      "below44Count": 0
+    },
+    "radar-desktop": {
+      "checkedText": 67,
+      "skippedText": 5,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 53,
+      "below24": [
+        {
+          "label": "INPUT",
+          "width": 18,
+          "height": 18
+        }
+      ],
+      "below44Count": 9
+    },
+    "signin-desktop": {
+      "checkedText": 22,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 21,
+      "below24": [],
+      "below44Count": 0
+    },
+    "explore-mobile": {
+      "checkedText": 33,
+      "skippedText": 2,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 26,
+      "below24": [],
+      "below44Count": 8
+    },
+    "listing-mobile": {
+      "checkedText": 18,
+      "skippedText": 0,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 7,
+      "below24": [],
+      "below44Count": 0
+    },
+    "trust-mobile": {
+      "checkedText": 30,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 8,
+      "below24": [],
+      "below44Count": 0
+    },
+    "radar-mobile": {
+      "checkedText": 37,
+      "skippedText": 1,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 28,
+      "below24": [
+        {
+          "label": "INPUT",
+          "width": 18,
+          "height": 18
+        }
+      ],
+      "below44Count": 3
+    },
+    "signin-mobile": {
+      "checkedText": 16,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 12,
+      "below24": [],
+      "below44Count": 0
+    },
+    "room-mobile": {
+      "checkedText": 36,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 7,
+      "below24": [],
+      "below44Count": 2
+    },
+    "studio-mobile": {
+      "checkedText": 25,
+      "skippedText": 0,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 16,
+      "below24": [],
+      "below44Count": 0
+    },
+    "seller-mobile": {
+      "checkedText": 33,
+      "skippedText": 0,
+      "minimumContrast": 5.9,
+      "lowContrast": [],
+      "targets": 13,
+      "below24": [],
+      "below44Count": 0
+    },
+    "operations-mobile": {
+      "checkedText": 25,
+      "skippedText": 0,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 17,
+      "below24": [],
+      "below44Count": 0
+    },
+    "want-mobile": {
+      "checkedText": 40,
+      "skippedText": 0,
+      "minimumContrast": 6.71,
+      "lowContrast": [],
+      "targets": 14,
+      "below24": [],
+      "below44Count": 1
+    }
+  },
+  "network": {
+    "heldReadShowsLoading": true,
+    "injectedHttpStatus": 503,
+    "retryRecoveredRealRows": true,
+    "realEmptyAndClear": true,
+    "distinctRowsAcrossPages": 24
+  },
+  "rapid": {
+    "finalCategory": "electronics",
+    "rowsMatchLatestApi": 1
+  },
+  "backgroundRefresh": {
+    "unchangedItems": 1,
+    "sameArticle": true,
+    "samePhoto": true,
+    "sameLink": true
+  },
+  "longRoom": {
+    "initial": 30,
+    "expanded": 34,
+    "messagesTopAtEntry": 421
+  },
+  "interruptedStudio": {
+    "privateEditorCoveredOffline": true,
+    "sameDraftRestoredAfterNetwork": true
+  }
+}

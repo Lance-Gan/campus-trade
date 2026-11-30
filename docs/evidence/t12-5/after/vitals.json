@@ -1,0 +1,186 @@
+{
+  "desktop": {
+    "runs": [
+      {
+        "lcpMs": 168,
+        "cls": 0.0029,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 18,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 292548,
+        "totalResourceBytes": 806586,
+        "loadedImages": 8,
+        "resultText": "196 items",
+        "categoryToResultsMs": 48,
+        "longestObservedEventMs": 32
+      },
+      {
+        "lcpMs": 88,
+        "cls": 0.0021,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 18,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 292548,
+        "totalResourceBytes": 806586,
+        "loadedImages": 8,
+        "resultText": "196 items",
+        "categoryToResultsMs": 47,
+        "longestObservedEventMs": 32
+      },
+      {
+        "lcpMs": 108,
+        "cls": 0.0021,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 18,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 292548,
+        "totalResourceBytes": 806586,
+        "loadedImages": 8,
+        "resultText": "196 items",
+        "categoryToResultsMs": 47,
+        "longestObservedEventMs": 32
+      },
+      {
+        "lcpMs": 84,
+        "cls": 0.0021,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 18,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 292548,
+        "totalResourceBytes": 806586,
+        "loadedImages": 8,
+        "resultText": "196 items",
+        "categoryToResultsMs": 47,
+        "longestObservedEventMs": 32
+      },
+      {
+        "lcpMs": 84,
+        "cls": 0.0021,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 18,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 292548,
+        "totalResourceBytes": 806586,
+        "loadedImages": 8,
+        "resultText": "196 items",
+        "categoryToResultsMs": 47,
+        "longestObservedEventMs": 40
+      }
+    ],
+    "retainedHeap": {
+      "cycles": 10,
+      "afterWarmup": {
+        "usedBytes": 5077996,
+        "domNodes": 599,
+        "listeners": 284
+      },
+      "afterCycles": {
+        "usedBytes": 5669708,
+        "domNodes": 599,
+        "listeners": 284
+      }
+    }
+  },
+  "mobile": {
+    "runs": [
+      {
+        "lcpMs": 76,
+        "cls": 0,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 16,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 189738,
+        "totalResourceBytes": 703776,
+        "loadedImages": 6,
+        "resultText": "196 items",
+        "categoryToResultsMs": 53,
+        "longestObservedEventMs": 40
+      },
+      {
+        "lcpMs": 84,
+        "cls": 0,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 16,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 189738,
+        "totalResourceBytes": 703776,
+        "loadedImages": 6,
+        "resultText": "196 items",
+        "categoryToResultsMs": 48,
+        "longestObservedEventMs": 40
+      },
+      {
+        "lcpMs": 80,
+        "cls": 0,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 16,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 189738,
+        "totalResourceBytes": 703776,
+        "loadedImages": 6,
+        "resultText": "196 items",
+        "categoryToResultsMs": 46,
+        "longestObservedEventMs": 32
+      },
+      {
+        "lcpMs": 76,
+        "cls": 0,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 16,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 189738,
+        "totalResourceBytes": 703776,
+        "loadedImages": 6,
+        "resultText": "196 items",
+        "categoryToResultsMs": 55,
+        "longestObservedEventMs": 40
+      },
+      {
+        "lcpMs": 92,
+        "cls": 0,
+        "longTaskCount": 0,
+        "longestTaskMs": 0,
+        "requests": 16,
+        "jsBytes": 398803,
+        "cssBytes": 40416,
+        "imageBytes": 189738,
+        "totalResourceBytes": 703776,
+        "loadedImages": 6,
+        "resultText": "196 items",
+        "categoryToResultsMs": 55,
+        "longestObservedEventMs": 40
+      }
+    ],
+    "retainedHeap": {
+      "cycles": 10,
+      "afterWarmup": {
+        "usedBytes": 5096664,
+        "domNodes": 597,
+        "listeners": 280
+      },
+      "afterCycles": {
+        "usedBytes": 5685852,
+        "domNodes": 597,
+        "listeners": 280
+      }
+    }
+  }
+}

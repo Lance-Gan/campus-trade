@@ -1,0 +1,188 @@
+{
+  "keyboard": {
+    "desktop": {
+      "firstFocus": "Skip to content",
+      "dialogName": "- dialog \"Filters\":",
+      "focusEnteredDialog": true,
+      "filterFocusRestored": true,
+      "reducedMotion": true
+    },
+    "mobile": {
+      "firstFocus": "Skip to content",
+      "dialogName": "- dialog \"Filters\":",
+      "focusEnteredDialog": true,
+      "filterFocusRestored": true,
+      "menuFocusRestored": true,
+      "reducedMotion": true
+    }
+  },
+  "contrastAndTargets": {
+    "explore-desktop": {
+      "checkedText": 54,
+      "skippedText": 0,
+      "minimumContrast": 6.39,
+      "lowContrast": [],
+      "targets": 41,
+      "below24": [],
+      "below44Count": 0
+    },
+    "listing-desktop": {
+      "checkedText": 23,
+      "skippedText": 0,
+      "minimumContrast": 6.01,
+      "lowContrast": [],
+      "targets": 14,
+      "below24": [
+        {
+          "label": "Sam Rivera",
+          "width": 84,
+          "height": 18
+        }
+      ],
+      "below44Count": 1
+    },
+    "trust-desktop": {
+      "checkedText": 35,
+      "skippedText": 0,
+      "minimumContrast": 6.01,
+      "lowContrast": [],
+      "targets": 9,
+      "below24": [],
+      "below44Count": 0
+    },
+    "radar-desktop": {
+      "checkedText": 65,
+      "skippedText": 1,
+      "minimumContrast": 6.39,
+      "lowContrast": [],
+      "targets": 46,
+      "below24": [],
+      "below44Count": 0
+    },
+    "signin-desktop": {
+      "checkedText": 19,
+      "skippedText": 0,
+      "minimumContrast": 5.73,
+      "lowContrast": [],
+      "targets": 18,
+      "below24": [],
+      "below44Count": 0
+    },
+    "explore-mobile": {
+      "checkedText": 25,
+      "skippedText": 0,
+      "minimumContrast": 6.39,
+      "lowContrast": [],
+      "targets": 21,
+      "below24": [],
+      "below44Count": 0
+    },
+    "listing-mobile": {
+      "checkedText": 17,
+      "skippedText": 0,
+      "minimumContrast": 6.01,
+      "lowContrast": [],
+      "targets": 4,
+      "below24": [
+        {
+          "label": "Sam Rivera",
+          "width": 84,
+          "height": 18
+        }
+      ],
+      "below44Count": 1
+    },
+    "trust-mobile": {
+      "checkedText": 28,
+      "skippedText": 0,
+      "minimumContrast": 6.01,
+      "lowContrast": [],
+      "targets": 5,
+      "below24": [],
+      "below44Count": 0
+    },
+    "radar-mobile": {
+      "checkedText": 34,
+      "skippedText": 1,
+      "minimumContrast": 6.39,
+      "lowContrast": [],
+      "targets": 26,
+      "below24": [],
+      "below44Count": 0
+    },
+    "signin-mobile": {
+      "checkedText": 15,
+      "skippedText": 0,
+      "minimumContrast": 5.73,
+      "lowContrast": [],
+      "targets": 10,
+      "below24": [],
+      "below44Count": 0
+    },
+    "room-mobile": {
+      "checkedText": 50,
+      "skippedText": 0,
+      "minimumContrast": 5.82,
+      "lowContrast": [],
+      "targets": 5,
+      "below24": [],
+      "below44Count": 1
+    },
+    "studio-mobile": {
+      "checkedText": 20,
+      "skippedText": 0,
+      "minimumContrast": 6.01,
+      "lowContrast": [],
+      "targets": 10,
+      "below24": [],
+      "below44Count": 0
+    },
+    "seller-mobile": {
+      "checkedText": 31,
+      "skippedText": 0,
+      "minimumContrast": 5.82,
+      "lowContrast": [],
+      "targets": 13,
+      "below24": [],
+      "below44Count": 0
+    },
+    "operations-mobile": {
+      "checkedText": 25,
+      "skippedText": 0,
+      "minimumContrast": 6.39,
+      "lowContrast": [],
+      "targets": 14,
+      "below24": [],
+      "below44Count": 0
+    },
+    "want-mobile": {
+      "checkedText": 21,
+      "skippedText": 0,
+      "minimumContrast": 5.82,
+      "lowContrast": [],
+      "targets": 12,
+      "below24": [],
+      "below44Count": 0
+    }
+  },
+  "network": {
+    "heldReadShowsLoading": true,
+    "injectedHttpStatus": 503,
+    "retryRecoveredRealRows": true,
+    "realEmptyAndClear": true,
+    "distinctRowsAcrossPages": 24
+  },
+  "rapid": {
+    "finalCategory": "electronics",
+    "rowsMatchLatestApi": 1
+  },
+  "longRoom": {
+    "initial": 30,
+    "expanded": 34,
+    "messagesTopAtEntry": 1530
+  },
+  "interruptedStudio": {
+    "privateEditorCoveredOffline": true,
+    "sameDraftRestoredAfterNetwork": true
+  }
+}

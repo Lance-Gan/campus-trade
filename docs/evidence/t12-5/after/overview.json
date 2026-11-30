@@ -1,0 +1,57 @@
+[
+  {
+    "size": "desktop",
+    "width": 1440,
+    "height": 900,
+    "heading": "Secondhand on campus.",
+    "resultCount": "196 items",
+    "overflow": false,
+    "firstCardTop": 570,
+    "firstTitleTop": 803,
+    "mainButtons": 41
+  },
+  {
+    "size": "mobile",
+    "width": 390,
+    "height": 844,
+    "heading": "Secondhand on campus.",
+    "resultCount": "196 items",
+    "overflow": false,
+    "firstCardTop": 543,
+    "firstTitleTop": 704,
+    "mainButtons": 41
+  },
+  {
+    "size": "laptop",
+    "width": 1280,
+    "height": 720,
+    "heading": "Secondhand on campus.",
+    "resultCount": "196 items",
+    "overflow": false,
+    "firstCardTop": 455,
+    "firstTitleTop": 625,
+    "mainButtons": 41
+  },
+  {
+    "size": "tablet",
+    "width": 768,
+    "height": 1024,
+    "heading": "Secondhand on campus.",
+    "resultCount": "196 items",
+    "overflow": false,
+    "firstCardTop": 560,
+    "firstTitleTop": 807,
+    "mainButtons": 41
+  },
+  {
+    "size": "narrow",
+    "width": 320,
+    "height": 740,
+    "heading": "Secondhand on campus.",
+    "resultCount": "196 items",
+    "overflow": false,
+    "firstCardTop": 534,
+    "firstTitleTop": 672,
+    "mainButtons": 41
+  }
+]

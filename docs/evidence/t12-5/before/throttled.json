@@ -1,0 +1,29 @@
+{
+  "network": {
+    "latencyMs": 150,
+    "downloadBytesPerSec": 187500,
+    "uploadBytesPerSec": 93750
+  },
+  "cpuSlowdown": 4,
+  "query": "Forest green city bicycle",
+  "cold": {
+    "lcpMs": 3772,
+    "cls": 0.008606068624918578,
+    "longTasksMs": [
+      100
+    ],
+    "cards": 1
+  },
+  "map": {
+    "clickToMapReadyMs": 10525,
+    "totalLongTasksMs": [
+      100,
+      82,
+      134,
+      94,
+      86
+    ],
+    "mapPins": 1,
+    "areaKeyboardSelected": true
+  }
+}

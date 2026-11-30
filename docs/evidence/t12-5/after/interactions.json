@@ -1,0 +1,19 @@
+{
+  "radar-interaction": {
+    "volumeLayerToggled": true,
+    "realMapBoundaryApplied": true,
+    "backRestoredEarlierMapCamera": true,
+    "previewMatchedSelectedPublicZone": true,
+    "backRestoredPreviewFocus": true
+  },
+  "studio-interaction": {
+    "photos": 2,
+    "dragPersistedAfterReload": true,
+    "keyboardRestoredOriginal": true,
+    "ownedBundleItems": 2
+  },
+  "operations-interaction": {
+    "keyboardChangedSelectedDate": true,
+    "scopedHourlyRows": 24
+  }
+}

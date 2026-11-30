@@ -1,0 +1,21 @@
+{
+  "viewport": "390×844",
+  "steps": [
+    {
+      "action": "Public results available",
+      "elapsedMs": 732
+    },
+    {
+      "action": "Search shows the seeded bicycle",
+      "elapsedMs": 2643
+    },
+    {
+      "action": "Public product detail available",
+      "elapsedMs": 6832
+    },
+    {
+      "action": "Guest sees the read-only Deal Room preview",
+      "elapsedMs": 11845
+    }
+  ]
+}

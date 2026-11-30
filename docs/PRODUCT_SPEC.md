@@ -35,3 +35,11 @@ A seller's report fixes an observation instant and uses the preceding 30, 90 or 
 Operations uses UTC calendar days. Staff select exactly one authorised scope and realm, then drill down from a date to its hourly counts. Export requires reporting and export grants, the selected purpose and the digest of the displayed daily totals. A successful CSV carries a receipt that can be matched against the audit history. Category retirement preserves submitted references and removes the category from new selections. Campus notices follow current membership.
 
 Second Life measures units in the accepted manifest of native trades with a preceding reservation, seller handoff and buyer receipt. The seller sees the total privately. The [evaluation](evidence/t11-t12/P2.md) records the tested alternatives and the evidence required to reopen deferred decisions.
+
+## T12.5 product refinements
+
+- Public visitors can browse, switch result density, explore area totals, explicitly search the visible map, inspect a listing photo at full size and narrow Move-out deadlines. Viewport bounds constrain visible pickup centroids, candidate rows, facets and pagination. Persistent alerts require a supported area or a cleared boundary.
+- The Deal Room places the conversation first on phones, with direct navigation to the participant’s transaction, contextual guidance and a return to the latest message. Read receipts still require a visible message. Listing Studio and Bundle Builder preview the saved photos, declared defects, order and whole-lot price. Server revisions and role checks remain authoritative.
+- Buyers can inspect the real reasons for demand matches and narrow the displayed candidates. Reputation views expose observed results beside the adjusted estimate and the amount of evidence for each trading role. Seller records identify which rows have loaded. Operations orders and searches the entire permitted queue using its projected subject. An activity selection opens the hour breakdown at the report’s cutoff.
+
+The existing release, migration, recovery, accessibility and load gates follow this milestone. [Design system](DESIGN_SYSTEM.md) · [Verification plan](TEST_PLAN.md)
