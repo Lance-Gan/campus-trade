@@ -41,14 +41,14 @@ export function Saved() {
 
   return <>
     <PageIntro title="Saved" description="Revisit items and manage your saved searches and match alerts." />
-    <div className="segmented" aria-label="Saved workspace">{([['listings', 'Saved listings'], ['searches', 'Saved searches'], ['alerts', 'Search alerts']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => { setView(key); setFeedback(''); setError('') }}>{label}</button>)}</div>
+    <div className="segmented" role="group" aria-label="Saved workspace">{([['listings', 'Saved listings'], ['searches', 'Saved searches'], ['alerts', 'Search alerts']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => { setView(key); setFeedback(''); setError('') }}>{label}</button>)}</div>
     {current.isPending && <Status>Loading saved results</Status>}
     {current.isError && <Status tone="danger">{explain(current.error)}</Status>}
     {error && !removing && <Status tone="danger">{error}</Status>}
     {feedback && <Status tone="success">{feedback}</Status>}
     {current.isSuccess && !current.data.items.length && <section className="empty-panel"><Icon name={view === 'listings' ? 'heart' : 'notification'} size="medium" /><h2>{view === 'listings' ? 'No saved listings yet' : view === 'searches' ? 'No saved searches yet' : 'No new match alerts'}</h2><p>{view === 'alerts' ? 'Opt in from a saved search to see alerts about new eligible listings here.' : 'Browse the marketplace to find items or searches worth saving.'}</p><Link className="button" to="/">Browse Explore</Link></section>}
     {view === 'listings' && <div className="card-grid">{(!favorites.isError ? favorites.data?.items : [])?.map((listing) => <ListingCard listing={listing} key={listing.id} />)}</div>}
-    {view === 'searches' && <ul className="offers-list">{searches.data?.items.map((search) => <li className="panel offer-card" key={search.id}>
+    {view === 'searches' && <ul className="offers-list">{(searches.isSuccess ? searches.data.items : []).map((search) => <li className="panel offer-card" key={search.id}>
       <div><h2><Link to={savedHref(search)}>{search.name}</Link></h2><p>{titleCase(search.scope)} · {search.alerts ? 'Alerts on' : 'Alerts off'}</p></div>
       <div className="button-row"><button type="button" className="button" aria-pressed={search.alerts} disabled={!!working} onClick={() => void change(search, 'PATCH')}>{search.alerts ? 'Turn alerts off' : 'Turn alerts on'}</button><button type="button" className="button" onClick={() => { setError(''); setRemoving(search) }}>Remove search</button></div>
     </li>)}</ul>}
@@ -75,6 +75,8 @@ export function ReviewQueue() {
   const queue = useQuery({ queryKey: ['review', accessKey(viewer)], queryFn: ({ signal }) => api<{ items: ReviewEntry[] }>('/review/listings', { signal }), enabled: !!viewer?.staff })
   const [error, setError] = useState('')
   const [working, setWorking] = useState('')
+  const [assignment, setAssignment] = useState('all')
+  const rows = queue.isSuccess ? queue.data.items.filter(item => assignment === 'all' || (assignment === 'mine' ? item.assignedToMe : !item.assigned)) : []
   if (session.isPending) return <Status>Loading access</Status>
   if (!viewer?.staff) return <section className="empty-panel narrow"><h1>Listing review</h1><p>This workspace is available to authorised moderators.</p><Link className="button" to="/">Browse Explore</Link></section>
   return <>
@@ -83,7 +85,9 @@ export function ReviewQueue() {
     {queue.isError && <Status tone="danger">{explain(queue.error)}</Status>}
     {error && <Status tone="danger">{error}</Status>}
     {queue.isSuccess && !queue.data.items.length && <div className="empty-panel"><Icon name="check" size="medium" /><h2>No listings need review</h2><button className="button" onClick={() => void queue.refetch()}>Refresh queue</button></div>}
-    <ul className="offers-list">{queue.data?.items.map((entry) => <li className="panel offer-card" key={entry.id}>
+    {queue.isSuccess && !!queue.data.items.length && <div className="record-filter"><label>Listing assignments<select value={assignment} onChange={event => setAssignment(event.target.value)}><option value="all">All assignments</option><option value="mine">Assigned to me</option><option value="unassigned">Available to review</option></select></label><output>{rows.length} matching</output></div>}
+    {queue.isSuccess && !!queue.data.items.length && !rows.length && <Status>No listings match this assignment.</Status>}
+    <ul className="offers-list">{rows.map((entry) => <li className="panel offer-card" key={entry.id}>
       <div><div className="tag-row"><span className="label-pill">{titleCase(entry.editorial)}</span>{entry.demo && <span className="demo-tag">Demo listing</span>}</div><h2>{entry.title}</h2></div>
       {entry.assignedToMe ? <Link className="button primary" to={'/review/' + entry.id}>Review listing</Link> : entry.assigned ? <span>Assigned to another moderator</span> : <button className="button" disabled={!!working} onClick={async () => {
         setWorking(entry.id)

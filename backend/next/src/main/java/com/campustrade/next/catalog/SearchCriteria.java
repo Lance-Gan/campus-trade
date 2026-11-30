@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 record SearchCriteria(String scope, UUID community, boolean demo, String q, String isbn, String category,
                       String condition, UUID zone, int radiusKm, Long minPriceMinor, Long maxPriceMinor,
-                      Instant pickupBy, String sort, UUID area, String semester, Integer minScore, boolean includeNew) {
+                      Instant pickupBy, String sort, UUID area, String semester, Integer minScore, boolean includeNew, MapBounds bounds) {
     static final long MAX_PRICE = 100_000_000;
 
     static SearchCriteria parse(Map<String, String> values) {
@@ -44,22 +44,43 @@ record SearchCriteria(String scope, UUID community, boolean demo, String q, Stri
         String includeNew = values.getOrDefault("includeNew", "true");
         if (!Set.of("true", "false").contains(includeNew)) throw invalid("Choose whether to include new members.");
         return new SearchCriteria(scope, community, Boolean.parseBoolean(demoValue), q, isbn, category, condition,
-                zone, radiusKm, minimum, maximum, pickupBy, sort, optionalId(values.get("area"), "pickup area"), semester, minScore, Boolean.parseBoolean(includeNew));
+                zone, radiusKm, minimum, maximum, pickupBy, sort, optionalId(values.get("area"), "pickup area"), semester, minScore, Boolean.parseBoolean(includeNew), MapBounds.parse(values.get("mapBounds")));
     }
 
     MapSqlParameterSource parameters(UUID viewer) {
-        return new MapSqlParameterSource().addValue("viewer", viewer).addValue("scope", scope).addValue("community", community)
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("viewer", viewer).addValue("scope", scope).addValue("community", community)
                 .addValue("demo", demo).addValue("query", q).addValue("isbn", isbn).addValue("category", category)
                 .addValue("condition", condition).addValue("zone", zone).addValue("radius", radiusKm)
                 .addValue("area", area).addValue("semester", semester).addValue("minScore", minScore).addValue("includeNew", includeNew)
                 .addValue("minimum", minPriceMinor).addValue("maximum", maxPriceMinor)
                 .addValue("pickup", pickupBy == null ? null : Timestamp.from(pickupBy)).addValue("sort", sort);
+        if (bounds != null) params.addValue("west", bounds.west).addValue("east", bounds.east)
+                .addValue("south", bounds.south).addValue("north", bounds.north);
+        return params;
     }
 
     String cursorContext(UUID viewer) {
         return String.join("\u0000", String.valueOf(viewer), scope, String.valueOf(community), String.valueOf(demo), q,
                 String.valueOf(category), String.valueOf(condition), String.valueOf(zone), String.valueOf(radiusKm),
-                String.valueOf(minPriceMinor), String.valueOf(maxPriceMinor), String.valueOf(pickupBy), sort, String.valueOf(area), String.valueOf(semester), String.valueOf(minScore), String.valueOf(includeNew));
+                String.valueOf(minPriceMinor), String.valueOf(maxPriceMinor), String.valueOf(pickupBy), sort, String.valueOf(area), String.valueOf(semester), String.valueOf(minScore), String.valueOf(includeNew)) + (bounds == null ? "" : "\u0000" + bounds);
+    }
+
+    record MapBounds(double west, double south, double east, double north) {
+        static MapBounds parse(String value) {
+            if (value == null || value.isBlank()) return null;
+            String[] parts = value.split(",", -1);
+            if (value.length() <= 85 && parts.length == 4) {
+                try {
+                    var box = new MapBounds(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]),
+                            Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
+                    if (box.west >= -180 && box.east <= 180 && box.west < box.east
+                            && box.south >= -90 && box.north <= 90 && box.south < box.north) return box;
+                } catch (NumberFormatException ignored) {
+                    // Return the same field error for all invalid map extents.
+                }
+            }
+            throw invalid("Choose a valid public pickup map extent.");
+        }
     }
 
     private static UUID optionalId(String value, String field) {

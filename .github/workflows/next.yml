@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [marketplace, deal-room, radar-trust, want-board, bundle-meetup, trust-casework, seller-center, operations-center, ops-controls]
+        suite: [marketplace, deal-room, radar-trust, want-board, bundle-meetup, trust-casework, seller-center, operations-center, ops-controls, experience-market, experience-editor, experience-trust-wants]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5

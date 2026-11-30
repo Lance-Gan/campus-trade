@@ -38,6 +38,31 @@ const TrustHistory = lazy(() => import('./trust-profile').then((m) => ({default:
 const TrustOperations = lazy(() => import('./TrustCasework').then((m) => ({default:m.TrustCaseOperations})))
 const TrustCaseDetail = lazy(() => import('./TrustCasework').then((m) => ({default:m.TrustCaseDetail})))
 
+function WorkspaceMenu({ path, member, staff }: { path: string; member: boolean; staff: boolean }) {
+  const panel = useRef<HTMLDetailsElement>(null)
+  const trigger = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (panel.current?.open && !panel.current.contains(event.target as Node)) panel.current.open = false
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [])
+  const links = [['/', 'Marketplace'], ['/want-board', 'Want Board']]
+  if (member && !staff) links.push(['/rooms', 'Deal Rooms'], ['/studio', 'Listing Studio'], ['/seller', 'Seller Centre'])
+  if (staff) links.push(['/operations', 'Operations Centre'], ['/review', 'Listing review'])
+  const current = links.find(([href]) => href !== '/' && (path === href || path.startsWith(href + '/')))
+  return <details ref={panel} className="workspace-menu" onKeyDown={event => {
+    if (event.key === 'Escape' && panel.current?.open) { panel.current.open = false; trigger.current?.focus() }
+  }} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false
+  }}>
+    <summary ref={trigger} aria-label={'Switch workspace, ' + (current?.[1] ?? 'Marketplace')}><Icon name="grid" />{current?.[1] ?? 'Marketplace'}<span aria-hidden="true">⌄</span></summary>
+    <nav aria-label="Workspaces">{links.map(([url, label]) => <NavLink key={url} end={url === '/'} to={url}
+      onClick={() => { if (panel.current) panel.current.open = false }}>{label}</NavLink>)}</nav>
+  </details>
+}
+
 export function App() {
   const sessionQuery = useSession()
   const session = sessionQuery.data
@@ -240,11 +265,13 @@ export function App() {
     <a href="#main" className="skip-link" onClick={() => content.current?.focus()}>Skip to content</a>
     <header className="site-header">
       <div className="header-inner">
-        <Link className="brand" to="/"><span className="brand-mark"><Icon name="tag" /></span><strong>Campus<span>Trade</span></strong></Link>
+        <Link className="brand" to="/"><span className="brand-mark"><Icon name="exchange" size="medium" /></span><strong>Campus<span>Trade</span></strong></Link>
+        {!covered && !session?.revalidating && <WorkspaceMenu key={authority + location.pathname} path={location.pathname} member={!!viewer} staff={!!viewer?.staff} />}
         <button ref={menuToggle} className="button menu-toggle" type="button" aria-expanded={menu} aria-controls="account-nav" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} />Menu</button>
         <nav id="account-nav" className={'account-nav' + (menu ? ' menu-open' : '')} aria-label="Account and marketplace actions" onKeyDown={(event) => {
           if (event.key === 'Escape' && menu) { setMenu(false); menuToggle.current?.focus() }
         }}>
+          <div className="mobile-browse-nav"><Link to="/">Marketplace</Link><Link to="/want-board">Want Board</Link>{viewer && !viewer.staff && <Link to="/rooms">Deal Rooms</Link>}</div>
           <NavLink to="/saved"><Icon name="heart" />Saved</NavLink>
           {!viewer?.staff && <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>}
           {viewer && <NavLink to="/inbox"><Icon name="notification" />Inbox<Suspense fallback={null}><InboxCount /></Suspense></NavLink>}
@@ -256,7 +283,7 @@ export function App() {
         </nav>
       </div>
     </header>
-    <main id="main" className={['/', '/campus', '/nearby'].includes(location.pathname) ? 'site-main discovery-main' : 'site-main'} tabIndex={-1} ref={content}>
+    <main id="main" data-workspace={/^\/(operations|review)(\/|$)/.test(location.pathname) ? 'staff' : /^\/(seller|studio)(\/|$)/.test(location.pathname) ? 'seller' : 'market'} className={['/', '/campus', '/nearby'].includes(location.pathname) ? 'site-main discovery-main' : 'site-main'} tabIndex={-1} ref={content}>
       {error && <Status tone="danger">{error}</Status>}
       {covered || sessionQuery.isPending || session?.revalidating ? <section className="empty-panel"><h1>{sessionQuery.isPending && !covered ? 'Opening CampusTrade' : 'Refreshing access'}</h1>{sessionQuery.isError ? <><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void invalidateViewer().finally(() => { delete document.body.dataset.accessCover; setCovered(false) })}>Retry access check</button></> : <p role="status">Checking your session and marketplace access.</p>}</section> : sessionQuery.isError ? <section className="empty-panel"><h1>CampusTrade is unavailable</h1><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void sessionQuery.refetch()}>Try again</button></section> : <div data-protected-content>
         {operationsReturn && <Link className="back-link" to={operationsReturn} replace>Back to Operations Centre</Link>}
@@ -294,7 +321,7 @@ export function App() {
       </Routes></Suspense></div>}
     </main>
     <footer className="site-footer">
-      <div><Link className="brand" to="/"><span className="brand-mark"><Icon name="tag" /></span><strong>Campus<span>Trade</span></strong></Link><p>Second-hand finds and local pickup.</p></div>
+      <div><Link className="brand" to="/"><span className="brand-mark"><Icon name="exchange" size="medium" /></span><strong>Campus<span>Trade</span></strong></Link><p>Second-hand finds and local pickup.</p></div>
       <nav aria-label="Marketplace links"><Link to="/">Explore</Link><Link to="/nearby">Nearby</Link><Link to="/campus">My Campus</Link></nav>
     </footer>
   </>

@@ -3,12 +3,12 @@ import type { FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, api, currentSessionGeneration, explain, queryClient } from './api'
 import { Status } from './ui'
+import { ActivityExplorer } from './ActivityExplorer'
 import type { OpsBucket, OpsExportRequest, OpsReport as Report } from './operations-wire.generated'
 
 const path = '/ops/center/'
 const count = (value: number) => value.toLocaleString('en-AU')
 const dayKey = (iso: string) => iso.slice(0, 10)
-const dayLabel = (iso: string) => new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(iso))
 const keys = ['published', 'accepted', 'completed'] as const
 const labels = { published: 'Published listings', accepted: 'Reservations accepted', completed: 'Trades completed' }
 type Metric = typeof keys[number]
@@ -17,6 +17,7 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
   const [period, setPeriod] = useState({ from: '', through: '' })
   const [draft, setDraft] = useState<{from?:string;through?:string}>({})
   const [day, setDay] = useState('')
+  const [chartDate, setChartDate] = useState('')
   const [selectedCutoff, setSelectedCutoff] = useState('')
   const [metric, setMetric] = useState<Metric>('completed')
   const [purpose, setPurpose] = useState<OpsExportRequest['purpose']>('RECONCILIATION')
@@ -35,7 +36,7 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields=new FormData(event.currentTarget)
-    setDay(''); setFeedback(''); setFailure('')
+    setDay(''); setChartDate(''); setFeedback(''); setFailure('')
     setPeriod({from:String(fields.get('from')),through:String(fields.get('through'))})
   }
   async function download() {
@@ -65,7 +66,12 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
       if (!control.signal.aborted && generation===currentSessionGeneration()) setFailure(explain(cause))
     } finally { if (!control.signal.aborted) setSaving(false) }
   }
-  const maximum=Math.max(1,...(report?.days.map(row=>row[metric])??[]))
+  function openDay(date: string) {
+    if (!report || query.isPlaceholderData) return
+    setSelectedCutoff(report.period.cutoff)
+    setChartDate(date)
+    setDay(date)
+  }
   return <section className="ops-panel">
     <header className="ops-section-head"><div><h2>Marketplace activity</h2><p>Distinct listings and native trades, grouped by UTC event date.</p></div></header>
     <form className="ops-date-form" onSubmit={apply}>
@@ -79,12 +85,10 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
     {report && <>
       <div className="ops-metrics">{keys.map(key=><button key={key} type="button" aria-pressed={metric===key} onClick={()=>setMetric(key)}>
         <span>{labels[key]}</span><strong>{count(report.days.reduce((sum,row)=>sum+row[key],0))}</strong></button>)}</div>
-      <div className="ops-chart" role="img" aria-label={labels[metric]+' by UTC date. Values are in the daily table.'}>
-        {report.days.map(row=><div key={row.start} style={{height:(row[metric] ? Math.max(2,100*row[metric]/maximum) : 0)+'%'}} />)}
-      </div>
-      <div className="ops-chart-axis"><span>{dayLabel(report.days[0].start)}</span><span>{dayLabel(report.days[report.days.length-1].start)}</span></div>
+      <ActivityExplorer rows={report.days} metric={metric}
+        label={labels[metric]} selected={chartDate} select={setChartDate} open={openDay} updating={query.isPlaceholderData}/>
       <p className="subtle">Observed through {report.period.cutoff.replace('T',' ').slice(0,19)} UTC. A listing published more than once contributes on its first publication date in this range.</p>
-      <ActivityTable rows={report.days} select={(date)=>{setSelectedCutoff(report.period.cutoff);setDay(date)}} selected={day}/>
+      <ActivityTable rows={report.days} select={openDay} selected={day}/>
       {day && !query.isPlaceholderData && <section className="ops-hourly"><h3>Hourly activity for {day} (UTC)</h3><ActivityTable rows={report.hours}/></section>}
       {canExport && <div className="ops-export"><div><h3>Export daily activity</h3><p>The CSV contains the daily totals for this scope and an audit receipt.</p></div>
         <label>Export purpose<select value={purpose} onChange={e=>setPurpose(e.target.value as OpsExportRequest['purpose'])}>

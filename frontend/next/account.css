@@ -1,0 +1,47 @@
+.account-settings, .public-member-profile { margin-inline: auto; max-width: 980px; }
+.account-settings .page-intro, .public-member-profile .page-intro { margin-bottom: 0; border-bottom: 0; }
+.account-settings-grid { display: grid; gap: 15px 24px; margin-top: 12px; }
+.account-settings-group { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.account-setting { display: grid; justify-items: start; gap: 7px; padding-block: 12px; border-top: 1px solid var(--ink); }
+.account-setting h2 { font-size: 1.16rem; }
+.account-setting .form-stack, .account-setting .record-list { width: 100%; min-width: 0; }
+.account-setting .form-stack { gap: 8px; }
+.account-setting .record-list { margin: 0; gap: 0; }
+.account-setting .record-list:empty { display: none; }
+.account-setting .record-list li { padding-block: 5px; }
+.account-setting .record-list li > div, .account-setting .record-list strong { min-width: 0; overflow-wrap: anywhere; }
+.account-setting > .status { margin: 0; }
+.account-setting .recovery-code { width: 100%; margin: 0; }
+.account-shortcuts {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px;
+  border-block: 1px solid var(--divider); padding-inline: 2px;
+}
+.account-shortcuts a, .auth-browse { display: inline-flex; min-height: 44px; align-items: center; gap: 4px; font-size: .88rem; font-weight: 680; }
+.account-security-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.public-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.public-profile-actions:empty { display: none; }
+.auth-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 875px; margin-top: 4px; align-items: stretch; }
+.auth-layout .auth-aside { padding: 14px; background: var(--selected); border-radius: var(--radius); }
+.auth-layout .auth-aside h1 {
+  font: 400 clamp(1.85rem, 5.6vw, 3.5rem)/1.03 var(--display);
+  letter-spacing: -.045em; margin: 0 0 7px;
+}
+.auth-layout .auth-aside p { margin: 0; max-width: 30ch; font-size: .92rem; }
+.auth-layout .auth-panel { padding: 13px 14px; border-top: 2px solid var(--action); }
+.auth-layout .auth-panel .form-stack { gap: 8px; }
+.auth-layout .auth-links { margin-top: 4px; gap: 0 14px; font-size: .88rem; }
+.auth-layout .demo-signin { margin-top: 4px; }
+.auth-layout .demo-signin h2 { font-size: 1.04rem; }
+.auth-layout .demo-signin p { margin: 4px 0 7px; }
+.auth-layout .demo-signin .button-row { gap: 6px; }
+@media (min-width: 650px) {
+  .account-settings-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 24px; }
+  .auth-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 16px; margin-top: 14px; }
+  .auth-layout .auth-aside { padding: clamp(18px, 3.45vw, 40px); }
+  .auth-layout .auth-aside p { margin-top: 10px; }
+  .auth-layout .auth-panel { padding: clamp(16px, 2.3vw, 26px); }
+}
+@media (max-width: 430px) {
+  .auth-layout .auth-panel form > .button { justify-self: stretch; }
+  .account-setting .form-stack > .primary { justify-self: stretch; }
+}

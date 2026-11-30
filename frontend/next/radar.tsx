@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Map as GLMap, Marker as GLMarker } from 'maplibre-gl'
-import type { Zone } from './catalogue'
-import { Icon, Status } from './ui'
+import { Link, useLocation } from 'react-router-dom'
+import { listingHref } from './catalogue'
+import type { Listing, Zone } from './catalogue'
+import { price } from './api'
+import { rememberBrowsePosition } from './navigation'
+import { Icon, Photo, Status } from './ui'
 import './radar.css'
 
 type Area = Zone & { count: number }
@@ -25,9 +29,14 @@ const streets = { type: 'FeatureCollection' as const, features: [
   ...Array.from({ length: 64 }, (_, i) => [[144.73, -37.99 + i * .005], [144.92, -37.972 + i * .005], [145.21, -37.953 + i * .005]]),
 ].map((coordinates) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } })) }
 
-export function Radar({ zones, counts, selected, select }: {
+export function Radar({ zones, counts, selected, select, bounds, searchView, listings, demo }: {
+  bounds: string | null; searchView: (extent: string) => void; listings: Listing[]; demo: boolean
   zones: Zone[]; counts: { id: string; count: number }[]; selected: string | null; select: (id: string) => void
 }) {
+  const location = useLocation()
+  const [viewport, setViewport] = useState('')
+  const [volume, setVolume] = useState(false)
+  const initialBounds = useRef(bounds)
   const host = useRef<HTMLDivElement>(null)
   const gl = useRef<GLMap | null>(null)
   const callback = useRef(select)
@@ -37,10 +46,10 @@ export function Radar({ zones, counts, selected, select }: {
   const [failure, setFailure] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [focusGroup, setFocusGroup] = useState<string[]>([])
-  const areas = counts.flatMap((c) => {
+  const areas = useMemo(() => counts.flatMap((c) => {
     const zone = zones.find((z) => z.id === c.id)
     return zone && Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude) ? [{ ...zone, count: c.count }] : []
-  }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [counts, zones])
   useEffect(() => { callback.current = select; current.current = areas; selectedId.current = selected; renderMap.current?.() }, [areas, selected, select])
 
   useEffect(() => {
@@ -56,7 +65,7 @@ export function Radar({ zones, counts, selected, select }: {
       if (disposed || !container) return
       setWorkerUrl(mapWorkerUrl)
       map = new Map({ container, center: melbourne, zoom: 12.6, minZoom: 2, maxZoom: 15.5,
-        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, scrollZoom: false,
+        renderWorldCopies: false, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, scrollZoom: false,
         style: { version: 8, sources: { parks: { type: 'geojson', data: parks }, roads: { type: 'geojson', data: streets } }, layers: [
           { id: 'ground', type: 'background', paint: { 'background-color': '#eae8dd' } },
           { id: 'road-edge', type: 'line', source: 'roads', paint: { 'line-color': '#d6d4c7', 'line-width': ['interpolate',['linear'],['zoom'],9,.6,13,4,16,9] } },
@@ -76,7 +85,16 @@ export function Radar({ zones, counts, selected, select }: {
       const paint = () => {
         if (!map || disposed) return
         const items = current.current
-        if (!fitted && items.length) { fitted = true; fit(items) }
+        if (!fitted && (initialBounds.current || items.length)) {
+          fitted = true
+          const saved = initialBounds.current?.split(',').map(Number)
+          if (saved?.length === 4 && saved.every(Number.isFinite) && saved[0] < saved[2] && saved[1] < saved[3]) {
+            map.fitBounds([[saved[0], saved[1]], [saved[2], saved[3]]], { duration: 0 })
+          } else fit(items)
+        }
+        const extent = map.getBounds()
+        const coordinates = [Math.max(-180, extent.getWest()), Math.max(-90, extent.getSouth()), Math.min(180, extent.getEast()), Math.min(90, extent.getNorth())]
+        setViewport(coordinates.map(n => n.toFixed(5)).join(','))
         const groups: Area[][] = []
         for (const area of items) {
           const point = map.project([area.longitude!, area.latitude!])
@@ -94,6 +112,7 @@ export function Radar({ zones, counts, selected, select }: {
           const button = document.createElement('button')
           button.type = 'button'; button.className = 'radar-pin' + (group.some((a) => a.id === selectedId.current) ? ' is-active' : '')
           button.dataset.radarArea = area.id
+          button.style.setProperty('--volume-radius', Math.min(30, Math.sqrt(count) * 2.5) + 'px')
           button.textContent = String(count)
           if (group.length > 1) {
             const label = document.createElement('span')
@@ -127,7 +146,9 @@ export function Radar({ zones, counts, selected, select }: {
 
   const group = focusGroup.length > 1 ? areas.filter((a) => focusGroup.includes(a.id)) : []
   const shown = group.length > 1 ? group : areas
-  return <section className="radar-layout" aria-label="Community Radar">
+  const preview = selected ? listings.find(item => item.pickupZoneId === selected) : undefined
+  const chosenArea = areas.find(area => area.id === selected)
+  return <section className={'radar-layout' + (volume ? ' radar-volume' : '')} aria-label="Community Radar">
     <div className="radar-map-wrap">
       <div ref={host} className="radar-map" aria-label="Interactive map of public pickup areas" />
       <div className="radar-map-title"><span className="radar-cross" aria-hidden="true">⌖</span> Community Radar</div>
@@ -141,12 +162,29 @@ export function Radar({ zones, counts, selected, select }: {
               else map.setZoom(map.getZoom() + (name === 'Zoom in' ? 1 : -1))
             }}>{symbol}</button>)}
         </div>}
+      {!failure && <div className="map-search-tools"><button className="button" type="button" disabled={!viewport || viewport === bounds} onClick={() => {
+        setFocusGroup([]); searchView(viewport)
+      }}><Icon name="search" />Search map view</button></div>}
       <small className="radar-caption">Local schematic · Public pickup areas</small>
     </div>
-    <aside className="radar-areas"><h2>Pickup areas</h2><p>Choose an area to see its listings.</p>
+    <aside className="radar-areas"><h2>Pickup areas</h2><p>{bounds ? 'Showing public pickup points inside your map search.' : 'Select a public pickup point to browse its listings.'}</p>
+      {bounds && <button className="button minimal" onClick={() => { setFocusGroup([]); searchView('') }}>Clear map boundary</button>}
+      {!failure && <label className="check-row volume-layer"><input type="checkbox" checked={volume} onChange={event => setVolume(event.target.checked)} />Show listing volume</label>}
+      {preview && chosenArea && <div className="radar-preview" id={'card-radar-preview-' + preview.id}>
+        <Photo src={preview.photos[0]?.thumbnailUrl ?? preview.photos[0]?.url} alt="" />
+        <div><small>{chosenArea.name}</small><Link to={listingHref(preview, demo)} state={{ from: location.pathname + location.search }} onClick={event => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0)
+            rememberBrowsePosition(location.pathname + location.search, 'radar-preview-' + preview.id, window.scrollY)
+        }}>{preview.title}</Link><strong>{price(preview.priceMinor, preview.currency)}</strong></div>
+      </div>}
       {(selected || group.length > 1) && <button className="button minimal" onClick={() => { setFocusGroup([]); select('') }}>Show all areas</button>}
       <ul>{shown.map((area) => <li key={area.id}><button type="button" id={'radar-area-' + area.id} aria-pressed={selected === area.id}
-        onClick={() => select(selected === area.id ? '' : area.id)}><Icon name="pin" /><span>{area.name}<small>{area.suburb}</small></span><strong>{area.count}</strong></button></li>)}</ul>
+        onClick={() => {
+          if (selected === area.id) { select(''); return }
+          const map = gl.current
+          if (map && !failure) map.jumpTo({center: [area.longitude!, area.latitude!], zoom: Math.max(14, map.getZoom())})
+          select(area.id)
+        }}><Icon name="pin" /><span>{area.name}<small>{area.suburb}</small></span><strong>{area.count}</strong></button></li>)}</ul>
       {!areas.length && <p role="status">No pickup areas match these filters.</p>}
     </aside>
   </section>

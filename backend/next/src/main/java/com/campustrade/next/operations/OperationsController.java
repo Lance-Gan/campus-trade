@@ -30,8 +30,9 @@ class OperationsController {
     @GetMapping("/queue")
     OperationsQueue.Queue queue(HttpServletRequest request,@RequestParam String scope,
             @RequestParam(defaultValue="all") String kind,@RequestParam(defaultValue="all") String filter,
-            @RequestParam(defaultValue="0") int page) {
-        return desk.queue(access.scoped(request,scope),kind,filter,page);
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="") String q,
+            @RequestParam(defaultValue="priority") String order) {
+        return desk.queue(access.scoped(request,scope),kind,filter,page,q,order);
     }
 
     @GetMapping("/audit")

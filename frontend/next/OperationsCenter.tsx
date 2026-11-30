@@ -62,14 +62,15 @@ function pageNumber(value:string|null) { const n=Number(value); return Number.is
 
 function WorkQueue({scope,identity,params,choose}:{scope:string;identity:string;params:URLSearchParams;choose:(values:Record<string,string>)=>void}) {
   const kind=params.get('kind')||'all', filter=params.get('filter')||'all',page=pageNumber(params.get('page'))
-  const q=new URLSearchParams({scope,kind,filter,page:String(page)})
+  const search = params.get('q') || '', order = params.get('order') || 'priority'
+  const q=new URLSearchParams({scope,kind,filter,page:String(page),q:search,order})
   const query=useQuery({queryKey:['ops-queue',identity,q.toString()],queryFn:({signal})=>api<OpsQueue>(path+'queue?'+q,{signal}),refetchInterval:5000,gcTime:0})
   const navigate=useNavigate()
   const currentView=useRef<symbol|null>(null)
   useLayoutEffect(()=>{
     currentView.current=Symbol()
     return ()=>{currentView.current=null}
-  },[identity,scope,kind,filter,page])
+  },[identity,scope,kind,filter,page,search,order])
   function beginClaim(row:OpsWork) {
     const initiatingView=currentView.current
     return ()=>{
@@ -80,13 +81,17 @@ function WorkQueue({scope,identity,params,choose}:{scope:string;identity:string;
     }
   }
   const data=query.isSuccess?query.data:undefined
-  return <section className="ops-panel"><header className="ops-section-head"><div><h2 id="ops-queue-heading" tabIndex={-1} data-queue-route={data?location.pathname+location.search:undefined}>Work queue</h2><p>Earliest review deadline first, followed by oldest open work.</p></div></header>
+  return <section className="ops-panel"><header className="ops-section-head"><div><h2 id="ops-queue-heading" tabIndex={-1} data-queue-route={data?location.pathname+location.search:undefined}>Work queue</h2><p>Open assignments for your current workspace and review grants.</p></div></header>
     {data&&<div className="ops-metrics">{([{id:'all',name:'Open work',n:data.total},{id:'mine',name:'Assigned to me',n:data.mine},{id:'overdue',name:'Past review due',n:data.overdue}] as const).map(m=><button key={m.id} aria-pressed={filter===m.id} onClick={()=>choose({filter:m.id,page:''})}><span>{m.name}</span><strong>{m.n}</strong></button>)}</div>}
-    <div className="ops-filters"><label>Work type<select value={kind} onChange={e=>choose({kind:e.target.value,page:''})}><option value="all">All work</option><option value="listing">Listing review</option><option value="trade">Trade disputes</option><option value="trust">Reputation cases</option></select></label>
+    <form className="ops-queue-search" onSubmit={event => { event.preventDefault(); choose({q: String(new FormData(event.currentTarget).get('q') ?? '').trim(), page: ''}) }}>
+      <label htmlFor="queue-query">Find a work item</label><div><input id="queue-query" name="q" key={search} defaultValue={search} maxLength={120} placeholder="Search visible subjects" />
+      <button className="button" type="submit">Search queue</button>{search && <button className="button minimal" type="button" onClick={() => choose({q:'',page:''})}>Clear search</button>}</div>
+    </form>
+    <div className="ops-filters"><label>Order by<select value={order} onChange={event => choose({order:event.target.value,page:''})}><option value="priority">Review deadline</option><option value="newest">Newest first</option><option value="subject">Subject A–Z</option></select></label><label>Work type<select value={kind} onChange={e=>choose({kind:e.target.value,page:''})}><option value="all">All work</option><option value="listing">Listing review</option><option value="trade">Trade disputes</option><option value="trust">Reputation cases</option></select></label>
       <label>Queue filter<select value={filter} onChange={e=>choose({filter:e.target.value,page:''})}><option value="all">All open work</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="overdue">Past review due</option></select></label></div>
     {query.isPending&&<Status>Loading work queue</Status>}{query.isError&&<><Status tone="danger">{explain(query.error)}</Status><button className="button" onClick={()=>void query.refetch()}>Retry queue</button></>}
     {data&&<><p className="ops-count" role="status">{data.matching} matching {data.matching===1?'record':'records'}</p>
-      {!data.items.length&&<div className="empty-panel"><h3>No open work in this view</h3><p>New eligible assignments will appear here.</p></div>}
+      {!data.items.length&&<div className="empty-panel"><h3>No open work in this view</h3><p>{search ? "Try another visible subject or clear your search." : "New eligible assignments will appear here."}</p></div>}
       <ul className="ops-work">{data.items.map(w=><li key={w.id} id={'card-ops-'+w.id}><div className={'ops-marker '+w.kind}><Icon name={w.kind==='listing'?'items':w.kind==='trust'?'lock':'trade'}/></div>
         <div><span className="ops-kind">{titleCase(w.kind)} · {titleCase(w.status.toLowerCase())}</span><h3>{w.subject}</h3><small>Opened {dateTime(w.openedAt)}</small></div>
         <div className="ops-due"><span>{w.assignment==='mine'?'Assigned to you':titleCase(w.assignment)}</span>{w.dueAt&&<small className={w.overdue?'past-due':''}>{w.overdue?'Overdue':'Due'} · {dateTime(w.dueAt)}</small>}</div>

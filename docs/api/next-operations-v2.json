@@ -67,6 +67,28 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Literal case-insensitive substring of the subject visible to the current reviewer.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "priority",
+                "newest",
+                "subject"
+              ],
+              "default": "priority"
+            }
           }
         ],
         "responses": {

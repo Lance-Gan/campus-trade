@@ -56,6 +56,7 @@ class OperationsQueue {
             """ + TRADE_SCOPE + """
             ), filtered AS (
                 SELECT * FROM work WHERE (:kind='all' OR kind=:kind)
+                  AND strpos(lower(subject),lower(:query)) > 0
                   AND (:filter='all' OR assignment=:filter OR (:filter='overdue' AND due_at<=statement_timestamp()))
             ), totals AS (
                 SELECT count(*) AS total, count(*) FILTER(WHERE assignment='mine') AS mine_count,
@@ -63,25 +64,31 @@ class OperationsQueue {
                    count(*) FILTER(WHERE due_at<=statement_timestamp()) AS overdue_count,
                    (SELECT count(*) FROM filtered) AS matching FROM work
             ), page_rows AS MATERIALIZED (
-                SELECT * FROM filtered ORDER BY due_at NULLS LAST,opened_at,id LIMIT 25 OFFSET :offset
+                SELECT *, row_number() OVER (ORDER BY {order}) AS queue_position FROM filtered ORDER BY queue_position LIMIT 25 OFFSET :offset
             ), audited AS (
                 INSERT INTO identity_staff_audit(staff_id,capability,community_id,resource_id,action,reason_code)
                 SELECT :actor,'listing-review',CAST(:community AS uuid),id,'queue-read','ASSIGNED_WORK_REVIEW'
                 FROM page_rows WHERE kind='listing' AND assignment='mine'
             ) SELECT totals.*,p.*,p.due_at<=statement_timestamp() AS overdue
               FROM totals LEFT JOIN page_rows p ON true
-              ORDER BY due_at NULLS LAST,opened_at,id
+              ORDER BY p.queue_position
             """;
     private final JdbcClient jdbc;
     OperationsQueue(JdbcClient jdbc) { this.jdbc=jdbc; }
 
-    Queue queue(Access access, String kind, String filter, int page) {
-        if (!List.of("all","listing","trade","trust").contains(kind) ||
+    Queue queue(Access access, String kind, String filter, int page, String query, String order) {
+        if (query.length()>120 || !List.of("all","listing","trade","trust").contains(kind) ||
                 !List.of("all","mine","unassigned","overdue").contains(filter) || page<0 || page>100_000)
             throw invalid("Invalid queue filter or page.");
         var caps=access.capabilities();
         if (caps.stream().noneMatch(List.of("listing-review","trade-dispute","trust-case","trust-appeal")::contains)) throw absent();
-        return jdbc.sql(WORK).param("actor",access.actor()).param("demo",access.demo()).param("community",access.community())
+        String ordering = switch (order) {
+            case "priority" -> "due_at NULLS LAST, opened_at, id";
+            case "newest" -> "opened_at DESC, id";
+            case "subject" -> "lower(subject), opened_at, id";
+            default -> throw invalid("Choose a supported queue order.");
+        };
+        return jdbc.sql(WORK.replace("{order}", ordering)).param("query", query.strip()).param("actor",access.actor()).param("demo",access.demo()).param("community",access.community())
                 .param("audience",access.community()==null?"public":"campus").param("filter",filter).param("kind",kind)
                 .param("offset",page*25).param("listings",caps.contains("listing-review")).param("trades",caps.contains("trade-dispute"))
                 .param("cases",caps.contains("trust-case")||caps.contains("trust-appeal")).query(r -> {

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { TrustTradePanel } from './TrustCasework'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -13,6 +14,7 @@ import { Icon, PageIntro, SignInLink, Status } from './ui'
 export function TradeHistory() {
   const session = useSession()
   const identity = accessKey(session.data?.viewer)
+  const [side, setSide] = useState('all')
   const rows = useTradePages<Trade>({
     key: ['trades', identity], path: '/me/trades',
     cursor: 'before', pageSize: 5, id: (row) => row.id, enabled: !!session.data?.viewer,
@@ -20,12 +22,16 @@ export function TradeHistory() {
   if (session.isPending) return <Status>Loading account</Status>
   if (!session.data?.viewer) return <section className="empty-panel narrow"><h1>Trade history</h1><p>Sign in to see your reservations and completed trades.</p><SignInLink destination="/trades" /></section>
   const trades = rows.records.filter((trade) => !trade.hidden)
+  const visible = trades.filter(trade => side === 'all' || side === trade.side)
   return <section className="narrow workspace-page">
     <PageIntro title="Trade history" description="See your reservations, pickup details and past trades." /><DealNavigation />
     {rows.isPending && <Status>Loading trade history</Status>}
     {rows.isError && <Status tone="danger">{explain(rows.error)}</Status>}
     {rows.isSuccess && !trades.length && <div className="panel form-stack"><h2>No trades yet</h2><p>An accepted offer or reservation will appear here.</p></div>}
-    <ul className="offers-list" aria-label="Trades">{trades.map((trade) => <li className="panel offer-card" key={trade.id}>
+    {!!trades.length && <div className="record-filter"><label>Show loaded trades<select value={side} onChange={event => setSide(event.target.value)}><option value="all">Buying and selling</option><option value="BUYER">Buying</option><option value="SELLER">Selling</option></select></label>
+      <output>{visible.length} of {trades.length} loaded</output></div>}
+    {!!trades.length && !visible.length && <Status>No loaded trades match this role.</Status>}
+    <ul className="offers-list" aria-label="Trades">{visible.map((trade) => <li className="panel offer-card" key={trade.id}>
       <div className="form-stack"><div className="tag-row"><span className="label-pill">{titleCase(trade.state)}</span><span className="subtle">{trade.side === 'SELLER' ? 'Selling' : 'Buying'}</span></div>
         <h2><Link to={'/trades/' + trade.id}>{trade.snapshot.title}</Link></h2><p className="offer-amount">{trade.snapshot.amountMinor !== null && trade.snapshot.currency ? price(trade.snapshot.amountMinor, trade.snapshot.currency) : 'Amount unavailable'}</p>
         {trade.reservedAt && <p className="subtle">Reserved at {dateTime(trade.reservedAt)}</p>}

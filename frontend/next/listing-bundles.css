@@ -2,8 +2,22 @@
 .bundle-manifest ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .bundle-manifest li { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
 .bundle-manifest li p { margin: 3px 0 0; white-space: pre-line; }
-.bundle-editor { border-top: 1px solid var(--divider); padding-top: 12px; }
-.bundle-editor-item { border: 1px solid var(--divider); border-radius: 8px; padding: 10px; overflow-wrap: anywhere; }
-.bundle-editor-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-.bundle-editor-row > label, .bundle-editor-row > strong { flex: 1 0 12ch; min-width: 0; }
+.bundle-manifest > p { margin: 3px 0 8px; color: var(--muted); font-size: .875rem; }
+.bundle-manifest .record-image { width: 52px; height: 52px; }
+.bundle-editor { min-width: 0; border-top: 1px solid var(--divider); padding-top: 12px; }
+.bundle-editor-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; justify-content: space-between; }
+.bundle-editor-heading h3 { font-size: 1.12rem; }
+.bundle-editor-items { padding: 0; list-style: none; }
+.bundle-editor-item { padding: 5px 0 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
+.bundle-editor-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: end; }
+.bundle-editor-row > label, .bundle-item-name { flex: 1 1 12rem; min-width: 0; }
+.bundle-item-name { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; align-self: center; }
+.bundle-item-ready { display: inline-flex; align-items: center; gap: 2px; font-size: .8125rem; font-weight: 670; color: var(--action); }
+.bundle-item-ready svg { font-size: 1rem; }
+.bundle-item-photo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px; }
+.bundle-item-photo > label:only-child { grid-column: 1/-1; }
+.bundle-item-photo .record-image { width: 48px; height: 44px; }
 .bundle-editor .button.minimal { justify-self: start; }
+.bundle-picker { padding: 10px; background: var(--canvas); border: 1px solid var(--divider); }
+.bundle-picker select { text-overflow: ellipsis; }
+.bundle-editor :is(.field-pair, .bundle-item-photo) label { min-width: 0; }

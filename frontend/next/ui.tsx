@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, KeyboardEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import GridViewOutlined from '@mui/icons-material/GridViewOutlined'
+import ViewListOutlined from '@mui/icons-material/ViewListOutlined'
+import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined'
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded'
@@ -26,7 +29,7 @@ import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined'
 import LockOutlined from '@mui/icons-material/LockOutlined'
 const icons = {
-  search: SearchRounded, pin: PlaceOutlined, forward: ArrowForwardRounded, back: ArrowBackRounded,
+  grid: GridViewOutlined, list: ViewListOutlined, exchange: SwapHorizRounded, search: SearchRounded, pin: PlaceOutlined, forward: ArrowForwardRounded, back: ArrowBackRounded,
   filter: TuneRounded, heart: FavoriteBorderRounded, filledHeart: FavoriteRounded, plus: AddRounded,
   close: CloseRounded, menu: MenuRounded, account: PersonOutlineRounded, school: SchoolOutlined,
   explore: ExploreOutlined, items: Inventory2Outlined, chat: ChatBubbleOutlineRounded, tag: SellOutlined,
@@ -43,7 +46,7 @@ export function Status({ children, tone = 'neutral' }: { children: ReactNode; to
   return <p className={'status status-' + tone} role={tone === 'danger' ? 'alert' : 'status'}>{children}</p>
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, onKeyDown, children }: { title: string; onClose: () => void; onKeyDown?: KeyboardEventHandler<HTMLDialogElement>; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -55,7 +58,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       if (ownedFocus && active?.isConnected && document.activeElement !== active) active.focus({ preventScroll: true })
     }
   }, [])
-  return <dialog ref={dialog} aria-labelledby="modal-title" onCancel={(event) => { event.preventDefault(); onClose() }}>
+  return <dialog ref={dialog} onKeyDown={onKeyDown} aria-labelledby="modal-title" onCancel={(event) => { event.preventDefault(); onClose() }}>
     <header className="dialog-head">
       <h2 id="modal-title">{title}</h2>
       <button className="icon-button" type="button" aria-label={'Close ' + title} onClick={onClose}><Icon name="close" /></button>

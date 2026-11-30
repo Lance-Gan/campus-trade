@@ -1,7 +1,7 @@
 import { TrustTradePanel } from './TrustCasework'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, NavLink, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api, ApiError, currentSessionGeneration, dateTime, explain, price, queryClient, useSession } from './api'
 import { accessKey, titleCase } from './catalogue'
@@ -47,7 +47,7 @@ export function Rooms() {
 
 export function DealNavigation() {
   return <nav aria-label="Deal navigation" className="button-row deal-nav">
-    <Link className="button" to="/offers">Offers</Link><Link className="button" to="/rooms">Deal Rooms</Link><Link className="button" to="/trades">Trade history</Link><Link className="button" to="/inbox">Inbox</Link>
+    <NavLink className="button" to="/offers">Offers</NavLink><NavLink className="button" to="/rooms">Deal Rooms</NavLink><NavLink className="button" to="/trades">Trade history</NavLink><NavLink className="button" to="/inbox">Inbox</NavLink>
   </nav>
 }
 
@@ -70,6 +70,29 @@ export function DealRoom() {
   if (room.isPending) return <Status>Loading Deal Room</Status>
   if (!room.data || room.isError) return <section className="empty-panel narrow"><h1>Deal Room unavailable</h1><p>Check the link or choose an available room.</p><Link className="button" to="/rooms">Your Deal Rooms</Link></section>
   return <RoomWorkspace key={identity + '/' + id} room={room.data} identity={identity} viewerId={viewer.id} csrf={data?.csrfToken} />
+}
+
+function roomGuidance(trade: Trade | undefined, offer: Negotiation | undefined, hasTrade: boolean, canSend: boolean) {
+  if (trade) {
+    if (trade.disputeHold || trade.restrictionHold) return 'Check your Inbox for the outcome of the trade review.'
+    if (trade.origin === 'LEGACY') return 'Review the available details of this earlier trade.'
+    if (trade.state === 'COMPLETED') return 'Your completed exchange is recorded in the timeline.'
+    if (trade.state === 'CANCELLED' || trade.state === 'EXPIRED') {
+      if (!offer || offer.state !== 'OPEN') return 'This reservation has ended. You can review its timeline.'
+    } else {
+      if (trade.allowedActions.includes('complete')) return 'After collecting the item, review the receipt confirmation.'
+      if (trade.state === 'HANDOFF_REPORTED') return 'Check the timeline for the buyer’s receipt confirmation.'
+      if (trade.allowedActions.includes('confirm-meeting')) return 'Review the pickup proposal and confirm a time that works.'
+      if (trade.confirmedMeeting) return 'Your agreed pickup is recorded in the transaction details.'
+      if (trade.meeting?.status === 'PROPOSED') return 'Check back for a response to the pickup proposal.'
+      if (trade.allowedActions.includes('propose-meeting')) return 'Choose a public pickup point and propose a time.'
+      return 'Review the reservation and its available actions.'
+    }
+  }
+  if (hasTrade && !trade) return 'Check the transaction details for the current reservation.'
+  if (offer?.state === 'OPEN') return offer.addresseeSide === offer.side
+    ? 'Review the current offer and choose your response.' : 'Your proposal is awaiting a response.'
+  return canSend ? 'Discuss the item and pickup here before agreeing to a trade.' : 'Review the conversation and available transaction history.'
 }
 
 function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identity: string; viewerId: string; csrf?: string }) {
@@ -134,8 +157,24 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
       {canSend && <Link className="button" to={'/profiles/' + room.counterpartId + '?role=' + (room.side === 'buyer' ? 'SELLER' : 'BUYER')}>View {room.counterpartName}’s trading reputation</Link>}
       {room.listingId && <Link className="button" to={'/listings/' + room.listingId}>View listing</Link>}
     </PageIntro>
+    <section className="room-brief" aria-label="Deal overview">
+      <div><span className="room-side-label">{room.side === 'buyer' ? 'Buyer workspace' : 'Seller workspace'}</span>
+        <p>{roomGuidance(trade.isSuccess ? trade.data : undefined, showOffer ? offer.data : undefined, !!room.tradeId, canSend)}</p></div>
+      <nav aria-label="Jump within Deal Room">{[['room-thread-heading', 'Conversation'], ['room-transaction-heading', 'Transaction details']].map(([id, label]) =>
+        <button key={id} type="button" className="button" onClick={() => document.getElementById(id)?.focus()}>{label}</button>)}</nav>
+    </section>
     <div className="deal-layout">
+      <section className="panel room-thread" aria-labelledby="room-thread-heading">
+        <div className="section-title">
+          <div><h2 id="room-thread-heading" tabIndex={-1}>Messages</h2>{presence.isSuccess && presence.data.counterpartOnline && <span className="subtle">{room.counterpartName} is online</span>}</div>
+          {canHide && <button className="button" onClick={() => { setAskHide(true); setHideError(''); hideKey.current = null }}>Hide message history</button>}
+        </div>
+        {feedback && <Status tone="success">{feedback}</Status>}
+        <MessageThread key={room.historyHiddenAt ?? ''} room={room} identity={identity} viewerId={viewerId} csrf={csrf} />
+        {canSend ? <Composer room={room} identity={identity} csrf={csrf} /> : <Status tone="info">You can read available history. Sending messages is currently unavailable in this room.</Status>}
+      </section>
       <aside className="deal-side" aria-label="Offer and trade details">
+        <h2 className="deal-side-heading" id="room-transaction-heading" tabIndex={-1}>Transaction details</h2>
         {trade.isSuccess ? <>
           <TradePanel trade={trade.data} inRoom />
           <TrustTradePanel tradeId={trade.data.id} />
@@ -157,15 +196,6 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
             loading={previousOffers.isFetchingNextPage} load={() => void previousOffers.fetchNextPage()} noun="offer revisions" />}
         </section>}
       </aside>
-      <section className="panel room-thread" aria-labelledby="room-thread-heading">
-        <div className="section-title">
-          <div><h2 id="room-thread-heading">Messages</h2>{presence.isSuccess && presence.data.counterpartOnline && <span className="subtle">{room.counterpartName} is online</span>}</div>
-          {canHide && <button className="button" onClick={() => { setAskHide(true); setHideError(''); hideKey.current = null }}>Hide message history</button>}
-        </div>
-        {feedback && <Status tone="success">{feedback}</Status>}
-        <MessageThread key={room.historyHiddenAt ?? ''} room={room} identity={identity} viewerId={viewerId} csrf={csrf} />
-        {canSend ? <Composer room={room} identity={identity} csrf={csrf} /> : <Status tone="info">You can read available history. Sending messages is currently unavailable in this room.</Status>}
-      </section>
     </div>
     {askHide && <Modal title="Hide message history" onClose={() => { if (!hiding) setAskHide(false) }}><div className="form-stack">
       <p>This hides existing messages for you. New messages can still appear, and the other person keeps their history.</p>
@@ -183,6 +213,7 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
   const postedReads = useRef(new Set<string>())
   const reading = useRef(false)
   const [readSignal, setReadSignal] = useState(0)
+  const [readingEarlier, setReadingEarlier] = useState(false)
   const [errorOlder, setErrorOlder] = useState('')
   const path = roomPath(room.id) + '/messages'
   const messageQuery = useInfiniteQuery({
@@ -295,7 +326,10 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
     {errorOlder && <Status tone="danger">{errorOlder}</Status>}
     <div className="message-scroll" role="region" aria-label="Message history" tabIndex={0} ref={list} onScroll={() => {
       const element = list.current
-      if (element) intent.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 48 ? 'near-bottom' : 'reading'
+      if (!element) return
+      const earlier = element.scrollHeight - element.scrollTop - element.clientHeight > 48
+      intent.current = earlier ? 'reading' : 'near-bottom'
+      setReadingEarlier(earlier)
     }}>
       {messageQuery.isPending && <Status>Loading messages</Status>}
       {messageQuery.isError && <Status tone="danger">{explain(messageQuery.error)}</Status>}
@@ -304,6 +338,10 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
         {ordered.map((entry) => <Message key={entry.id} message={entry} own={entry.senderId === viewerId} counterpart={room.counterpartName} roomId={room.id} />)}
       </ol>
     </div>
+    {readingEarlier && <button type="button" className="button latest-message" onClick={() => {
+      const element = list.current
+      if (element) { element.scrollTop = element.scrollHeight; element.focus({ preventScroll: true }) }
+    }}>Jump to latest message</button>}
   </>
 }
 

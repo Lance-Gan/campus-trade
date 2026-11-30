@@ -46,7 +46,7 @@ class CatalogSearchPlanTest {
             constants.putAll(sample.parameters());
             boolean hasZone = sample.parameters().containsKey("zone");
             String query = CatalogStore.searchSql(hasZone && "'nearby'".equals(constants.get("scope")), hasZone,
-                    sample.parameters().containsKey("area"), sample.parameters().containsKey("minScore"));
+                    sample.parameters().containsKey("area"), sample.parameters().containsKey("minScore"), false);
             String statement = BINDING.matcher(query).replaceAll(match -> {
                 var value = constants.get(match.group(1));
                 if (value == null) throw new IllegalStateException("Missing binding " + match.group(1));

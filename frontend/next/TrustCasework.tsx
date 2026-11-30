@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode, RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, dateTime, explain, queryClient, useSession } from './api'
 import { accessKey, titleCase } from './catalogue'
 import { useTradeCommand } from './trade-domain'
-import { PageIntro, SignInLink, Status } from './ui'
+import { Icon, PageIntro, SignInLink, Status } from './ui'
 import type {
   ActivitySignal, EvidenceAttachment as Attachment, EvidenceOption as RecordOption, ReviewWindow,
   TrustCaseAck as Ack, TrustCaseDetail as CaseDetail, TrustCaseSummary as CaseSummary, VerifiedFeedback as Feedback,
@@ -20,7 +20,7 @@ const labels: Record<string, string> = {
   UPHOLD: 'Uphold the decision', CORRECT: 'Correct the finding', OVERTURN: 'Overturn the finding',
   REOPEN: 'Reopen for fresh evidence', REDACT: 'Redact review text', ROOM_EXCERPT: 'Room excerpt',
   RELEASED_REVIEW: 'Released review', TRADE_EVENT: 'Trade record', APPEALED: 'Under appeal',
-  FULFILLMENT: 'Fulfilment', MEETUP: 'Meetup reliability',
+  FULFILLMENT: 'Fulfilment', MEETUP: 'Meetup reliability', AS_DESCRIBED: 'Item as described',
 }
 const label = (code: string) => labels[code] ?? titleCase(code)
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['trust-casework'] })
@@ -30,7 +30,7 @@ function usePrivateRead<T>(path: string, enabled = true, poll = false) {
   return useQuery({
     queryKey: ['trust-casework', accessKey(data?.viewer), path],
     queryFn: ({ signal }) => api<T>(path, { signal }),
-    enabled: enabled && !!data?.viewer, refetchInterval: poll ? 5000 : false,
+    enabled: enabled && !!data?.viewer, refetchInterval: poll ? 5000 : false, gcTime: 0,
   })
 }
 
@@ -151,7 +151,7 @@ function CaseList({ rows, staff }: { rows: CaseSummary[]; staff: boolean }) {
     if (result) navigate('/review/trust-cases/' + row.id)
   }
   return <><CommandError command={command} /><ul className="trust-records">{rows.map((row) => <li key={row.id}>
-    <div><strong>{label(row.issue)}</strong><p>Case {row.id.slice(0, 8)} · {label(row.state)} · {dateTime(row.openedAt)}</p></div>
+    <div><strong>{label(row.issue)}</strong><p>Case {row.id.slice(0, 8)} · {label(row.state)} · <time dateTime={row.openedAt}>{dateTime(row.openedAt)}</time></p></div>
     {row.canOpen && <Link className="button" to={(staff ? '/review/trust-cases/' : '/trust/cases/') + row.id}>Open case</Link>}
     {!row.canOpen && row.canAssign && <button type="button" className="button" disabled={command.pending || command.conflict}
       onClick={() => void claim(row)}>Take assignment</button>}
@@ -163,20 +163,22 @@ export function TrustOwnCases() {
   const rows = usePrivateRead<CaseSummary[]>('/me/trust/cases')
   const { data } = useSession()
   if (!data?.viewer) return null
-  return <section className="panel form-stack trust-casework"><h2>Your cases and appeals</h2>
-    {rows.isPending ? <Status>Loading your cases</Status> : !rows.isSuccess ? <Status tone="danger">{explain(rows.error)}</Status>
-      : rows.data.length ? <CaseList rows={rows.data} staff={false} /> : <p>No reports or case decisions to show.</p>}
+  return <section className="trust-file-section form-stack trust-casework"><h2>Your cases and appeals</h2>
+    {rows.isPending ? <Status>Loading your cases</Status> : rows.isError ? <>
+      <Status tone="danger">{explain(rows.error)}</Status><button type="button" className="button" onClick={() => void rows.refetch()}>Retry cases</button>
+    </> : rows.data.length ? <CaseList rows={rows.data} staff={false} /> : <p className="subtle">No reports or case decisions to show.</p>}
   </section>
 }
 
 export function TrustCaseOperations() {
   const { data: session } = useSession()
   const rows = usePrivateRead<CaseSummary[]>('/ops/trust-cases', !!session?.viewer?.staff, true)
-  return <section className="narrow workspace-page trust-casework">
+  return <section className="workspace-page trust-casework trust-operations">
     <PageIntro title="Trust casework" description="Take a scoped assignment to review submitted evidence. Appeals require a different reviewer." />
     {!session?.viewer?.staff ? <Status>Staff access is required.</Status> : rows.isPending ? <Status>Loading case queue</Status>
-      : !rows.isSuccess ? <Status tone="danger">{explain(rows.error)}</Status> : !rows.data.length ? <p>No cases in your scope.</p>
-      : <section className="panel"><CaseList rows={rows.data} staff /></section>}
+      : rows.isError ? <><Status tone="danger">{explain(rows.error)}</Status><button type="button" className="button" onClick={() => void rows.refetch()}>Retry queue</button></>
+        : <section className="trust-file-section form-stack"><h2>Case queue</h2>
+          {rows.data.length > 0 ? <CaseList rows={rows.data} staff /> : <p className="subtle">No cases in your scope.</p>}</section>}
     {session?.viewer?.staff && rows.isSuccess && <SignalTriage />}
   </section>
 }
@@ -195,7 +197,7 @@ function SignalTriage() {
     await command.run<Ack>('/ops/trust-signals/' + id + '/review', 1, { disposition })
     await refresh()
   }
-  return <section className="panel form-stack"><h2>Activity requiring human review</h2>
+  return <section className="trust-file-section form-stack"><h2>Activity requiring human review</h2>
     <p className="subtle">These private signals can have ordinary explanations. Reviewers record their assessment here.</p>
     <CommandError command={command} />
     {queue.isPending ? <Status>Loading activity</Status> : queue.isError ? <Status tone="danger">{explain(queue.error)}</Status>
@@ -208,11 +210,19 @@ function SignalTriage() {
   </section>
 }
 
-function CaseActions({ item }: { item: CaseDetail }) {
+function actionHeading(item: CaseDetail) {
+  if (item.staff) return item.outcomes.length ? 'Record a decision' : null
+  if (item.canAppeal) return 'Request an independent appeal'
+  return item.canAttach ? 'Add evidence' : null
+}
+
+function CaseActions({ item, heading, evidence, setEvidence, evidenceRef }: {
+  item: CaseDetail; heading: string; evidence: string; setEvidence: (id: string) => void
+  evidenceRef: RefObject<HTMLSelectElement | null>
+}) {
   const [reason, setReason] = useState('')
   const [outcome, setOutcome] = useState('')
   const [dimension, setDimension] = useState('')
-  const [evidence, setEvidence] = useState('')
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const command = useTradeCommand()
   const { summary } = item
@@ -223,15 +233,15 @@ function CaseActions({ item }: { item: CaseDetail }) {
       : item.canAppeal ? { reason, attachment } : attachment
     if (body) { await command.run<Ack>(path, summary.version, body); await refresh() }
   }
-  if (item.staff && !item.outcomes.length || !item.staff && !item.canAppeal && !item.canAttach) return null
-  return <form className="panel form-stack" onSubmit={(event) => void submit(event)}>
-    <h2>{item.staff ? 'Record a decision' : item.canAppeal ? 'Request an independent appeal' : 'Add evidence'}</h2>
+  return <form className="trust-file-section trust-action-form form-stack" id="case-action" aria-labelledby="case-action-heading"
+    onSubmit={(event) => void submit(event)}>
+    <h2 id="case-action-heading">{heading}</h2>
     {item.staff && <><label>Outcome<select required value={outcome} onChange={(event) => setOutcome(event.target.value)}>
       <option value="">Choose an outcome</option>{item.outcomes.map((v) => <option key={v} value={v}>{label(v)}</option>)}</select></label>
       {outcome === 'CORRECT' && <label>Corrected primary dimension<select required value={dimension} onChange={(event) => setDimension(event.target.value)}>
         <option value="">Choose a dimension</option>{['FULFILLMENT', 'MEETUP', ...(item.subjectRole === 'SELLER' ? ['AS_DESCRIBED'] : [])]
           .map((v) => <option key={v} value={v}>{label(v)}</option>)}</select></label>}
-      <label>Evidence for this decision<select required value={evidence} onChange={(event) => setEvidence(event.target.value)}>
+      <label>Evidence for this decision<select ref={evidenceRef} required value={evidence} onChange={(event) => setEvidence(event.target.value)}>
         <option value="">Choose an attached record</option>{item.evidence.filter((entry) => entry.excerpt).map((entry) =>
           <option key={entry.id} value={entry.id}>{label(entry.kind)} · {entry.excerpt?.slice(0, 95)}</option>)}</select></label></>}
     {(item.staff || item.canAppeal) && <label>{item.staff ? 'Reason shared with the members' : 'Why should the decision be reviewed?'}
@@ -241,6 +251,84 @@ function CaseActions({ item }: { item: CaseDetail }) {
       {item.staff ? 'Record decision and notify member' : item.canAppeal ? 'Submit appeal' : 'Attach evidence'}
     </button>
   </form>
+}
+
+function CaseEvidence({ records, staff, onUseEvidence }: {
+  records: CaseDetail['evidence']; staff: boolean; onUseEvidence?: (id: string) => void
+}) {
+  const [selected, setSelected] = useState('')
+  const current = records.find(entry => entry.id === selected) ?? records[0]
+  return <section className="trust-file-section form-stack" id="case-evidence">
+    <header className="trust-file-title">
+      <h2>{staff ? 'Case evidence' : 'Your submitted evidence'}</h2>
+      {records.length > 1 && <span className="subtle">{records.length} records</span>}
+    </header>
+    {current ? <div className={records.length > 1 ? 'trust-evidence-browser' : ''}>
+      {records.length > 1 && <ul className="trust-evidence-index" aria-label="Evidence records">{records.map(record =>
+        <li key={record.id}><button type="button" aria-pressed={current.id === record.id} aria-controls="case-evidence-excerpt"
+          onClick={() => setSelected(record.id)}>
+          <strong>{label(record.kind)}</strong><time dateTime={record.createdAt}>{dateTime(record.createdAt)}</time>
+        </button></li>
+      )}</ul>}
+      <article className="trust-excerpt" id="case-evidence-excerpt">
+        <div aria-live="polite" aria-atomic="true">
+          <h3>{label(current.kind)}</h3>
+          <time dateTime={current.createdAt}>{dateTime(current.createdAt)}</time>
+          <p>{current.excerpt ?? 'The evidence retention period has ended.'}</p>
+        </div>
+        {current.excerpt && onUseEvidence && <button type="button" className="button" onClick={() => onUseEvidence(current.id)}>
+          Use in decision<Icon name="forward" />
+        </button>}
+      </article>
+    </div> : <p className="subtle">{staff ? 'No evidence is available for this assignment.' : 'No evidence submitted by you.'}</p>}
+  </section>
+}
+
+function CaseFile({ data, staff }: { data: CaseDetail; staff: boolean }) {
+  const { summary } = data
+  const [choice, setChoice] = useState<{ id: string; version: number }>()
+  const evidenceRef = useRef<HTMLSelectElement>(null)
+  const heading = actionHeading(data)
+  const evidence = choice?.version === summary.version && data.evidence.some(entry => entry.excerpt && entry.id === choice.id) ? choice.id : ''
+  function chooseEvidence(id: string) {
+    setChoice({ id, version: summary.version })
+  }
+
+  return <section className="workspace-page trust-casework trust-file">
+    {staff ? <Link className="back-link" to="/review/trust-cases"><Icon name="back" />Trust case queue</Link>
+      : <Link className="back-link" to={'/trades/' + data.tradeId}><Icon name="back" />Trade details</Link>}
+    <PageIntro title={label(summary.issue) + ' case'} description={'Case ' + summary.id.slice(0, 8) + ' · Opened ' + dateTime(summary.openedAt)}>
+      <span className="label-pill">{label(summary.state)}</span>
+    </PageIntro>
+    {data.staff && <p className="subtle trust-assignment"><Icon name="lock" />Your evidence access expires {dateTime(data.assignedUntil)}.</p>}
+    {data.needsHumanReview && <Status tone="info">Private activity patterns have been flagged for human review.</Status>}
+    <nav className="trust-file-navigation" aria-label="In this case">
+      <a href="#case-evidence">Evidence</a>
+      {data.rulings.length > 0 && <a href="#case-decisions">Decision history</a>}
+      {staff && <a href="#case-custody">Custody history</a>}
+      {heading && <a href="#case-action">{heading}</a>}
+    </nav>
+    <div className="trust-file-content">
+      <CaseEvidence records={data.evidence} staff={staff} onUseEvidence={data.staff && heading ? id => {
+        chooseEvidence(id)
+        evidenceRef.current?.focus()
+      } : undefined} />
+      {data.rulings.length > 0 && <section className="trust-file-section form-stack" id="case-decisions">
+        <h2>Decision history</h2>
+        <ol className="trust-timeline">{data.rulings.map(ruling => <li key={ruling.id}>
+          <strong>{titleCase(ruling.outcome)}</strong><p>{ruling.reason}</p>
+          <time dateTime={ruling.decidedAt}>{dateTime(ruling.decidedAt)} · Rule {ruling.ruleVersion}</time>
+        </li>)}</ol>
+      </section>}
+      {staff && <div className="trust-file-section" id="case-custody"><Disclosure title="Evidence custody history">
+        {data.custody.length ? <ol className="trust-timeline">{data.custody.map((entry, index) =>
+          <li key={index}>{titleCase(entry.action)} · {entry.purpose}<time dateTime={entry.occurredAt}>{dateTime(entry.occurredAt)}</time></li>
+        )}</ol> : <p className="subtle">No custody records are available for this assignment.</p>}
+      </Disclosure></div>}
+    </div>
+    {heading && <CaseActions key={summary.version} item={data} heading={heading}
+      evidence={evidence} setEvidence={chooseEvidence} evidenceRef={evidenceRef} />}
+  </section>
 }
 
 export function TrustCaseDetail() {
@@ -255,25 +343,9 @@ export function TrustCaseDetail() {
     const timer = window.setTimeout(() => { void refresh() }, Math.max(0, Date.parse(expires) - Date.now()) + 50)
     return () => window.clearTimeout(timer)
   }, [expires])
+  if (session?.revalidating) return <Status>Checking access to the case</Status>
   if (!session?.viewer) return <section className="empty-panel narrow"><h1>Case details</h1><SignInLink destination={location.pathname} /></section>
   if (item.isPending) return <Status>Loading case details</Status>
   if (!item.isSuccess) return <section className="empty-panel narrow"><h1>Case unavailable</h1><Status tone="danger">{explain(item.error)}</Status></section>
-  const data = item.data
-  return <section key={accessKey(session.viewer) + id} className="narrow workspace-page trust-casework">
-    {staff ? <Link className="back-link" to="/review/trust-cases">Trust case queue</Link> : <Link className="back-link" to={'/trades/' + data.tradeId}>Trade details</Link>}
-    <PageIntro title={label(data.summary.issue) + ' case'} description={'Case ' + id.slice(0, 8) + ' · Opened ' + dateTime(data.summary.openedAt)}>
-      <span className="label-pill">{label(data.summary.state)}</span></PageIntro>
-    {data.staff && <p className="subtle">Your evidence access expires {dateTime(data.assignedUntil)}.</p>}
-    {data.needsHumanReview && <Status tone="info">Private activity patterns have been flagged for human review.</Status>}
-    {data.rulings.length > 0 && <section className="panel form-stack"><h2>Decision history</h2>
-      <ol className="trust-timeline">{data.rulings.map((r) => <li key={r.id}><strong>{titleCase(r.outcome)}</strong><p>{r.reason}</p>
-        <span>{dateTime(r.decidedAt)} · Rule {r.ruleVersion}</span></li>)}</ol></section>}
-    <section className="panel form-stack"><h2>{staff ? 'Case evidence' : 'Your submitted evidence'}</h2>
-      {data.evidence.length ? <ol className="trust-timeline">{data.evidence.map((e) => <li key={e.id}><strong>{label(e.kind)}</strong>
-        <p>{e.excerpt ?? 'The evidence retention period has ended.'}</p><span>{dateTime(e.createdAt)}</span></li>)}</ol> : <p>No evidence submitted by you.</p>}
-    </section>
-    {staff && <Disclosure title="Evidence custody history"><ol className="trust-timeline">{data.custody.map((entry, i) =>
-      <li key={i}>{titleCase(entry.action)} · {entry.purpose}<span>{dateTime(entry.occurredAt)}</span></li>)}</ol></Disclosure>}
-    <CaseActions key={data.summary.version} item={data} />
-  </section>
+  return <CaseFile key={accessKey(session.viewer) + id + staff} data={item.data} staff={staff} />
 }

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { DragEvent, FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { amountToMinor, api, ApiError, currentSessionGeneration, dateTime, explain, fallbackError, price, queryClient, useSession } from './api'
 import { accessKey, australianTimes, getOptions, optionsKey, pickupInput, titleCase } from './catalogue'
-import type { CatalogOptions, Listing } from './catalogue'
+import type { BundleItem, CatalogOptions, Listing, PhotoRecord } from './catalogue'
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status } from './ui'
 import { BundleEditor, BundleManifest } from './listing-bundles'
 
 import { readDraftScratch, retainDraftScratch } from './draft-memory'
 import type { FormFields, PendingUpload } from './draft-memory'
+import './studio.css'
 
 function formOf(listing: Listing): FormFields {
   const localPickup = pickupInput(listing.availableUntil)
@@ -39,14 +40,13 @@ function pickupDeadline(availableUntil: string, pickupOccurrence: string, listin
 
 function patchFor(form: FormFields, listing: Listing) {
   const { price: amount, pickupOccurrence, ...details } = form
-  const cents = amountToMinor(amount)
   return {
     ...details,
     categoryId: details.categoryId || null,
     communityId: details.scope === 'campus' ? details.communityId || null : null,
     pickupZoneId: details.pickupZoneId || null,
     availableUntil: pickupDeadline(details.availableUntil, pickupOccurrence, listing),
-    ...(cents !== null ? { priceMinor: cents } : amount.trim() === '' ? { priceMinor: null } : {}),
+    priceMinor: amountToMinor(amount),
   }
 }
 
@@ -65,8 +65,8 @@ export function Studio() {
   })
   if (session.isPending) return <Status>Loading account</Status>
   if (!viewer) return <section className="empty-panel narrow"><h1>Listing Studio</h1><p>Sign in to create and manage your listings.</p><SignInLink destination="/studio" /></section>
-  return <>
-    <PageIntro title="Listing Studio" description="Create a private draft and submit it for review when it is ready.">
+  return <section className="studio-home" aria-label="Your listings">
+    <PageIntro title="Listing Studio">
       <button className="button primary" disabled={working} onClick={async () => {
         setWorking(true)
         setError('')
@@ -82,14 +82,15 @@ export function Studio() {
     {drafts.isError && <Status tone="danger">{explain(drafts.error)}</Status>}
     {drafts.isPending && <Status>Loading your listings</Status>}
     {drafts.isSuccess && !drafts.data.items.length && <div className="empty-panel"><Icon name="items" size="medium" /><h2>No listings yet</h2><p>Start with an item you can exchange at a public pickup area.</p></div>}
-    <ul className="offers-list">{drafts.data?.items.map((listing) => <li className="panel studio-record" key={listing.id}>
+    <ul className="studio-records">{drafts.data?.items.map((listing) => <li className="studio-record" key={listing.id}>
       <div className="record-image"><Photo alt="" src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} /></div>
-      <div><span className="label-pill">{listing.reserved ? 'Reserved' : listing.sold ? 'Sold' : listing.availability === 'off_shelf' ? 'Hidden' : titleCase(listing.editorial)}</span><h2><Link to={'/studio/' + listing.id}>{listing.title || 'Untitled draft'}</Link></h2>
+      <div><h2><Link to={'/studio/' + listing.id}>{listing.title || 'Untitled draft'}</Link></h2>
         {listing.reviewReason && <p>{listing.reviewReason}</p>}
         <p className="subtle">Updated {dateTime(listing.updatedAt)}</p>
       </div>
+      <span className="studio-record-state">{listing.reserved ? 'Reserved' : listing.sold ? 'Sold' : listing.availability === 'off_shelf' ? 'Hidden' : titleCase(listing.editorial)}</span>
     </li>)}</ul>
-  </>
+  </section>
 }
 
 export function EditStudio() {
@@ -112,6 +113,18 @@ export function EditStudio() {
 
 const steps = ['Photos', 'Item details', 'Pickup', 'Review']
 
+type PhotoOrderAttempt = { photoIds: string[]; revision?: number; uncertain?: boolean }
+
+function matchesPhotoOrder(photos: PhotoRecord[], ids: string[]) {
+  return photos.length === ids.length && photos.every(({ id }, index) => id === ids[index])
+}
+
+function focusIfLost(target?: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    if (target?.isConnected && document.activeElement === document.body) target.focus({ preventScroll: true })
+  })
+}
+
 function StudioEditor({ identity, original, options, optionError }: { identity: string; original: Listing; options?: CatalogOptions; optionError: boolean }) {
   const { data: session } = useSession()
   const [initial] = useState(() => readDraftScratch(identity, original.id))
@@ -125,10 +138,12 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   const [success, setSuccess] = useState('')
   const [conflict, setConflict] = useState(() => !!initial?.fields && initial.baseRevision !== original.revision && JSON.stringify(initial.fields) !== JSON.stringify(formOf(original)))
   const [upload, setUpload] = useState<PendingUpload | null>(initial?.upload ?? null)
+  const [pendingOrder, setPendingOrder] = useState<PhotoOrderAttempt | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(initial?.selectedFile ?? null)
   const [progress, setProgress] = useState<number | null>(null)
   const [crop, setCrop] = useState<{ file: File; url: string } | null>(null)
   const [confirmHide, setConfirmHide] = useState(false)
+  const [inventoryNames, setInventoryNames] = useState<Record<string, string>>({})
   const live = useRef({ listing: original, form: initial?.fields ?? formOf(original), saved: formOf(original),
     step: initial?.step ?? 0, upload: initial?.upload ?? null, selectedFile: initial?.selectedFile ?? null })
   const mutationGeneration = useRef(-1)
@@ -141,6 +156,8 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   const canRelist = listing.allowedActions.includes('relist')
   const campus = (session?.viewer?.memberships ?? []).filter((member) => member.kind.toLowerCase() === 'campus' && member.status?.toLowerCase() === 'active')
   const audienceLocked = listing.photos.length > 0
+  const mediaDisabled = !!working || conflict || !!upload || !!pendingOrder
+  const uploadDisabled = mediaDisabled || listing.photos.length >= 8 || (form.scope === 'campus' && !form.communityId)
   const audience = <div className="form-stack">
     <label>Listing audience<select disabled={audienceLocked} value={form.scope} onChange={(event) => change({ scope: event.target.value === 'campus' ? 'campus' : 'public', communityId: '', pickupZoneId: '' })}>
       <option value="public">Public marketplace</option>{(campus.length > 0 || form.scope === 'campus') && <option value="campus">Campus members only</option>}
@@ -152,6 +169,27 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   </div>
   const category = options?.categories.find((entry) => entry.id === form.categoryId)
   const zones = options?.zones.filter((zone) => form.scope === 'public' ? !zone.communityId : !zone.communityId || zone.communityId === form.communityId) ?? []
+  const pickupZone = zones.find(({ id }) => id === form.pickupZoneId)
+    ?? (!options && listing.pickupZoneId === form.pickupZoneId ? listing.pickupZone : null)
+  const audienceName = form.scope === 'campus'
+    ? campus.find((entry) => entry.communityId === form.communityId)?.name ?? 'Choose a campus'
+    : 'Public marketplace'
+  const deadline = pickupDeadline(form.availableUntil, form.pickupOccurrence, listing)
+  const cents = amountToMinor(form.price)
+  const priceInvalid = !!form.price.trim() && cents === null
+  const bundle = form.representation.kind === 'bundle'
+  const bundleItems: BundleItem[] = bundle ? form.representation.items.map((item) => ({
+    name: inventoryNames[item.itemId] ?? listing.representation?.items.find(({ itemId }) => item.itemId === itemId)?.name ?? 'Inventory item',
+    photoId: item.photoId,
+    defects: item.defects,
+  })) : []
+  const detailsReady = form.title.trim().length >= 4 && !!form.description.trim() && !!form.defects.trim() &&
+    !!form.condition && !!form.categoryId && cents !== null && (!options || !!category)
+  const bundleReady = !bundle || bundleItems.length >= 2 && bundleItems.every((item) => item.defects?.trim() &&
+    listing.photos.some(({ id }) => id === item.photoId))
+  const pickupReady = !!form.pickupZoneId && (!options || !!pickupZone) &&
+    (form.scope === 'public' || !!form.communityId) && (!form.availableUntil || !!deadline)
+  const readiness = [listing.photos.length > 0, detailsReady && bundleReady, pickupReady]
 
   function remember() {
     const current = live.current
@@ -185,11 +223,14 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   async function save() {
     const { saved, form: fields, listing: current } = live.current
     if (JSON.stringify(saved) === JSON.stringify(fields)) return current
-    if (fields.availableUntil && !pickupDeadline(fields.availableUntil, fields.pickupOccurrence, current)) {
-      throw new Error('Choose a valid Melbourne pickup deadline before saving.')
-    }
-    setSaveState('Saving draft…')
     try {
+      if (fields.price.trim() && amountToMinor(fields.price) === null) {
+        throw new ApiError(422, 'Enter a valid AUD price before saving.')
+      }
+      if (fields.availableUntil && !pickupDeadline(fields.availableUntil, fields.pickupOccurrence, current)) {
+        throw new ApiError(422, 'Choose a valid Melbourne pickup deadline before saving.')
+      }
+      setSaveState('Saving draft…')
       const entry = await api<Listing>('/studio/listings/' + current.id, {
         method: 'PATCH', revision: current.revision, body: patchFor(fields, current), csrf: session?.csrfToken,
       })
@@ -197,7 +238,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
       live.current.saved = fields
       remember()
       setSavedForm(fields)
-      setSaveState('Draft saved')
+      setSaveState(JSON.stringify(live.current.form) === JSON.stringify(fields) ? 'Draft saved' : 'Draft changes pending')
       return entry
     } catch (failure) {
       if (mutationGeneration.current === currentSessionGeneration()) setSaveState('Draft could not be saved')
@@ -205,12 +246,13 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     }
   }
 
-  async function run(label: string, action: () => Promise<void>) {
-    if (locked.current || conflict) return
+  async function run(label: string, action: () => Promise<void>, resolveConflict = false) {
+    if (locked.current || (conflict && !resolveConflict)) return
     locked.current = true
     mutationGeneration.current = currentSessionGeneration()
     setWorking(label)
     setError('')
+    setSuccess('')
     try { await action() }
     catch (failure) {
       if (mutationGeneration.current !== currentSessionGeneration()) return
@@ -223,7 +265,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   }
 
   useEffect(() => {
-    if (!editable || !formDirty || working || conflict || error) return
+    if (!editable || !formDirty || working || conflict || error || upload || pendingOrder) return
     const handle = window.setTimeout(() => void run('save', async () => { await save() }), 650)
     return () => window.clearTimeout(handle)
   })
@@ -237,6 +279,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
 
   async function uploadFile(item: PendingUpload) {
     await run('upload', async () => {
+      setProgress(0)
       const current = await save()
       item.revision ??= current.revision
       try {
@@ -260,7 +303,9 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   }
 
   function choosePhoto(file?: File) {
-    if (!file) return
+    if (!file || locked.current || uploadDisabled) return
+    setError('')
+    setSuccess('')
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
       setError('Choose a JPEG, PNG or WebP photo of 8 MB or smaller.')
       return
@@ -280,20 +325,111 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     remember()
     setUpload(item)
     setProgress(0)
+    focusIfLost(stepHead.current)
     void uploadFile(item)
   }
 
-  function move(index: number, direction: -1 | 1) {
-    const photoIds = listing.photos.map(({ id }) => id)
-    const target = index + direction
-    if (target < 0 || target >= photoIds.length) return
-    ;[photoIds[target], photoIds[index]] = [photoIds[index], photoIds[target]]
+  async function persistOrder(attempt: PhotoOrderAttempt, trigger?: HTMLButtonElement) {
+    if (attempt.revision === undefined) attempt.revision = (await save()).revision
+    const path = '/studio/listings/' + live.current.listing.id
+    let next: Listing
+    try {
+      next = await api<Listing>(path + '/photos', {
+        method: 'PUT', body: { photoIds: attempt.photoIds }, revision: attempt.revision, csrf: session?.csrfToken,
+      })
+    } catch (failure) {
+      if (!(failure instanceof ApiError) || failure.status >= 500) attempt.uncertain = true
+      if (!(failure instanceof ApiError) || failure.status !== 412 || !attempt.uncertain) throw failure
+      // A retry of a committed write can legitimately meet the next revision.
+      const latest = await api<Listing>(path)
+      if (latest.revision !== attempt.revision + 1 || !matchesPhotoOrder(latest.photos, attempt.photoIds)) throw failure
+      next = latest
+    }
+    receive(next)
+    remember()
+    setPendingOrder(null)
+    setSuccess('Photo order saved.')
+    if (trigger) focusIfLost(trigger)
+  }
+
+  function move(source: string, target: string, trigger?: HTMLButtonElement) {
+    if (mediaDisabled || source === target) return
+    const photoIds = live.current.listing.photos.map(({ id }) => id)
+    const from = photoIds.indexOf(source)
+    const to = photoIds.indexOf(target)
+    if (from < 0 || to < 0) return
+    photoIds.splice(from, 1)
+    photoIds.splice(to, 0, source)
     void run('order', async () => {
-      const current = await save()
-      receive(await api<Listing>('/studio/listings/' + current.id + '/photos', {
-        method: 'PUT', body: { photoIds }, revision: current.revision, csrf: session?.csrfToken,
-      }))
+      const attempt = { photoIds }
+      setPendingOrder(attempt)
+      await persistOrder(attempt, trigger)
     })
+  }
+
+  function checkPhotoOrder() {
+    void run('check-order', async () => {
+      const current = live.current.listing
+      const latest = await api<Listing>('/studio/listings/' + current.id)
+      const orderCommitted = pendingOrder?.revision !== undefined && latest.revision === pendingOrder.revision + 1 &&
+        matchesPhotoOrder(latest.photos, pendingOrder.photoIds)
+      if (latest.revision !== current.revision && !orderCommitted) {
+        throw new ApiError(412, 'The saved draft has changed. Load the latest draft before reordering again.')
+      }
+      receive(latest)
+      remember()
+      setPendingOrder(null)
+      setSuccess(orderCommitted ? 'Photo order saved.' : 'Showing the saved photo order.')
+    })
+  }
+
+  function removePhoto(photo: PhotoRecord, trigger: HTMLButtonElement) {
+    if (mediaDisabled) return
+    const row = trigger.closest('li')
+    const nearby = row?.nextElementSibling ?? row?.previousElementSibling
+    const returnTo = nearby?.querySelector<HTMLButtonElement>('.studio-remove-photo')
+      ?? trigger.closest('.studio-form')?.querySelector<HTMLInputElement>('input[type="file"]')
+    void run('remove', async () => {
+      const current = await save()
+      receive(await api<Listing>('/studio/listings/' + current.id + '/photos/' + photo.id, {
+        method: 'DELETE', revision: current.revision, csrf: session?.csrfToken,
+      }))
+      const clearPhoto = (fields: FormFields): FormFields => ({
+        ...fields,
+        representation: {
+          ...fields.representation,
+          items: fields.representation.items.map((item) => item.photoId === photo.id ? { ...item, photoId: null } : item),
+        },
+      })
+      live.current.form = clearPhoto(live.current.form)
+      live.current.saved = clearPhoto(live.current.saved)
+      setForm(live.current.form)
+      setSavedForm(live.current.saved)
+      remember()
+      setSuccess('Photo removed.')
+      focusIfLost(returnTo)
+    })
+  }
+
+  function reloadDraft() {
+    void run('reload', async () => {
+      const next = await api<Listing>('/studio/listings/' + live.current.listing.id)
+      receive(next)
+      const latest = formOf(next)
+      live.current.form = latest
+      live.current.saved = latest
+      live.current.upload = null
+      live.current.selectedFile = null
+      remember()
+      setForm(latest)
+      setSavedForm(latest)
+      setSelectedFile(null)
+      setUpload(null)
+      setPendingOrder(null)
+      setProgress(null)
+      setConflict(false)
+      setSaveState('Latest draft loaded')
+    }, true)
   }
 
   async function command(name: 'submit' | 'hide' | 'relist') {
@@ -308,107 +444,83 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const cents = amountToMinor(form.price)
-    if (form.title.trim().length < 4 || !form.description.trim() || !form.defects.trim() || !form.condition || !form.categoryId || cents === null) {
+    if (mediaDisabled) return
+    if (!detailsReady) {
       setError('Complete item details with a price, condition and defect disclosure.')
       go(1)
-    } else if (form.representation.kind === 'bundle' && (form.representation.items.length < 2 ||
-      form.representation.items.some((item) => !item.photoId || !item.defects?.trim()))) {
+    } else if (!bundleReady) {
       setError('Include at least two items, with a photo and defect disclosure for each.')
       go(1)
     } else if (!listing.photos.length) {
       setError('Upload at least one photo.')
       go(0)
-    } else if (!form.pickupZoneId || (form.scope === 'campus' && !form.communityId) ||
-      (form.availableUntil && !pickupDeadline(form.availableUntil, form.pickupOccurrence, listing))) {
+    } else if (!pickupReady) {
       setError('Choose a pickup area and eligible audience. Times must exist in Melbourne local time.')
       go(2)
     } else void command('submit')
   }
 
-  return <>
+  return <div className="studio-workspace"
+    onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'none' } }}
+    onDrop={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }}>
     <Link className="back-link" to="/studio"><Icon name="back" />Listing Studio</Link>
-    <PageIntro title={listing.title || 'New listing'} description="Describe what the buyer will collect and where they can pick it up.">
-      <span className="label-pill">{titleCase(listing.editorial)}</span>
+    <PageIntro title={form.title || 'New listing'}>
+      <div className="studio-overview">
+        <span className="studio-record-state">{titleCase(listing.editorial)}</span>
+        {editable && <span className="subtle">{readiness.filter(Boolean).length} of {readiness.length} sections ready</span>}
+        <a className="button studio-preview-jump" href="#studio-preview">Preview <Icon name="forward" /></a>
+      </div>
     </PageIntro>
     {listing.reviewReason && <Status tone="warning">{listing.reviewReason}</Status>}
     {success && <Status tone="success">{success}</Status>}
-    {conflict && <div className="panel form-stack"><Status tone="warning">Another session changed this draft. Your unsaved values remain below.</Status><div className="button-row">
-      <button className="button" onClick={async () => {
-        try {
-          mutationGeneration.current = currentSessionGeneration()
-          const next = await api<Listing>('/studio/listings/' + listing.id)
-          const latest = formOf(next)
-          live.current.form = latest
-          live.current.saved = latest
-          setForm(latest)
-          setSavedForm(latest)
-          receive(next)
-          live.current.upload = null
-          live.current.selectedFile = null
-          remember()
-          setSelectedFile(null)
-          setUpload(null)
-          setProgress(null)
-          setError('')
-          setConflict(false)
-          setSaveState('Latest draft loaded')
-        } catch (failure) { setError(explain(failure)) }
-      }}>Reload latest draft</button>
-    </div></div>}
+    {conflict && <div className="studio-conflict">
+      <Status tone="warning">Another session changed this draft. Reloading replaces your unsaved changes with the latest draft.</Status>
+      <button className="button" type="button" disabled={!!working} onClick={reloadDraft}>{working === 'reload' ? 'Reloading draft…' : 'Reload latest draft'}</button>
+    </div>}
     <div className="studio-grid">
       <div>
         {editable ? <>
-          <nav className="studio-steps" aria-label="Listing steps">{steps.map((label, index) => <button key={label} type="button" aria-current={step === index ? 'step' : undefined} onClick={() => go(index)}>{label}</button>)}</nav>
-          <div className="panel studio-form">
-            <h2 ref={stepHead} tabIndex={-1}>{steps[step]}</h2>
+          <nav className="studio-steps" aria-label="Listing steps">{steps.map((label, index) => <button key={label} type="button"
+            aria-current={step === index ? 'step' : undefined} onClick={() => go(index)}>
+            {label}{readiness[index] && <Icon name="check" />}
+          </button>)}</nav>
+          <div className="studio-form">
+            <div className="studio-stage-heading">
+              <h2 ref={stepHead} tabIndex={-1}>{steps[step]}</h2>
+              <span className="subtle" role="status">{saveState}</span>
+            </div>
             {optionError && <Status tone="danger">Listing options could not be loaded. Reload this page to retry.</Status>}
             {error && <Status tone="danger">{error}</Status>}
-            {step === 0 && <section className="form-stack">
-              <p>Add one to eight photos. Photo 1 appears in search results.</p>
-              {audience}
-              <label className="upload-field">
-                <Icon name="photo" size="medium" />
-                <span>Choose a listing photo</span>
-                <small>JPEG, PNG or WebP</small>
-                <input aria-label="Choose a listing photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={!!working || !!upload || listing.photos.length >= 8 || (form.scope === 'campus' && !form.communityId)} onChange={(event) => {
-                  choosePhoto(event.target.files?.[0])
-                  event.target.value = ''
-                }} />
-              </label>
+            {upload && <div className="studio-media-feedback">
+              <p role="status">{working === 'upload' ? progress === 100 ? 'Processing photo…' : 'Uploading ' + (progress ?? 0) + '%' : 'Upload could not be confirmed'}</p>
+              {working === 'upload' ? <progress aria-label="Photo upload progress" value={progress ?? 0} max={100} />
+                : <div className="button-row">
+                  <button className="button" disabled={conflict || !!working} type="button" onClick={() => void uploadFile(upload)}>Retry upload</button>
+                  <button className="button" disabled={!!working} type="button" onClick={() => {
+                    live.current.upload = null
+                    remember()
+                    setUpload(null)
+                    setProgress(null)
+                    setError('')
+                  }}>Dismiss upload</button>
+                </div>}
+            </div>}
+            {pendingOrder && <div className="studio-media-feedback">
+              <p role="status">{working === 'order' ? 'Saving photo order…' : working === 'check-order' ? 'Checking saved order…' : 'Photo order could not be confirmed'}</p>
+              {!working && !conflict && <div className="button-row">
+                <button className="button" type="button" onClick={() => void run('order', () => persistOrder(pendingOrder))}>Retry photo order</button>
+                <button className="button" type="button" onClick={checkPhotoOrder}>Check saved order</button>
+              </div>}
+            </div>}
+            {step === 0 && <div className="form-stack">
+              {!audienceLocked && audience}
+              <StudioPhotos photos={listing.photos} disabled={mediaDisabled} uploadDisabled={uploadDisabled}
+                waitForAudience={form.scope === 'campus' && !form.communityId} choosePhoto={choosePhoto} move={move}
+                removePhoto={removePhoto} />
               {selectedFile && !crop && <div className="button-row">
-                <button className="button" type="button" onClick={() => choosePhoto(selectedFile)}>Review selected photo</button>
+                <button className="button" type="button" disabled={uploadDisabled} onClick={() => choosePhoto(selectedFile)}>Review selected photo</button>
               </div>}
-              {upload && <div className="form-stack"><p role="status">{working === 'upload' ? progress === 100 ? 'Processing photo…' : 'Uploading ' + (progress ?? 0) + '%' : 'Upload could not be confirmed'}</p>
-                {working === 'upload' && <progress aria-label="Photo upload progress" value={progress ?? 0} max={100} />}
-                {working !== 'upload' && <div className="button-row"><button className="button" disabled={conflict} type="button" onClick={() => void uploadFile(upload)}>Retry upload</button><button className="button" type="button" onClick={() => { live.current.upload = null; remember(); setUpload(null); setProgress(null); setError('') }}>Dismiss upload</button></div>}
-              </div>}
-              <ol className="photo-order">
-                {listing.photos.map((photo, index) => <li key={photo.id}>
-                  <div className="record-image"><Photo src={photo.thumbnailUrl ?? photo.url} alt={'Listing photo ' + (index + 1)} /></div>
-                  <div><strong>Photo {index + 1}{index === 0 && ' · Cover'}</strong><div className="button-row">
-                    <button className="button" type="button" aria-label={'Move photo ' + (index + 1) + ' earlier'} onClick={() => move(index, -1)} disabled={index === 0 || !!working || conflict}>Move earlier</button>
-                    <button className="button" type="button" aria-label={'Move photo ' + (index + 1) + ' later'} onClick={() => move(index, 1)} disabled={index === listing.photos.length - 1 || !!working || conflict}>Move later</button>
-                    <button className="button" type="button" aria-label={'Remove photo ' + (index + 1)} disabled={!!working || conflict} onClick={() => void run('remove', async () => {
-                      const current = await save()
-                      receive(await api<Listing>('/studio/listings/' + current.id + '/photos/' + photo.id, { method: 'DELETE', revision: current.revision, csrf: session?.csrfToken }))
-                      const clearPhoto = (fields: FormFields): FormFields => ({
-                        ...fields,
-                        representation: {
-                          ...fields.representation,
-                          items: fields.representation.items.map((item) => item.photoId === photo.id ? { ...item, photoId: null } : item),
-                        },
-                      })
-                      live.current.form = clearPhoto(live.current.form)
-                      live.current.saved = clearPhoto(live.current.saved)
-                      setForm(live.current.form)
-                      setSavedForm(live.current.saved)
-                      remember()
-                    })}>Remove</button>
-                  </div></div>
-                </li>)}
-              </ol>
-            </section>}
+            </div>}
             {step === 1 && <section className="form-stack">
               <label>Item title<input required maxLength={120} value={form.title} onChange={(event) => change({ title: event.target.value })} /></label>
               <label>Description<textarea required maxLength={4000} rows={4} value={form.description} onChange={(event) => change({ description: event.target.value })} /></label>
@@ -421,10 +533,20 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
               </div>
               <label>Reported defects<textarea required maxLength={1500} rows={3} value={form.defects} onChange={(event) => change({ defects: event.target.value })} aria-describedby="disclosure" /></label>
               <p id="disclosure" className="subtle">Describe wear, damage or missing parts. Enter “None known” if you checked and found none.</p>
-              <label>Price (AUD)<input required value={form.price} inputMode="decimal" maxLength={10} onChange={(event) => change({ price: event.target.value })} /></label>
-              <BundleEditor identity={identity} listing={listing} value={form.representation} disabled={!!working || conflict}
-                change={(representation) => change({ representation })} />
-              {category?.attributes.map((entry) => <label key={entry.key}>{entry.label}<input maxLength={120} value={form.attributes[entry.key] ?? ''} onChange={(event) => change({ attributes: { ...form.attributes, [entry.key]: event.target.value } })} /></label>)}
+              <label>Price (AUD)<input required value={form.price} inputMode="decimal" maxLength={10}
+                aria-invalid={priceInvalid || undefined} aria-describedby={priceInvalid ? 'studio-price-help' : undefined}
+                onChange={(event) => change({ price: event.target.value })} /></label>
+              {priceInvalid && <p className="subtle" id="studio-price-help">Use a nonnegative amount with up to two decimal places.</p>}
+              <BundleEditor identity={identity} listing={listing} value={form.representation}
+                names={inventoryNames} disabled={!!working || conflict}
+                change={(representation, added) => {
+                  if (added) setInventoryNames((previous) => ({ ...previous, [added.id]: added.name }))
+                  change({ representation })
+                }} />
+              {!!category?.attributes.length && <fieldset className="studio-attributes form-stack">
+                <legend>Category details</legend>
+                {category.attributes.map((entry) => <label key={entry.key}>{entry.label}<input maxLength={120} value={form.attributes[entry.key] ?? ''} onChange={(event) => change({ attributes: { ...form.attributes, [entry.key]: event.target.value } })} /></label>)}
+              </fieldset>}
             </section>}
             {step === 2 && <section className="form-stack">
               {audience}
@@ -440,17 +562,26 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
               <p className="subtle">Use a public pickup area. Keep private addresses and personal contact details out of the listing.</p>
             </section>}
             {step === 3 && <form className="form-stack" onSubmit={submit}>
-              <dl className="detail-attributes"><div><dt>Item</dt><dd>{form.title || 'Title required'}</dd></div><div><dt>Reported defects</dt><dd>{form.defects || 'Disclosure required'}</dd></div><div><dt>Photo count</dt><dd>{listing.photos.length}</dd></div><div><dt>Visibility</dt><dd>{form.scope === 'campus' ? campus.find((entry) => entry.communityId === form.communityId)?.name ?? 'Campus required' : 'Public marketplace'}</dd></div></dl>
-              <BundleManifest items={listing.bundleItems} photos={listing.photos} />
-              {listing.availableUntil && <p>Pickup by <time dateTime={listing.availableUntil}>{dateTime(listing.availableUntil)}</time>.</p>}
-              <p>After submission, a moderator checks the photos, condition and pickup details before publication.</p>
-              {listing.allowedActions.includes('submit') && <button className="button primary" disabled={!!working || conflict}>{working === 'submit' ? 'Submitting…' : 'Submit for review'}</button>}
-              {canHide && <button className="button danger-button" type="button" disabled={!!working} onClick={() => setConfirmHide(true)}>Hide listing</button>}
-              {canRelist && <button className="button primary" type="button" disabled={!!working} onClick={() => void command('relist')}>Relist item</button>}
+              <dl className="detail-attributes">
+                <div><dt>{bundle ? 'Bundle total' : 'Price'}</dt><dd>{cents === null ? 'Price required' : price(cents)}</dd></div>
+                <div><dt>Reported defects</dt><dd>{form.defects || 'Disclosure required'}</dd></div>
+                <div><dt>Photo count</dt><dd>{listing.photos.length}</dd></div>
+                <div><dt>Visibility</dt><dd>{audienceName}</dd></div>
+                <div><dt>Pickup</dt><dd>{pickupZone?.name ?? 'Pickup area required'}</dd></div>
+                {deadline && <div><dt>Pickup deadline</dt><dd><time dateTime={deadline}>{dateTime(deadline)}</time></dd></div>}
+              </dl>
+              <BundleManifest items={bundleItems} photos={listing.photos} />
+              {listing.allowedActions.includes('submit') && <p className="subtle">The listing stays private while a moderator reviews it.</p>}
+              <div className="button-row">
+                {listing.allowedActions.includes('submit') && <button className="button primary" disabled={mediaDisabled}>{working === 'submit' ? 'Submitting…' : 'Submit for review'}</button>}
+                {canHide && <button className="button danger-button" type="button" disabled={mediaDisabled} onClick={() => setConfirmHide(true)}>Hide listing</button>}
+                {canRelist && <button className="button primary" type="button" disabled={mediaDisabled} onClick={() => void command('relist')}>Relist item</button>}
+              </div>
             </form>}
-            {step !== 3 && <div className="button-row step-nav">{step > 0 && <button className="button" type="button" onClick={() => go(step - 1)}>Back</button>}<button className="button primary" type="button" onClick={() => go(step + 1)}>Continue</button></div>}
-            <div className="draft-status"><span role="status">{saveState}</span>{step === 3 && <button className="button minimal" type="button" onClick={() => go(2)}>Back to Pickup</button>}
-              {error && formDirty && !conflict && !upload && <button className="button" type="button" disabled={!!working} onClick={() => void run('save', async () => { await save() })}>Retry save</button>}
+            <div className="button-row step-nav">
+              {error && formDirty && !mediaDisabled && <button className="button" type="button" onClick={() => void run('save', async () => { await save() })}>Retry save</button>}
+              {step > 0 && <button className="button" type="button" onClick={() => go(step - 1)}>{step === 3 ? 'Back to Pickup' : 'Back'}</button>}
+              {step < 3 && <button className="button primary" type="button" onClick={() => go(step + 1)}>Continue <Icon name="forward" /></button>}
             </div>
           </div>
         </> : <section className="panel form-stack"><h2>{titleCase(listing.editorial)} listing</h2><p>{listing.editorial === 'pending' ? 'This listing is waiting for moderator review. You can check the outcome in Listing Studio.' : 'The current listing state controls when edits and review are available.'}</p>
@@ -460,16 +591,169 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
           <Link className="button" to="/studio">See your listings</Link>
         </section>}
       </div>
-      <aside className="preview-panel" aria-label="Live listing preview">
-        <h2>Listing preview</h2><article className="listing-card">
-          <div className="card-image"><Photo src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} alt="" />{form.condition && <span className="condition-label">{titleCase(form.condition)}</span>}</div>
-          <div className="card-body"><div className="card-title-row"><h3>{form.title || 'Item title'}</h3><strong>{amountToMinor(form.price) === null ? 'Add price' : price(amountToMinor(form.price)!)}</strong></div><p className="card-meta"><Icon name="pin" />{zones.find((entry) => entry.id === form.pickupZoneId)?.name || 'Pickup area'}</p></div>
-        </article>
-      </aside>
+      <StudioPreview form={form} cents={cents} photos={listing.photos} items={bundleItems}
+        audience={audienceName} pickupZone={pickupZone?.name} deadline={deadline} />
     </div>
     {crop && <CropDialog file={crop.file} objectUrl={crop.url} close={() => { live.current.selectedFile = null; remember(); setSelectedFile(null); setCrop(null) }} complete={confirmUpload} />}
     {confirmHide && <Modal title="Hide listing" onClose={() => setConfirmHide(false)}><div className="form-stack"><p>Hide this listing from discovery until you relist it. Buyers cannot start new offers while it is hidden.</p><div className="button-row"><button className="button" type="button" onClick={() => setConfirmHide(false)}>Cancel</button><button className="button danger-button" type="button" disabled={!!working} onClick={() => void command('hide')}>Confirm hide</button></div></div></Modal>}
+  </div>
+}
+
+const photoDragType = 'application/x-campustrade-photo'
+
+function StudioPhotos({ photos, disabled, uploadDisabled, waitForAudience, choosePhoto, move, removePhoto }: {
+  photos: PhotoRecord[]; disabled: boolean; uploadDisabled: boolean; waitForAudience: boolean
+  choosePhoto: (file?: File) => void
+  move: (source: string, target: string, trigger?: HTMLButtonElement) => void
+  removePhoto: (photo: PhotoRecord, trigger: HTMLButtonElement) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const source = useRef<string | null>(null)
+  const [dragged, setDragged] = useState<string | null>(null)
+  const [target, setTarget] = useState<string | null>(null)
+  const [fileOver, setFileOver] = useState(false)
+  const [dropIssue, setDropIssue] = useState('')
+
+  function clearDrag() {
+    source.current = null
+    setDragged(null)
+    setTarget(null)
+  }
+
+  function fileHover(event: DragEvent<HTMLLabelElement>) {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = uploadDisabled ? 'none' : 'copy'
+    if (!uploadDisabled) setFileOver(true)
+  }
+
+  return <>
+    <label className="upload-field studio-upload" data-dropping={fileOver && !uploadDisabled || undefined} data-disabled={uploadDisabled || undefined}
+      onDragOver={fileHover} onDragLeave={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileOver(false)
+      }} onDrop={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        event.stopPropagation()
+        setFileOver(false)
+        if (uploadDisabled) return
+        if (event.dataTransfer.files.length !== 1) { setDropIssue('Drop one photo at a time.'); return }
+        setDropIssue('')
+        input.current?.focus()
+        choosePhoto(event.dataTransfer.files[0])
+      }}>
+      <Icon name="photo" size="medium" />
+      <span><strong>Choose a listing photo</strong><span> or drop it here</span></span>
+      <small>{photos.length >= 8 ? 'Photo limit reached' : waitForAudience ? 'Choose a campus to add photos' : 'JPEG, PNG or WebP · Up to 8 MB'}</small>
+      <input ref={input} aria-label="Choose a listing photo" type="file" accept="image/jpeg,image/png,image/webp"
+        disabled={uploadDisabled} onChange={(event) => {
+          setDropIssue('')
+          choosePhoto(event.target.files?.[0])
+          event.target.value = ''
+        }} />
+    </label>
+    {dropIssue && <Status tone="danger">{dropIssue}</Status>}
+    <div className="studio-photo-heading">
+      <h3>Photo order <span>{photos.length} / 8</span></h3>
+      <p className="subtle">{photos.length > 1 ? 'Drag a photo to a new position or use the arrow buttons. Photo 1 is the cover.'
+        : photos.length === 1 ? 'Photo 1 is the cover.' : 'Add a photo to set the cover used in search results.'}</p>
+    </div>
+    {!!photos.length && <ol className="photo-order" role="list" aria-label="Photo order">
+      {photos.map((photo, index) => {
+        const previous = photos[index - 1]
+        const following = photos[index + 1]
+        const canDrag = !disabled && photos.length > 1
+        const dropNear = !disabled && target === photo.id && dragged
+          ? photos.findIndex(({ id }) => id === dragged) > index ? 'before' : 'after'
+          : undefined
+        return <li key={photo.id} data-dragged={dragged === photo.id || undefined} data-drop-near={dropNear}
+          onDragOver={(event) => {
+            if (!canDrag || !source.current || !event.dataTransfer.types.includes(photoDragType)) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+            setTarget(source.current === photo.id ? null : photo.id)
+          }} onDragLeave={(event) => {
+            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+              setTarget((current) => current === photo.id ? null : current)
+            }
+          }} onDrop={(event) => {
+            if (!event.dataTransfer.types.includes(photoDragType)) return
+            event.preventDefault()
+            const photoId = event.dataTransfer.getData(photoDragType)
+            if (canDrag && photoId === source.current) move(photoId, photo.id)
+            clearDrag()
+          }}>
+          <div className="studio-photo-handle" draggable={canDrag}
+            onDragStart={(event) => {
+              if (!canDrag) { event.preventDefault(); return }
+              source.current = photo.id
+              setDragged(photo.id)
+              event.dataTransfer.setData(photoDragType, photo.id)
+              event.dataTransfer.effectAllowed = 'move'
+            }} onDragEnd={clearDrag}>
+            <div className="record-image"><Photo src={photo.thumbnailUrl ?? photo.url} alt={'Listing photo ' + (index + 1)} /></div>
+            <strong>Photo {index + 1}{index === 0 && ' · Cover'}</strong>
+          </div>
+          <div className="studio-photo-actions">
+            <button className="button studio-order-step" type="button" aria-label={'Move photo ' + (index + 1) + ' earlier'}
+              title="Move earlier" aria-disabled={!previous || disabled}
+              onClick={(event) => { if (previous && !disabled) move(photo.id, previous.id, event.currentTarget) }}><Icon name="previous" /></button>
+            <button className="button studio-order-step" type="button" aria-label={'Move photo ' + (index + 1) + ' later'}
+              title="Move later" aria-disabled={!following || disabled}
+              onClick={(event) => { if (following && !disabled) move(photo.id, following.id, event.currentTarget) }}><Icon name="next" /></button>
+            <button className="button minimal studio-remove-photo" type="button" aria-label={'Remove photo ' + (index + 1)}
+              aria-disabled={disabled} onClick={(event) => removePhoto(photo, event.currentTarget)}>Remove</button>
+          </div>
+        </li>
+      })}
+    </ol>}
   </>
+}
+
+function StudioPreview({ form, cents, photos, items, audience, pickupZone, deadline }: {
+  form: FormFields; cents: number | null; photos: PhotoRecord[]; items: BundleItem[]
+  audience: string; pickupZone?: string; deadline: string | null
+}) {
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null)
+  const photo = photos.find(({ id }) => id === selectedPhoto) ?? photos[0]
+  const bundle = form.representation.kind === 'bundle'
+  const photoNumber = photo ? photos.indexOf(photo) + 1 : 0
+  return <aside id="studio-preview" className="preview-panel studio-preview" aria-labelledby="studio-preview-title" tabIndex={-1}>
+    <h2 id="studio-preview-title">Listing preview</h2>
+    <article className="listing-card">
+      <div className="card-image">
+        <Photo src={photo?.thumbnailUrl ?? photo?.url} alt={photo ? (form.title || 'Listing') + ' · preview photo ' + photoNumber : ''} />
+        {form.condition && <span className="condition-label">{titleCase(form.condition)}</span>}
+      </div>
+      {photos.length > 1 && <div className="studio-preview-strip" role="group" aria-label="Preview photos">
+        {photos.map((entry, index) => <button key={entry.id} type="button" aria-label={'Preview photo ' + (index + 1)}
+          aria-pressed={entry.id === photo?.id} onClick={() => setSelectedPhoto(index === 0 ? null : entry.id)}>
+          <Photo src={entry.thumbnailUrl ?? entry.url} alt="" />
+        </button>)}
+      </div>}
+      <div className="card-body">
+        <div className="studio-preview-title">
+          <h3>{form.title || 'Item title'}</h3>
+          <div><strong>{cents === null ? 'Add price' : price(cents)}</strong>{bundle && <small>Bundle total</small>}</div>
+        </div>
+        <p className="card-meta"><Icon name="pin" />{pickupZone ?? 'Choose a pickup area'}</p>
+        <p className="subtle">{audience}{bundle && ' · ' + items.length + (items.length === 1 ? ' item' : ' items')}</p>
+      </div>
+      {bundle && (items.length
+        ? <BundleManifest items={items} photos={photos} preview />
+        : <p className="subtle studio-preview-empty">Choose inventory items to preview the bundle contents.</p>)}
+      <details className="studio-preview-terms">
+        <summary>Buyer details</summary>
+        {form.description && <p className="studio-preview-copy">{form.description}</p>}
+        <dl className="detail-attributes">
+          <div><dt>Reported defects</dt><dd>{form.defects || 'Disclosure required'}</dd></div>
+          <div><dt>Pickup preference</dt><dd>{titleCase(form.pickupPreference)}</dd></div>
+          {deadline && <div><dt>Pickup deadline</dt><dd><time dateTime={deadline}>{dateTime(deadline)}</time></dd></div>}
+        </dl>
+      </details>
+    </article>
+  </aside>
 }
 
 function sendPhoto(id: string, file: File, revision: number, csrf: string | undefined, key: string, progress: (value: number) => void) {
@@ -504,7 +788,11 @@ function CropDialog({ file, objectUrl, close, complete }: { file: File; objectUr
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const source = useRef<HTMLImageElement>(null)
-  useEffect(() => () => URL.revokeObjectURL(objectUrl), [objectUrl])
+  const active = useRef(true)
+  useEffect(() => () => {
+    active.current = false
+    URL.revokeObjectURL(objectUrl)
+  }, [objectUrl])
   function crop() {
     const image = source.current
     if (!image?.naturalWidth) { setError('Could not open this image. Choose another photo or upload the original.'); return }
@@ -516,11 +804,12 @@ function CropDialog({ file, objectUrl, close, complete }: { file: File; objectUr
     if (!context) { setWorking(false); setError('This browser could not crop the photo. You can upload the original.'); return }
     context.drawImage(image, (image.naturalWidth - square) / 2, (image.naturalHeight - square) / 2, square, square, 0, 0, canvas.width, canvas.height)
     canvas.toBlob((blob) => {
+      if (!active.current) return
       if (blob) complete(new File([blob], 'cropped-listing-photo.jpg', { type: 'image/jpeg' }))
       else { setWorking(false); setError('The crop could not be saved. You can upload the original.') }
     }, 'image/jpeg', 0.9)
   }
-  return <Modal title="Prepare listing photo" onClose={close}><div className="form-stack">
+  return <Modal title="Prepare listing photo" onClose={() => { active.current = false; close() }}><div className="form-stack">
     <div className="crop-preview">{objectUrl && <img ref={source} src={objectUrl} alt="Centred square crop preview" style={{ transform: 'scale(' + zoom + ')' }} />}</div>
     <label>Crop zoom<input type="range" min="1" max="2.5" step=".05" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
     <p className="subtle">The crop uses the centre of the image. Move the slider with the arrow keys to change how much is included.</p>

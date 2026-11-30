@@ -45,6 +45,7 @@ export function Inbox() {
   const session = useSession()
   const identity = accessKey(session.data?.viewer)
   const [before, setBefore] = useState('')
+  const [unreadOnly, setUnreadOnly] = useState(false)
   const [pending, setPending] = useState('')
   const [outcome, setOutcome] = useState('')
   const [issue, setIssue] = useState('')
@@ -56,6 +57,8 @@ export function Inbox() {
   if (session.isPending) return <Status>Loading account</Status>
   if (!session.data?.viewer) return <section className="empty-panel narrow"><h1>Inbox</h1><p>Sign in to see your system notifications.</p><SignInLink destination="/inbox" /></section>
   const items = mailbox.isSuccess ? mailbox.data.items.filter((item) => !item.archivedAt) : []
+
+  const visible = unreadOnly ? items.filter(item => !item.readAt) : items
 
   async function update(item: InboxItem, action: 'read' | 'archive') {
     if (pending) return
@@ -77,13 +80,14 @@ export function Inbox() {
   return <section className="narrow workspace-page">
     <PageIntro title="Inbox" description="System notices for offers, reservations and trade updates. Private conversations stay in Deal Rooms." />
     <DealNavigation />
-    {mailbox.isSuccess && <p className="subtle">{mailbox.data.unreadCount} unread {mailbox.data.unreadCount === 1 ? 'notice' : 'notices'}</p>}
+    {mailbox.isSuccess && <div className="record-filter"><label className="check-row"><input type="checkbox" checked={unreadOnly} onChange={event => setUnreadOnly(event.target.checked)} />Unread only on this page</label><p className="subtle">{mailbox.data.unreadCount} unread {mailbox.data.unreadCount === 1 ? 'notice' : 'notices'} across your inbox</p></div>}
     {issue && <Status tone="danger">{issue}</Status>}
     {outcome && <Status tone="success">{outcome}</Status>}
     {mailbox.isPending && <Status>Loading Inbox</Status>}
     {mailbox.isError && <Status tone="danger">{explain(mailbox.error)}</Status>}
     {mailbox.isSuccess && !items.length && <div className="panel form-stack"><h2>Inbox is empty</h2><p>Updates for your trades will appear here.</p></div>}
-    <ul className="offers-list">{items.map((item) => {
+    {items.length > 0 && !visible.length && <Status>No unread notifications on this page.</Status>}
+    <ul className="offers-list">{visible.map((item) => {
       const label = inboxLabels[item.type.split('.')[0]] ?? 'Marketplace update'
       return <li className="panel offer-card" key={item.id}>
         <div className="form-stack"><div className="tag-row"><h2>{label}</h2>{!item.readAt && <span className="label-pill">Unread</span>}</div><p className="subtle"><time dateTime={item.createdAt}>{dateTime(item.createdAt)}</time></p></div>

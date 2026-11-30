@@ -34,6 +34,7 @@ export function ListingDetail() {
   const demo = params.get('demo') === 'true'
   const resource = useListing(id, demo)
   const [index, setIndex] = useState(0)
+  const [enlargedId, setEnlargedId] = useState<string | null>(null)
   const [mode, setMode] = useState<'offer' | null>(null)
   const [feedback, setFeedback] = useState('')
   const [offerRoom, setOfferRoom] = useState<string | null>(null)
@@ -79,7 +80,9 @@ export function ListingDetail() {
     <Link to={back} className="back-link"><Icon name="back" />Back to listings</Link>
     <div className="detail-grid">
       <section aria-label="Item photos" className="gallery">
-        <div className="detail-image"><Photo src={listed.photos[safeIndex]?.url} alt={listed.title + ' · photo ' + (safeIndex + 1)} eager /></div>
+        <div className="detail-image"><Photo src={listed.photos[safeIndex]?.url} alt={listed.title + ' · photo ' + (safeIndex + 1)} eager />
+          {listed.photos[safeIndex]?.url && <button type="button" className="button enlarge-photo" onClick={() => setEnlargedId(id)}>Enlarge photo <Icon name="photo" /></button>}
+        </div>
         {listed.photos.length > 1 && <div className="gallery-choices" aria-label="Choose an item photo">{listed.photos.map((photo, photoIndex) => <button className="gallery-thumb" key={photo.id} type="button" aria-pressed={safeIndex === photoIndex} aria-label={'Show photo ' + (photoIndex + 1)} onClick={() => setIndex(photoIndex)}><Photo src={photo.thumbnailUrl ?? photo.url} alt="" /></button>)}</div>}
       </section>
       <section className="detail-copy">
@@ -88,17 +91,6 @@ export function ListingDetail() {
         <strong className="detail-price">{price(listed.priceMinor, listed.currency)} <span>{listed.currency}</span></strong>
         <p className="detail-pickup"><Icon name="pin" />{pickZone(listed.pickupZone)}</p>
         {listed.availableUntil && <p className="subtle">Pickup by {dateTime(listed.availableUntil)}</p>}
-        {listed.description && <section className="detail-section"><h2>About this item</h2><p>{listed.description}</p></section>}
-        <BundleManifest items={listed.bundleItems} photos={listed.photos}/>
-        <section className="detail-section"><h2>Reported defects</h2><p>{listed.defects || 'No defects were described by the seller.'}</p></section>
-        {Object.entries(listed.attributes).length > 0 && <dl className="detail-attributes">{Object.entries(listed.attributes).map(([key, value]) => <div key={key}><dt>{titleCase(key)}</dt><dd>{value}</dd></div>)}</dl>}
-        <section className="seller-summary">
-          <span className="square-icon"><Icon name="account" /></span>
-          <div><h2>{demo ? listed.seller.displayName : <Link to={'/profiles/' + listed.seller.id}>{listed.seller.displayName}</Link>}</h2>
-            <p>{listed.seller.evidenceCount ? listed.seller.evidenceCount + ' verified trades' : 'New member · 0 verified trades'}</p>
-            {listed.seller.score == null ? <p>Not enough trading history</p> : <p>Seller score {listed.seller.score}/100</p>}
-          </div>
-        </section>
         {listed.sold && <Status>This item has been sold.</Status>}
         {listed.reserved && !listed.sold && <Status tone="info">This item is reserved.</Status>}
         {feedback && <Status tone="success">{feedback} <Link to="/offers">View your offers</Link>{offerRoom && <> · <Link to={'/rooms/' + offerRoom}>Open Deal Room</Link></>}</Status>}
@@ -117,8 +109,32 @@ export function ListingDetail() {
           {isOwner && <Link className="button" to={'/studio/' + listed.id}>Manage listing</Link>}
           <Link className="button" to={'/listings/' + listed.id + '/demo-room' + (demo ? '?demo=true' : '')}><Icon name="chat" />Preview Deal Room</Link>
         </div>
+        {listed.description && <section className="detail-section"><h2>About this item</h2><p>{listed.description}</p></section>}
+        <BundleManifest items={listed.bundleItems} photos={listed.photos}/>
+        <section className="detail-section"><h2>Reported defects</h2><p>{listed.defects || 'No defects were described by the seller.'}</p></section>
+        {Object.entries(listed.attributes).length > 0 && <dl className="detail-attributes">{Object.entries(listed.attributes).map(([key, value]) => <div key={key}><dt>{titleCase(key)}</dt><dd>{value}</dd></div>)}</dl>}
+        <section className="seller-summary">
+          <span className="square-icon"><Icon name="account" /></span>
+          <div><h2>{demo ? listed.seller.displayName : <Link to={'/profiles/' + listed.seller.id}>{listed.seller.displayName}</Link>}</h2>
+            <p>{listed.seller.evidenceCount ? listed.seller.evidenceCount + ' verified trades' : 'New member · 0 verified trades'}</p>
+            {listed.seller.score == null ? <p>Not enough trading history</p> : <p>Seller score {listed.seller.score}/100</p>}
+          </div>
+        </section>
       </section>
     </div>
+    {enlargedId === id && listed.photos[safeIndex]?.url && <Modal title="Listing photos" onClose={() => setEnlargedId(null)} onKeyDown={event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault()
+          setIndex(Math.min(listed.photos.length - 1, Math.max(0, safeIndex + (event.key === 'ArrowRight' ? 1 : -1))))
+        }
+      }}>
+      <div className="photo-viewer">
+        <figure tabIndex={0} aria-label="Enlarged item photo"><Photo src={listed.photos[safeIndex].url} alt={listed.title + ' · photo ' + (safeIndex + 1)} eager /></figure>
+        <div className="viewer-controls"><button className="button" type="button" disabled={!safeIndex} onClick={() => setIndex(safeIndex - 1)}>Previous photo</button>
+          <output>{safeIndex + 1} of {listed.photos.length}</output>
+          <button className="button" type="button" disabled={safeIndex + 1 >= listed.photos.length} onClick={() => setIndex(safeIndex + 1)}>Next photo</button></div>
+      </div>
+    </Modal>}
     {offerAllowed && viewer && (mode === 'offer' || autoOffer) && !feedback && <ProposeOffer listing={listed} csrf={session.data?.csrfToken} close={() => {
       setMode(null)
       if (autoOffer) navigate(href, { replace: true, state: location.state })

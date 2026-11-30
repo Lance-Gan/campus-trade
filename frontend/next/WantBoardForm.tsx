@@ -21,6 +21,8 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
   const [campuses, setCampuses] = useState(() => before?.campusIds.filter((id) => options.campuses.some((campus) => campus.id === id)) ?? [])
   const [pickupMode, setPickupMode] = useState<'areas' | 'radius'>(before?.radiusZoneId ? 'radius' : 'areas')
   const [areas, setAreas] = useState(before?.pickupZoneIds ?? [])
+  const [centre, setCentre] = useState(before?.radiusZoneId ?? '')
+  const [radius, setRadius] = useState(String(before?.radiusKm ?? 5))
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const active = useRef(false)
@@ -119,7 +121,7 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
         </fieldset>
         <div className="want-form-pair">
           <label>Minimum budget (AUD)<input name="minimum" inputMode="decimal" required defaultValue={before ? (before.minPriceMinor / 100).toFixed(2) : '0'} /></label>
-          <label>Maximum budget (AUD)<input name="maximum" inputMode="decimal" required defaultValue={before ? (before.maxPriceMinor / 100).toFixed(2) : ''} /></label>
+          <label>Maximum budget (AUD)<input name="maximum" inputMode="decimal" required defaultValue={before ? (before.maxPriceMinor / 100).toFixed(2) : ''} placeholder="50.00" /></label>
         </div>
         <fieldset><legend>Accepted condition</legend>
           <div className="want-checks">{options.conditions.map((condition) => <label key={condition.id}>
@@ -142,8 +144,8 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
           {pickupMode === 'areas' ? <div className="want-checks" aria-label="Pickup areas">{visibleZones.map((zone) => <label key={zone.id}>
             <input type="checkbox" checked={areas.includes(zone.id)} onChange={(event) => toggleArea(zone.id, event.target.checked)} />{zone.name}
           </label>)}</div> : <div className="want-form-pair">
-            <label>Public area<select name="centre" required defaultValue={before?.radiusZoneId ?? ''}><option value="" disabled>Choose an area</option>{publicZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></label>
-            <label>Radius (km)<input type="number" required min={1} max={30} name="radius" defaultValue={before?.radiusKm ?? 5} /></label>
+            <label>Public area<select name="centre" required value={centre} onChange={event => setCentre(event.target.value)}><option value="" disabled>Choose an area</option>{publicZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></label>
+            <label>Radius (km)<input type="number" required min={1} max={30} name="radius" value={radius} onChange={event => setRadius(event.target.value)} /></label>
           </div>}
         </fieldset>
         <div className="want-form-pair want-form-footer-fields">
@@ -152,7 +154,7 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
         </div>
       </fieldset>
       {error && <Status tone="danger">{error}</Status>}
-      <div className="button-row">
+      <div className="button-row want-form-actions">
         <button type="submit" className="button primary" disabled={pending}><Icon name={current ? 'check' : 'plus'} />{pending ? 'Saving…' : current ? 'Save changes' : 'Post request'}</button>
         <button type="button" className="button" disabled={pending} onClick={onClose}>Cancel</button>
       </div>

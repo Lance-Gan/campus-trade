@@ -94,7 +94,7 @@ class CatalogStore {
             (SELECT COALESCE(jsonb_agg(jsonb_build_array(pickup_zone_id, n) ORDER BY pickup_zone_id), '[]'::jsonb)::text
                  FROM (SELECT pickup_zone_id, count(*) n FROM candidates WHERE pickup_zone_id IS NOT NULL GROUP BY pickup_zone_id) c) AS facet_zones
             """;
-    static String searchSql(boolean nearbyOrigin, boolean hasZone, boolean selectedArea, boolean trustFilter) {
+    static String searchSql(boolean nearbyOrigin, boolean hasZone, boolean selectedArea, boolean trustFilter, boolean mapBounds) {
         String nearbyZones = nearbyOrigin ? """
                 nearby_zones AS MATERIALIZED (
                     SELECT z.id FROM pickup_zone origin CROSS JOIN pickup_zone z
@@ -104,6 +104,10 @@ class CatalogStore {
                 """ : "";
         String zoneFilter = nearbyOrigin ? " AND l.pickup_zone_id IN (SELECT id FROM nearby_zones)"
                 : hasZone ? " AND l.pickup_zone_id=:zone" : "";
+        if (mapBounds) zoneFilter += """
+                 AND l.pickup_zone_id IN (SELECT id FROM pickup_zone
+                     WHERE longitude BETWEEN :west AND :east AND latitude BETWEEN :south AND :north)
+                """;
         // Without a selected area, the facet counts already are the complete radar counts.
         String initial = trustFilter ? "unscored" : selectedArea ? "scoped" : "candidates";
         String scored = trustFilter ? """
@@ -168,7 +172,7 @@ class CatalogStore {
                 .addValue("last_id", position == null ? null : position.listingId());
         boolean selectedArea = criteria.area() != null;
         String query = searchSql(criteria.zone() != null && criteria.scope().equals("nearby"),
-                criteria.zone() != null, selectedArea, criteria.minScore() != null);
+                criteria.zone() != null, selectedArea, criteria.minScore() != null, criteria.bounds() != null);
         return sql.query(query, bindings, results -> {
             if (!results.next()) throw new IllegalStateException("Missing discovery summary");
             long fingerprint = results.getLong("fingerprint");
