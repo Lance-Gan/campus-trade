@@ -104,6 +104,11 @@ export type TrustCaseSummary = {
   canOpen: boolean
 }
 
+export type TrustCaseAssignmentAccess = {
+  version: number
+  assignedUntil: string
+}
+
 export type CaseRuling = {
   id: string
   revision: number

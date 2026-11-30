@@ -21,6 +21,7 @@ class TrustCases {
     record Appeal(String reason,TrustCasesEvidence.Attachment attachment) {}
     record Finding(String outcome,UUID evidenceId,String reason,String dimension) {}
     record Summary(UUID id,String issue,String state,long version,OffsetDateTime openedAt,boolean canAssign,boolean canOpen) {}
+    record AssignmentAccess(long version,OffsetDateTime assignedUntil) {}
     record Ruling(UUID id,long revision,String outcome,String reason,String ruleVersion,OffsetDateTime decidedAt) {}
     record Custody(String action,String purpose,UUID evidenceId,OffsetDateTime occurredAt) {}
     record Detail(Summary summary,UUID tradeId,String subjectRole,boolean staff,boolean canAppeal,boolean canAttach,
@@ -153,6 +154,14 @@ class TrustCases {
             return surviving(row.id()).isEmpty() ? List.of("UPHOLD","CORRECT","REOPEN") : List.of("UPHOLD","CORRECT","OVERTURN","REOPEN");
         }
         return List.of("DISMISS","REVIEW_CONTENT".equals(row.issue()) ? "REDACT" : "CONFIRM");
+    }
+
+    // Revalidate the same grant and locks as detail without touching evidence or its custody ledger.
+    @Transactional
+    public AssignmentAccess assignmentAccess(HttpServletRequest request,UUID id) {
+        Context ctx=lock(request,id);
+        if (!assigned(ctx.row(),ctx.actor())) throw absent();
+        return new AssignmentAccess(ctx.row().version(),ctx.row().until());
     }
 
     @Transactional

@@ -231,3 +231,14 @@ body[data-access-cover="true"] .workspace-menu { display:none; }
   .discovery-main .listings-section { margin-top:6px; }
   .discovery-main .card-image { aspect-ratio:1.25; }
 }
+.room-actions-slot:empty { display:none; }
+.room-quick { display:grid; gap:4px; justify-items:start; }
+.room-quick > span { color:var(--muted); font-size:.83rem; }
+@media(min-width:701px) { .room-brief > div:first-child { flex:1; } }
+
+@media(max-width:520px) {
+  .market-cover .market-subtitle { font-size:.79rem; line-height:1.35; }
+  .market-cover .market-intro + picture { max-height:98px; }
+  .discovery-main .card-grid:not(.compact-results) .card-image { aspect-ratio:1.35; }
+  .discovery-main .listings-section { margin-top:7px; }
+}

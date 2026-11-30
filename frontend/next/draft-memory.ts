@@ -23,10 +23,13 @@ export interface PendingUpload {
   revision?: number
 }
 
+export interface PhotoOrderAttempt { photoIds: string[]; revision?: number; uncertain?: boolean }
+
 interface DraftScratch {
   baseRevision: number
   fields?: FormFields
   step: number
+  pendingOrder?: PhotoOrderAttempt | null
   upload: PendingUpload | null
   selectedFile: File | null
 }

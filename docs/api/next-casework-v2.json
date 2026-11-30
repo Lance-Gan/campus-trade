@@ -191,6 +191,20 @@
         }
       }
     },
+    "/ops/trust-cases/{id}/access": {
+      "get": {
+        "operationId": "getTrustCaseAssignmentAccess",
+        "summary": "Check the current reviewer's assignment version and expiry without reading case evidence.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {
+            "description": "Current authorised assignment",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TrustCaseAssignmentAccess"}}}
+          },
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
     "/ops/trust-cases/{id}/assign": {
       "post": {
         "operationId": "assignTrustCase",
@@ -472,6 +486,14 @@
           "canOpen": {"type":"boolean"}
         },
         "required": ["id","issue","state","version","openedAt","canAssign","canOpen"]
+      },
+      "TrustCaseAssignmentAccess": {
+        "type": "object",
+        "properties": {
+          "version": {"type":"integer","minimum":0,"format":"int64"},
+          "assignedUntil": {"type":"string","format":"date-time"}
+        },
+        "required": ["version","assignedUntil"]
       },
       "CaseRuling": {
         "type": "object",

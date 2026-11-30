@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import type { TrustCaseAck, TrustCaseDetail } from '../../next/casework-wire.generated'
+import type { TrustCaseAck, TrustCaseAssignmentAccess, TrustCaseDetail } from '../../next/casework-wire.generated'
 import type { TrustSummary } from '../../next/reputation-wire.generated'
 import type { WantCriteria, WantMatchPage, WantRequest } from '../../next/want-board-wire.generated'
 import { nextTestOrigin as origin, verifyRunProof } from './run-proof'
@@ -93,8 +93,10 @@ test('mobile request filters and assigned evidence link to their native workflow
       const mobile = viewport.width === 320
       contexts.push(await browser.newContext({ baseURL: origin, viewport, isMobile: mobile, hasTouch: mobile }))
     }
+    const independent = await browser.newContext({ baseURL: origin })
+    contexts.push(independent)
     await Promise.all(contexts.map(context => verifyRunProof(context.request)))
-    const [buyer, seller, staff] = await Promise.all(contexts.map(context => context.newPage()))
+    const [buyer, seller, staff] = await Promise.all(contexts.slice(0, 3).map(context => context.newPage()))
     const token = randomUUID().slice(0, 8).replaceAll('-', '')
     const registration = await post<Session>(buyer.request, '/session/register', {
       email: 'want-evidence-' + token + '@demo.invalid', password: randomUUID() + '!A7', displayName: 'Synthetic Want buyer ' + token,
@@ -102,6 +104,7 @@ test('mobile request filters and assigned evidence link to their native workflow
     expect(registration.viewer?.demo).toBe(true)
     await post(seller.request, '/session/demo', { role: 'seller' })
     await post(staff.request, '/session/demo', { role: 'moderator' })
+    await post(independent.request, '/session/demo', { role: 'appeal-reviewer' })
 
     const title = 'Desk lamp ' + token
     const listing = await publish(seller.request, staff.request, title)
@@ -157,11 +160,22 @@ test('mobile request filters and assigned evidence link to their native workflow
       tradeId: trade.id, issue: 'MISDESCRIPTION', statement, attachment: { kind: 'ROOM_EXCERPT', sourceId: message.id, consent: true },
     }, 0)
     const reviewPath = '/review/trust-cases/' + report.id
-    await post(staff.request, '/ops/trust-cases/' + report.id + '/assign', {}, report.version)
-    const assigned = await get<TrustCaseDetail>(staff.request, '/ops/trust-cases/' + report.id)
+    const staffPath = '/ops/trust-cases/' + report.id
+    await post(staff.request, staffPath + '/assign', {}, report.version)
+    const evidencePath = '/api/v2' + staffPath
+    const accessPath = evidencePath + '/access'
+    let evidenceReads = 0
+    let assignmentChecks = 0
+    staff.on('request', request => {
+      const path = new URL(request.url()).pathname
+      if (path === evidencePath) evidenceReads += 1
+      if (path === accessPath) assignmentChecks += 1
+    })
+    const evidenceResponse = staff.waitForResponse(response => new URL(response.url()).pathname === evidencePath && response.ok())
+    await staff.goto(reviewPath)
+    const assigned = await (await evidenceResponse).json() as TrustCaseDetail
     const authorisedExcerpt = assigned.evidence.find(record => record.kind === 'ROOM_EXCERPT')!
     expect(authorisedExcerpt.excerpt).toBe(excerpt)
-    await staff.goto(reviewPath)
     await staff.getByRole('button', { name: /^Report/ }).press('Enter')
     await expect(staff.getByText(statement, { exact: true })).toBeVisible()
     await staff.getByRole('button', { name: /^Room excerpt/ }).press('Enter')
@@ -172,6 +186,8 @@ test('mobile request filters and assigned evidence link to their native workflow
     await expect(decisionEvidence).toHaveValue(authorisedExcerpt.id)
     await expect(decisionEvidence).toBeFocused()
     await staff.screenshot({ path: info.outputPath('case-selected-desktop.png'), fullPage: true, animations: 'disabled' })
+    await expect.poll(() => assignmentChecks).toBeGreaterThanOrEqual(3)
+    expect(evidenceReads).toBe(1)
 
     await seller.goto('/trust/cases/' + report.id)
     await expect(seller.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
@@ -191,7 +207,89 @@ test('mobile request filters and assigned evidence link to their native workflow
     await seller.reload()
     await expect(seller.getByText(ruling, { exact: true })).toBeVisible()
     await expect(seller.getByText(excerpt, { exact: true })).toHaveCount(0)
+    await staff.bringToFront()
+    await staff.getByRole('button', { name: /^Room excerpt/ }).click()
+    await expect(staff.getByText(excerpt, { exact: true })).toBeVisible()
+    const revoked = staff.waitForResponse(response => new URL(response.url()).pathname === accessPath && response.status() === 404)
+    const confirmation = await decision.json() as TrustCaseAck
+    const appeal = await post<TrustCaseAck>(seller.request, '/cases/' + report.id + '/appeals', {
+      reason: 'Please have an independent reviewer consider the documented condition.',
+    }, confirmation.version)
+    const reassigned = await post<TrustCaseAck>(independent.request, staffPath + '/assign', {}, appeal.version)
+    const appealAssignment = await get<TrustCaseAssignmentAccess>(independent.request, staffPath + '/access')
+    expect(appealAssignment.version).toBe(reassigned.version)
+    await revoked
+    expect(new URL(staff.url()).pathname).toBe(reviewPath)
+    await expect(staff.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+    await expect(staff.locator('#case-evidence-excerpt')).toHaveCount(0)
+    await expect(staff.getByText(excerpt, { exact: true })).toHaveCount(0)
   } finally {
+    await Promise.all(contexts.map(context => context.close()))
+  }
+})
+
+test('an assigned case clears at its deadline while a genuine access response is delayed', async ({ browser }) => {
+  const contexts: BrowserContext[] = []
+  let releaseAccess = () => {}
+  try {
+    for (let index = 0; index < 3; index++) contexts.push(await browser.newContext({ baseURL: origin }))
+    const [buyer, seller, reviewer] = contexts
+    await Promise.all(contexts.map(context => verifyRunProof(context.request)))
+    const token = randomUUID().slice(0, 8)
+    await post(buyer.request, '/session/register', {
+      email: 'case-deadline-' + token + '@demo.invalid', password: randomUUID() + '!A7', displayName: 'Synthetic expiry buyer ' + token,
+    })
+    await post(seller.request, '/session/demo', { role: 'seller' })
+    await post(reviewer.request, '/session/demo', { role: 'moderator' })
+    const listing = await publish(seller.request, reviewer.request, 'Reading light ' + token)
+    const trade = await post<Trade>(buyer.request, '/listings/' + listing.id + '/reserve', {}, listing.revision)
+    const evidence = 'Synthetic case statement for the reviewer assignment deadline.'
+    const report = await post<TrustCaseAck>(buyer.request, '/reports', {
+      tradeId: trade.id, issue: 'MISDESCRIPTION', statement: evidence,
+    }, 0)
+    const path = '/ops/trust-cases/' + report.id
+    await post(reviewer.request, path + '/assign', {}, report.version)
+    const assignment = await get<TrustCaseAssignmentAccess>(reviewer.request, path + '/access')
+    expect(Object.keys(assignment).sort()).toEqual(['assignedUntil', 'version'])
+    const deadline = Date.parse(assignment.assignedUntil)
+    expect(deadline).toBeGreaterThan(Date.now())
+
+    const staff = await reviewer.newPage()
+    const accessUrl = origin + '/api/v2' + path + '/access'
+    const evidenceUrl = origin + '/api/v2' + path
+    let markPending: (status: number) => void = () => {}
+    const pending = new Promise<number>(resolve => { markPending = resolve })
+    const released = new Promise<void>(resolve => { releaseAccess = resolve })
+    let accessRequests = 0
+    let evidenceRequests = 0
+    staff.on('request', request => { if (request.url() === evidenceUrl) evidenceRequests += 1 })
+    await staff.route(accessUrl, async route => {
+      accessRequests += 1
+      if (accessRequests === 1) return route.continue()
+      const response = await route.fetch()
+      markPending(response.status())
+      await released
+      await route.fulfill({ response })
+    })
+    await staff.clock.install({ time: new Date(deadline - 4_800) })
+    await staff.goto('/review/trust-cases/' + report.id)
+    await expect(staff.getByText(evidence, { exact: true })).toBeVisible()
+    await expect.poll(() => accessRequests).toBeGreaterThanOrEqual(2)
+    expect(await pending).toBe(200)
+    const remaining = deadline - await staff.evaluate(() => Date.now())
+    expect(remaining).toBeGreaterThan(0)
+    expect(evidenceRequests).toBe(1)
+    await staff.clock.fastForward(remaining + 40)
+    await expect(staff.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+    await expect(staff.locator('#case-evidence-excerpt')).toHaveCount(0)
+
+    const delivered = staff.waitForResponse(response => response.url() === accessUrl && response.status() === 200)
+    releaseAccess()
+    await delivered
+    await expect(staff.getByText(evidence, { exact: true })).toHaveCount(0)
+    expect(evidenceRequests).toBe(1)
+  } finally {
+    releaseAccess()
     await Promise.all(contexts.map(context => context.close()))
   }
 })

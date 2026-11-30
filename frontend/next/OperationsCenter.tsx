@@ -99,7 +99,7 @@ function WorkQueue({scope,identity,params,choose}:{scope:string;identity:string;
           aria-label={'Open '+w.subject} onClick={event=>{
             if (event.button===0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
               rememberBrowsePosition(location.pathname+location.search,'ops-'+w.id,window.scrollY)
-          }}>Open record <Icon name="next"/></Link>}
+          }}>Open <Icon name="next"/></Link>}
         {w.assignment==='unassigned' && <QueueAssignment key={w.id+w.version} row={w} beginClaim={()=>beginClaim(w)} refresh={()=>query.refetch()}/>}</li>)}</ul>
       <Pager page={page} more={(page+1)*25<data.matching} go={n=>choose({page:String(n)})}/></>}
   </section>

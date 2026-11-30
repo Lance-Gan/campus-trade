@@ -288,7 +288,7 @@ function MatchResults({ request, data }: { request: WantRequest; data: WantMatch
       </fieldset>
     </details>
     <p className="want-match-count" role="status">{active ? 'Showing ' + shown + ' of ' + total + ' loaded listings'
-      : total + (total === 1 ? ' matching listing' : ' matching listings')}</p>
+      : total + (total === 1 ? ' matching listing loaded' : ' matching listings loaded')}</p>
     {shown === 0 && <p className="want-no-results">No listings match these filters.</p>}
     {suggestions.length > 0 && <section className="want-proposal-results">
       <h3>Seller proposals</h3>
@@ -297,7 +297,7 @@ function MatchResults({ request, data }: { request: WantRequest; data: WantMatch
     </section>}
     {results.length > 0 && <ol className="want-matches">{results.map(match => <MatchRow key={match.listing.id + '/' + match.listing.revision}
       match={match} back={back} criteria={criteria} />)}</ol>}
-    {!active && suggestions.length > 0 && results.length === 0 && <p className="subtle">No other matching listings right now.</p>}
+    {!active && suggestions.length > 0 && results.length === 0 && <p className="subtle">The loaded matches are all listed under seller proposals.</p>}
   </>
 }
 

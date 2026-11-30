@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode, RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -8,7 +8,8 @@ import { useTradeCommand } from './trade-domain'
 import { Icon, PageIntro, SignInLink, Status } from './ui'
 import type {
   ActivitySignal, EvidenceAttachment as Attachment, EvidenceOption as RecordOption, ReviewWindow,
-  TrustCaseAck as Ack, TrustCaseDetail as CaseDetail, TrustCaseSummary as CaseSummary, VerifiedFeedback as Feedback,
+  TrustCaseAck as Ack, TrustCaseAssignmentAccess, TrustCaseDetail as CaseDetail, TrustCaseSummary as CaseSummary,
+  VerifiedFeedback as Feedback,
 } from './casework-wire.generated'
 import './TrustCasework.css'
 
@@ -331,21 +332,95 @@ function CaseFile({ data, staff }: { data: CaseDetail; staff: boolean }) {
   </section>
 }
 
+const assignmentPollMs = 2_000
+const assignmentFreshMs = 5_000
+
+interface CheckedAssignment extends TrustCaseAssignmentAccess {
+  hardDeadline: number
+  freshThrough: number
+}
+
+async function readAssignment(path: string, signal: AbortSignal): Promise<CheckedAssignment> {
+  const started = performance.now()
+  const access = await api<TrustCaseAssignmentAccess>(path + '/access', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(assignmentFreshMs)]),
+  })
+  const hardDeadline = Date.parse(access.assignedUntil)
+  if (!Number.isFinite(hardDeadline) || !Number.isSafeInteger(access.version) || access.version < 1) {
+    throw new Error('The case assignment could not be verified.')
+  }
+  return { ...access, hardDeadline, freshThrough: started + assignmentFreshMs }
+}
+
+function useCurrentAssignment(assignment: CheckedAssignment | undefined) {
+  const hardDeadline = assignment?.hardDeadline ?? 0
+  const freshThrough = assignment?.freshThrough ?? 0
+  const subscribe = useCallback((changed: () => void) => {
+    const delay = Math.min(hardDeadline - Date.now(), freshThrough - performance.now())
+    if (delay <= 0) return () => {}
+    const timer = window.setTimeout(changed, Math.ceil(delay))
+    return () => window.clearTimeout(timer)
+  }, [hardDeadline, freshThrough])
+  return useSyncExternalStore(subscribe, () => Date.now() < hardDeadline && performance.now() < freshThrough)
+}
+
+function CaseUnavailable({ children, retry }: { children: ReactNode; retry?: () => void }) {
+  return <section className="empty-panel narrow">
+    <h1>Case unavailable</h1>
+    <Status tone="danger">{children}</Status>
+    {retry && <button type="button" className="button" onClick={retry}>Retry case access</button>}
+  </section>
+}
+
+function AssignedCase({ path, id, identity, assignment }: {
+  path: string; id: string; identity: string; assignment: CheckedAssignment
+}) {
+  // Version changes refresh audited content. Lease renewals check metadata alone.
+  const item = useQuery({
+    queryKey: ['assigned-trust-case', identity, id, assignment.version, assignment.assignedUntil],
+    queryFn: ({ signal }) => api<CaseDetail>(path, { signal }), staleTime: Infinity, gcTime: 0,
+  })
+  if (item.isPending) return <Status>Loading case details</Status>
+  if (item.isError) return <CaseUnavailable retry={() => void item.refetch()}>{explain(item.error)}</CaseUnavailable>
+  const detail = item.data
+  if (!detail.staff || detail.summary.id !== id.toLowerCase() || detail.summary.version !== assignment.version
+      || detail.assignedUntil !== assignment.assignedUntil) return <Status>Checking the latest case assignment</Status>
+  return <CaseFile data={detail} staff />
+}
+
+function StaffCaseDetail({ id, identity }: { id: string; identity: string }) {
+  const path = '/ops/trust-cases/' + encodeURIComponent(id)
+  const access = useQuery({
+    queryKey: ['trust-casework', identity, path + '/access'],
+    queryFn: ({ signal }) => readAssignment(path, signal), gcTime: 0,
+    refetchInterval: query => query.state.error instanceof ApiError && [403, 404].includes(query.state.error.status)
+      ? false : assignmentPollMs,
+  })
+  const current = useCurrentAssignment(access.data)
+  if (access.isPending) return <Status>Checking access to the case</Status>
+  if (access.isError || !current) return <CaseUnavailable retry={() => void access.refetch()}>
+    {access.isError ? explain(access.error) : 'The case assignment could not be verified.'}
+  </CaseUnavailable>
+  return <AssignedCase key={access.data.version + '/' + access.data.assignedUntil}
+    id={id} identity={identity} path={path} assignment={access.data} />
+}
+
+function ParticipantCaseDetail({ id }: { id: string }) {
+  const item = usePrivateRead<CaseDetail>('/cases/' + encodeURIComponent(id))
+  if (item.isPending) return <Status>Loading case details</Status>
+  if (item.isError) return <CaseUnavailable>{explain(item.error)}</CaseUnavailable>
+  return <CaseFile data={item.data} staff={false} />
+}
+
 export function TrustCaseDetail() {
   const { id = '' } = useParams()
   const { data: session } = useSession()
   const location = useLocation()
-  const staff = location.pathname.startsWith('/review/')
-  const item = usePrivateRead<CaseDetail>((staff ? '/ops/trust-cases/' : '/cases/') + encodeURIComponent(id))
-  const expires = item.data?.assignedUntil
-  useEffect(() => {
-    if (!expires) return
-    const timer = window.setTimeout(() => { void refresh() }, Math.max(0, Date.parse(expires) - Date.now()) + 50)
-    return () => window.clearTimeout(timer)
-  }, [expires])
   if (session?.revalidating) return <Status>Checking access to the case</Status>
   if (!session?.viewer) return <section className="empty-panel narrow"><h1>Case details</h1><SignInLink destination={location.pathname} /></section>
-  if (item.isPending) return <Status>Loading case details</Status>
-  if (!item.isSuccess) return <section className="empty-panel narrow"><h1>Case unavailable</h1><Status tone="danger">{explain(item.error)}</Status></section>
-  return <CaseFile key={accessKey(session.viewer) + id + staff} data={item.data} staff={staff} />
+  const identity = accessKey(session.viewer)
+  const key = identity + '/' + id
+  if (!location.pathname.startsWith('/review/')) return <ParticipantCaseDetail key={key} id={id} />
+  if (!session.viewer.staff) return <CaseUnavailable>This record is unavailable.</CaseUnavailable>
+  return <StaffCaseDetail key={key} id={id} identity={identity} />
 }

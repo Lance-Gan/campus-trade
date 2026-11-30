@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -37,7 +38,7 @@ export function OfferTerms({ terms, accepted = false }: { terms?: string | null;
   return <p className="offer-terms"><strong>{accepted ? 'Accepted offer terms' : 'Offer terms'}</strong><br /><span>{terms}</span></p>
 }
 
-export function NegotiationPanel({ offer, onChange }: { offer: Negotiation; onChange?: (offer: Negotiation) => void }) {
+export function NegotiationPanel({ offer, onChange, actionSlot }: { offer: Negotiation; actionSlot?: HTMLElement | null; onChange?: (offer: Negotiation) => void }) {
   const expired = offer.state === 'EXPIRED'
   return <section className="panel negotiation-panel" aria-label="Current offer">
     <div className="tag-row"><span className="label-pill">{titleCase(offer.state)}</span>{offer.offerNumber && <span className="subtle">Offer {offer.offerNumber}</span>}</div>
@@ -46,17 +47,21 @@ export function NegotiationPanel({ offer, onChange }: { offer: Negotiation; onCh
     <OfferTerms terms={offer.terms} />
     <p className="subtle">{expired ? 'Offer expired ' : 'Offer expires '}<time dateTime={offer.expiresAt}>{dateTime(offer.expiresAt)}</time></p>
     {offer.state === 'OPEN' && offer.addresseeSide && <p>{offer.side === offer.addresseeSide ? 'It is your turn to respond.' : 'Waiting for the other person to respond.'}</p>}
-    <OfferActions offer={offer} onChange={onChange} />
+    <OfferActions offer={offer} onChange={onChange} actionSlot={actionSlot} />
   </section>
 }
 
-export function OfferActions({ offer, onChange, includeAccept = true }: { offer: Negotiation; onChange?: (offer: Negotiation) => void; includeAccept?: boolean }) {
+export function OfferActions({ offer, onChange, includeAccept = true, actionSlot }: { offer: Negotiation; actionSlot?: HTMLElement | null; onChange?: (offer: Negotiation) => void; includeAccept?: boolean }) {
   const [action, setAction] = useState<{ kind: OfferAction; snapshot: Negotiation } | null>(null)
   const [feedback, setFeedback] = useState('')
   const actions = (offer.allowedActions ?? []).filter(isOfferAction).filter((action) => includeAccept || action !== 'accept')
   const expired = offer.state === 'EXPIRED'
   return <>
     {feedback && <Status tone="success">{feedback}</Status>}
+    {actionSlot && offer.state === 'OPEN' && actions.includes('accept') && createPortal(<div className="room-quick">
+      <span>{price(offer.amountMinor, offer.currency)} · Expires {dateTime(offer.expiresAt)}</span>
+      <button className="button primary" onClick={() => { setAction({kind:'accept',snapshot:offer}); setFeedback('') }}>Review offer and reservation</button>
+    </div>, actionSlot)}
     {actions.length > 0 && !expired && <div className="button-row">{actions.map((value) => <button type="button" className={'button' + (value === 'accept' ? ' primary' : '')} key={value} onClick={() => { setAction({ kind: value, snapshot: offer }); setFeedback('') }}>{offerVerbs[value]}</button>)}</div>}
     {action && <NegotiateDialog offer={action.snapshot} action={action.kind} close={() => setAction(null)} onChange={(next) => {
       setAction(null)
@@ -131,7 +136,7 @@ const detailCopy: Partial<Record<TradeAction, string>> = {
   hide: 'Hide this trade from your own history. The other person keeps their own history.',
 }
 
-export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; inRoom?: boolean; onChange?: (trade: Trade) => void }) {
+export function TradePanel({ trade, inRoom = false, onChange, actionSlot }: { trade: Trade; actionSlot?: HTMLElement | null; inRoom?: boolean; onChange?: (trade: Trade) => void }) {
   const { data } = useSession()
   const identity = accessKey(data?.viewer)
   const [action, setAction] = useState<{ kind: TradeAction; snapshot: Trade } | null>(null)
@@ -144,6 +149,13 @@ export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; 
   })
   const actions = trade.allowedActions.filter(isTradeAction)
   const meetingZone = trade.meeting?.pickupZoneName ?? zoneOptions.data?.zones.find((zone) => zone.id === trade.meeting?.pickupZoneId)?.name
+  const nextSteps: [TradeAction, string][] = [
+    ['complete', 'Review receipt confirmation'], ['confirm-meeting', 'Review pickup confirmation'],
+    ['confirm-legacy', 'Review imported commitment'],
+    ...(trade.confirmedMeeting ? [['handoff', 'Review item handoff'] as [TradeAction, string]] : []),
+    ['propose-meeting', 'Arrange a pickup time'], ['handoff', 'Review item handoff'],
+  ]
+  const nextStep = actionSlot && !trade.disputeHold && !trade.restrictionHold ? nextSteps.find(([kind]) => actions.includes(kind)) : undefined
   async function openAction(kind: TradeAction) {
     if (loadingAction) return
     setLoadingAction(true)
@@ -166,6 +178,11 @@ export function TradePanel({ trade, inRoom = false, onChange }: { trade: Trade; 
     } finally { setLoadingAction(false) }
   }
   return <section className="panel trade-panel" aria-label="Trade details">
+    {nextStep && actionSlot && createPortal(<div className="room-quick">
+      {trade.deadline && trade.state === 'RESERVED' && <span>Reserve until {dateTime(trade.deadline)}</span>}
+      <button className="button primary" aria-disabled={loadingAction} onClick={() => void openAction(nextStep[0])}>{nextStep[1]}</button>
+      {loadError && <span role="status">{loadError}</span>}
+    </div>, actionSlot)}
     <div className="tag-row">
       <span className={'label-pill ' + (trade.state === 'COMPLETED' || trade.state === 'RESERVED' ? 'positive' : '')}>{titleCase(trade.state)}</span>
       {(trade.disputeHold || trade.restrictionHold) && <span className="label-pill">Under review</span>}

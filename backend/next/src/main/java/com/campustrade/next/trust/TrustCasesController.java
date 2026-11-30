@@ -47,6 +47,11 @@ class TrustCasesController {
     @GetMapping("/ops/trust-cases/{id}")
     TrustCases.Detail assigned(HttpServletRequest req,@PathVariable UUID id) { return cases.detail(req,id,true); }
 
+    @GetMapping("/ops/trust-cases/{id}/access")
+    TrustCases.AssignmentAccess assignmentAccess(HttpServletRequest req,@PathVariable UUID id) {
+        return cases.assignmentAccess(req,id);
+    }
+
     @PostMapping("/ops/trust-cases/{id}/assign")
     TrustCasesAccess.Ack assign(HttpServletRequest req,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,
             @RequestHeader("If-Match") String expected) { return cases.assign(req,id,key,revision(expected)); }

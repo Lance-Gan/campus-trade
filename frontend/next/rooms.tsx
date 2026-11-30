@@ -99,6 +99,7 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
   const path = roomPath(room.id)
   const [askHide, setAskHide] = useState(false)
   const [hiding, setHiding] = useState(false)
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
   const [hideError, setHideError] = useState('')
   const [feedback, setFeedback] = useState('')
   const hideKey = useRef<string | null>(null)
@@ -160,6 +161,7 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
     <section className="room-brief" aria-label="Deal overview">
       <div><span className="room-side-label">{room.side === 'buyer' ? 'Buyer workspace' : 'Seller workspace'}</span>
         <p>{roomGuidance(trade.isSuccess ? trade.data : undefined, showOffer ? offer.data : undefined, !!room.tradeId, canSend)}</p></div>
+      <div className="room-actions-slot" ref={setActionSlot} />
       <nav aria-label="Jump within Deal Room">{[['room-thread-heading', 'Conversation'], ['room-transaction-heading', 'Transaction details']].map(([id, label]) =>
         <button key={id} type="button" className="button" onClick={() => document.getElementById(id)?.focus()}>{label}</button>)}</nav>
     </section>
@@ -176,11 +178,11 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
       <aside className="deal-side" aria-label="Offer and trade details">
         <h2 className="deal-side-heading" id="room-transaction-heading" tabIndex={-1}>Transaction details</h2>
         {trade.isSuccess ? <>
-          <TradePanel trade={trade.data} inRoom />
+          <TradePanel trade={trade.data} inRoom actionSlot={actionSlot} />
           <TrustTradePanel tradeId={trade.data.id} />
           <section className="panel"><h2>Trade timeline</h2><TradeEvents tradeId={trade.data.id} identity={identity} /></section>
         </> : null}
-        {showOffer && <NegotiationPanel offer={offer.data} />}
+        {showOffer && <NegotiationPanel offer={offer.data} actionSlot={actionSlot} />}
         {room.tradeId && trade.isError && <Status tone="danger">Trade details are currently unavailable.</Status>}
         {!room.tradeId && !room.latestOfferId && room.listingId && canSend && <section className="panel form-stack">
           <h2>No offer yet</h2><p>Ask a question in this room before deciding whether to make an offer.</p>
@@ -203,6 +205,10 @@ function RoomWorkspace({ room, identity, viewerId, csrf }: { room: Room; identit
       <div className="button-row"><button className="button" disabled={hiding} onClick={() => setAskHide(false)}>Back</button><button className="button primary" disabled={hiding} onClick={() => void hide()}>{hiding ? 'Hiding…' : 'Confirm hide'}</button></div>
     </div></Modal>}
   </>
+}
+
+function canObserveMessages() {
+  return document.visibilityState === 'visible' && !document.querySelector('dialog[open]')
 }
 
 function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identity: string; viewerId: string; csrf?: string }) {
@@ -245,7 +251,7 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
     const element = list.current
     if (!element || !loaded || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver((entries) => {
-      if (document.visibilityState !== 'visible') return
+      if (!canObserveMessages()) return
       let queued = false
       for (const entry of entries) {
         if (!entry.isIntersecting || entry.intersectionRect.height <= 0 || entry.intersectionRect.width <= 0) continue
@@ -260,28 +266,30 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
       if (queued) setReadSignal((signal) => signal + 1)
     }, { root: null, threshold: Array.from({ length: 21 }, (_, index) => index / 20) })
     function observeUnread() {
-      if (document.visibilityState !== 'visible') return
       observer.disconnect()
+      if (!canObserveMessages()) { pendingReads.current.clear(); return }
       for (const message of element!.querySelectorAll('[data-unread-inbound]')) observer.observe(message)
       if (pendingReads.current.size) setReadSignal((signal) => signal + 1)
     }
     observeUnread()
     document.addEventListener('visibilitychange', observeUnread)
+    document.addEventListener('toggle', observeUnread, true)
     window.addEventListener('online', observeUnread)
     return () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', observeUnread)
+      document.removeEventListener('toggle', observeUnread, true)
       window.removeEventListener('online', observeUnread)
     }
   }, [oldest, newest, loaded, messageQuery.dataUpdatedAt])
 
   useEffect(() => {
-    if (!loaded || reading.current || !csrf || !pendingReads.current.size || !navigator.onLine || document.visibilityState !== 'visible') return
+    if (!loaded || reading.current || !csrf || !pendingReads.current.size || !navigator.onLine || !canObserveMessages()) return
     const generation = currentSessionGeneration()
     const projection = currentRoomProjection()
     const current = () => generation === currentSessionGeneration() && projection === currentRoomProjection()
     const handle = window.setTimeout(async () => {
-      if (reading.current || document.visibilityState !== 'visible' || !current()) return
+      if (reading.current || !canObserveMessages() || !current()) return
       const messageIds = Array.from(pendingReads.current).slice(0, 100)
       if (!messageIds.length) return
       reading.current = true

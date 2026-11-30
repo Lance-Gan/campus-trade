@@ -13,6 +13,12 @@ type Area = Zone & { count: number }
 type Centre = [number, number]
 const melbourne: Centre = [144.965, -37.79]
 
+function sameExtent(left: string, right: string | null) {
+  if (!left || !right) return false
+  const other = right.split(',').map(Number)
+  return other.length === 4 && left.split(',').every((v, i) => Math.abs(Number(v) - other[i]) < 0.00003)
+}
+
 // Original local schematic. All positions are public area centroids; no member location enters the renderer.
 const district = (west: number, south: number, east: number, north: number) => ({
   type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[
@@ -36,7 +42,7 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
   const location = useLocation()
   const [viewport, setViewport] = useState('')
   const [volume, setVolume] = useState(false)
-  const initialBounds = useRef(bounds)
+  const desiredBounds = useRef(bounds)
   const host = useRef<HTMLDivElement>(null)
   const gl = useRef<GLMap | null>(null)
   const callback = useRef(select)
@@ -50,7 +56,7 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
     const zone = zones.find((z) => z.id === c.id)
     return zone && Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude) ? [{ ...zone, count: c.count }] : []
   }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [counts, zones])
-  useEffect(() => { callback.current = select; current.current = areas; selectedId.current = selected; renderMap.current?.() }, [areas, selected, select])
+  useEffect(() => { callback.current = select; current.current = areas; selectedId.current = selected; desiredBounds.current = bounds; renderMap.current?.() }, [areas, selected, select, bounds])
 
   useEffect(() => {
     let disposed = false
@@ -81,20 +87,28 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
         map.fitBounds(bounds, { padding: 56, maxZoom: items.length === 1 ? 14 : 13.5, duration: 0 })
       }
       let signature = ''
-      let fitted = false
+      let appliedBounds: string | null | undefined
       const paint = () => {
         if (!map || disposed) return
         const items = current.current
-        if (!fitted && (initialBounds.current || items.length)) {
-          fitted = true
-          const saved = initialBounds.current?.split(',').map(Number)
-          if (saved?.length === 4 && saved.every(Number.isFinite) && saved[0] < saved[2] && saved[1] < saved[3]) {
-            map.fitBounds([[saved[0], saved[1]], [saved[2], saved[3]]], { duration: 0 })
-          } else fit(items)
-        }
         const extent = map.getBounds()
         const coordinates = [Math.max(-180, extent.getWest()), Math.max(-90, extent.getSouth()), Math.min(180, extent.getEast()), Math.min(90, extent.getNorth())]
-        setViewport(coordinates.map(n => n.toFixed(5)).join(','))
+        const visible = coordinates.map(n => n.toFixed(5)).join(',')
+        const desired = desiredBounds.current
+        if (desired !== appliedBounds && (desired || items.length)) {
+          appliedBounds = desired
+          const saved = desired?.split(',').map(Number)
+          if (saved?.length === 4 && saved.every(Number.isFinite) && saved[0] < saved[2] && saved[1] < saved[3]) {
+            if (!sameExtent(visible, desired)) {
+              map.fitBounds([[saved[0], saved[1]], [saved[2], saved[3]]], { duration: 0 })
+              return
+            }
+          } else if (!selectedId.current) {
+            fit(items)
+            return
+          }
+        }
+        setViewport(visible)
         const groups: Area[][] = []
         for (const area of items) {
           const point = map.project([area.longitude!, area.latitude!])
@@ -113,14 +127,14 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
           button.type = 'button'; button.className = 'radar-pin' + (group.some((a) => a.id === selectedId.current) ? ' is-active' : '')
           button.dataset.radarArea = area.id
           button.style.setProperty('--volume-radius', Math.min(30, Math.sqrt(count) * 2.5) + 'px')
-          button.textContent = String(count)
+          button.textContent = String(count) + (group.length > 1 ? ' ' : '')
           if (group.length > 1) {
             const label = document.createElement('span')
             label.className = 'radar-marker-label'
-            label.textContent = group.length + ' areas'
+            label.textContent = 'listings in ' + group.length + ' areas'
             button.append(label)
           }
-          button.setAttribute('aria-label', (group.length > 1 ? group.length + ' pickup areas' : area.name) + ', ' + count + ' listings')
+          button.setAttribute('aria-label', group.length > 1 ? count + ' listings in ' + group.length + ' areas' : count + ' listings at ' + area.name)
           button.onclick = () => {
             if (group.length === 1) { callback.current(area.id); return }
             setFocusGroup(group.map((a) => a.id)); fit(group)
@@ -162,7 +176,7 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
               else map.setZoom(map.getZoom() + (name === 'Zoom in' ? 1 : -1))
             }}>{symbol}</button>)}
         </div>}
-      {!failure && <div className="map-search-tools"><button className="button" type="button" disabled={!viewport || viewport === bounds} onClick={() => {
+      {!failure && <div className="map-search-tools"><button className="button" type="button" disabled={!viewport || sameExtent(viewport, bounds)} onClick={() => {
         setFocusGroup([]); searchView(viewport)
       }}><Icon name="search" />Search map view</button></div>}
       <small className="radar-caption">Local schematic · Public pickup areas</small>

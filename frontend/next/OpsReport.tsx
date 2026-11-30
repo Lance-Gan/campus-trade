@@ -23,9 +23,11 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
   const [purpose, setPurpose] = useState<OpsExportRequest['purpose']>('RECONCILIATION')
   const [feedback, setFeedback] = useState('')
   const [failure, setFailure] = useState('')
+  const [dateError, setDateError] = useState('')
   const [saving, setSaving] = useState(false)
   const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
+  const selectionRequest = useRef(0)
+  useEffect(() => () => { pending.current?.abort(); selectionRequest.current++ }, [identity, scope])
   const params = new URLSearchParams({scope})
   if (period.from) params.set('from',period.from)
   if (period.through) params.set('through',period.through)
@@ -35,8 +37,9 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    selectionRequest.current++
     const fields=new FormData(event.currentTarget)
-    setDay(''); setChartDate(''); setFeedback(''); setFailure('')
+    setDay(''); setChartDate(''); setDateError(''); setFeedback(''); setFailure('')
     setPeriod({from:String(fields.get('from')),through:String(fields.get('through'))})
   }
   async function download() {
@@ -66,9 +69,22 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
       if (!control.signal.aborted && generation===currentSessionGeneration()) setFailure(explain(cause))
     } finally { if (!control.signal.aborted) setSaving(false) }
   }
-  function openDay(date: string) {
-    if (!report || query.isPlaceholderData) return
-    setSelectedCutoff(report.period.cutoff)
+  async function openDay(date: string) {
+    if (!report) return
+    const request = ++selectionRequest.current
+    const generation = currentSessionGeneration()
+    // The date table retains focus while a newly applied period is loading.
+    // Resolve a rapid next selection against its own authoritative period.
+    const fresh = query.isPlaceholderData ? await query.refetch({cancelRefetch: false}) : null
+    if (request !== selectionRequest.current || generation !== currentSessionGeneration()) return
+    const snapshot = fresh ? (fresh.isSuccess ? fresh.data : undefined) : report
+    if (!snapshot) return
+    if (!snapshot.days.some(row => dayKey(row.start) === date)) {
+      setDateError('That date is outside the updated report period. Choose a date from the table.')
+      return
+    }
+    setDateError('')
+    setSelectedCutoff(snapshot.period.cutoff)
     setChartDate(date)
     setDay(date)
   }
@@ -82,6 +98,7 @@ export function OpsReport({ scope, identity, csrf, canExport }: { scope: string;
     {query.isError && <><Status tone="danger">{explain(query.error)}</Status><button className="button" onClick={() => void query.refetch()}>Retry report</button></>}
     {query.isPending && <Status>Loading marketplace activity</Status>}
     {query.isPlaceholderData && <Status>Updating activity</Status>}
+    {dateError && <Status tone="warning">{dateError}</Status>}
     {report && <>
       <div className="ops-metrics">{keys.map(key=><button key={key} type="button" aria-pressed={metric===key} onClick={()=>setMetric(key)}>
         <span>{labels[key]}</span><strong>{count(report.days.reduce((sum,row)=>sum+row[key],0))}</strong></button>)}</div>

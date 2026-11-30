@@ -8,6 +8,7 @@ import type { BundleItem, CatalogOptions, Listing, PhotoRecord } from './catalog
 import { Icon, Modal, PageIntro, Photo, SignInLink, Status } from './ui'
 import { BundleEditor, BundleManifest } from './listing-bundles'
 
+import type { PhotoOrderAttempt } from './draft-memory'
 import { readDraftScratch, retainDraftScratch } from './draft-memory'
 import type { FormFields, PendingUpload } from './draft-memory'
 import './studio.css'
@@ -113,7 +114,7 @@ export function EditStudio() {
 
 const steps = ['Photos', 'Item details', 'Pickup', 'Review']
 
-type PhotoOrderAttempt = { photoIds: string[]; revision?: number; uncertain?: boolean }
+
 
 function matchesPhotoOrder(photos: PhotoRecord[], ids: string[]) {
   return photos.length === ids.length && photos.every(({ id }, index) => id === ids[index])
@@ -138,14 +139,16 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   const [success, setSuccess] = useState('')
   const [conflict, setConflict] = useState(() => !!initial?.fields && initial.baseRevision !== original.revision && JSON.stringify(initial.fields) !== JSON.stringify(formOf(original)))
   const [upload, setUpload] = useState<PendingUpload | null>(initial?.upload ?? null)
-  const [pendingOrder, setPendingOrder] = useState<PhotoOrderAttempt | null>(null)
+  const [pendingOrder, setPendingOrder] = useState<PhotoOrderAttempt | null>(initial?.pendingOrder ?? null)
   const [selectedFile, setSelectedFile] = useState<File | null>(initial?.selectedFile ?? null)
   const [progress, setProgress] = useState<number | null>(null)
   const [crop, setCrop] = useState<{ file: File; url: string } | null>(null)
   const [confirmHide, setConfirmHide] = useState(false)
   const [inventoryNames, setInventoryNames] = useState<Record<string, string>>({})
   const live = useRef({ listing: original, form: initial?.fields ?? formOf(original), saved: formOf(original),
-    step: initial?.step ?? 0, upload: initial?.upload ?? null, selectedFile: initial?.selectedFile ?? null })
+    step: initial?.step ?? 0, pendingOrder: initial?.pendingOrder ?? null, upload: initial?.upload ?? null, selectedFile: initial?.selectedFile ?? null })
+  const mounted = useRef(false)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const mutationGeneration = useRef(-1)
   const locked = useRef(false)
   const stepHead = useRef<HTMLHeadingElement>(null)
@@ -197,6 +200,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
       baseRevision: current.listing.revision,
       fields: JSON.stringify(current.form) === JSON.stringify(current.saved) ? undefined : current.form,
       step: current.step,
+      pendingOrder: current.pendingOrder,
       upload: current.upload,
       selectedFile: current.selectedFile,
     })
@@ -213,7 +217,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
   }
 
   function receive(next: Listing) {
-    if (mutationGeneration.current !== currentSessionGeneration()) throw new Error('Session changed')
+    if (!mounted.current || mutationGeneration.current !== currentSessionGeneration()) throw new Error('Editor session changed')
     live.current.listing = next
     setListing(next)
     queryClient.setQueryData<Listing>(['studio-listing', identity, next.id], next)
@@ -331,6 +335,10 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
 
   async function persistOrder(attempt: PhotoOrderAttempt, trigger?: HTMLButtonElement) {
     if (attempt.revision === undefined) attempt.revision = (await save()).revision
+    // The tab can be covered before the response arrives. Preserve the original precondition.
+    const previouslyUncertain = attempt.uncertain === true
+    attempt.uncertain = true
+    remember()
     const path = '/studio/listings/' + live.current.listing.id
     let next: Listing
     try {
@@ -338,14 +346,15 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
         method: 'PUT', body: { photoIds: attempt.photoIds }, revision: attempt.revision, csrf: session?.csrfToken,
       })
     } catch (failure) {
-      if (!(failure instanceof ApiError) || failure.status >= 500) attempt.uncertain = true
-      if (!(failure instanceof ApiError) || failure.status !== 412 || !attempt.uncertain) throw failure
+      attempt.uncertain = previouslyUncertain || !(failure instanceof ApiError) || failure.status >= 500
+      if (!(failure instanceof ApiError) || failure.status !== 412 || !previouslyUncertain) throw failure
       // A retry of a committed write can legitimately meet the next revision.
       const latest = await api<Listing>(path)
       if (latest.revision !== attempt.revision + 1 || !matchesPhotoOrder(latest.photos, attempt.photoIds)) throw failure
       next = latest
     }
     receive(next)
+    live.current.pendingOrder = null
     remember()
     setPendingOrder(null)
     setSuccess('Photo order saved.')
@@ -362,6 +371,8 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
     photoIds.splice(to, 0, source)
     void run('order', async () => {
       const attempt = { photoIds }
+      live.current.pendingOrder = attempt
+      remember()
       setPendingOrder(attempt)
       await persistOrder(attempt, trigger)
     })
@@ -377,6 +388,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
         throw new ApiError(412, 'The saved draft has changed. Load the latest draft before reordering again.')
       }
       receive(latest)
+      live.current.pendingOrder = null
       remember()
       setPendingOrder(null)
       setSuccess(orderCommitted ? 'Photo order saved.' : 'Showing the saved photo order.')
@@ -420,6 +432,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
       live.current.saved = latest
       live.current.upload = null
       live.current.selectedFile = null
+      live.current.pendingOrder = null
       remember()
       setForm(latest)
       setSavedForm(latest)
@@ -487,7 +500,7 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
           <div className="studio-form">
             <div className="studio-stage-heading">
               <h2 ref={stepHead} tabIndex={-1}>{steps[step]}</h2>
-              <span className="subtle" role="status">{saveState}</span>
+              <span className="subtle" role="status">{pendingOrder ? 'Photo order pending' : saveState}</span>
             </div>
             {optionError && <Status tone="danger">Listing options could not be loaded. Reload this page to retry.</Status>}
             {error && <Status tone="danger">{error}</Status>}

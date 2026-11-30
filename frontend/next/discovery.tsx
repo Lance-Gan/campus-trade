@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useLayoutEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -23,7 +23,7 @@ const scopes = [
   { id: 'campus', label: 'My Campus', icon: 'school' },
 ] as const
 
-export function ListingCard({ listing, demo = false, eager = false, onOpen, compare }: { listing: Listing; demo?: boolean; eager?: boolean; onOpen?: (route: string, scrollTop: number) => void; compare?: {selected:boolean; full:boolean; toggle:()=>void} }) {
+export function ListingCard({ listing, demo = false, eager = false, deferPhoto = false, onOpen, compare }: { listing: Listing; demo?: boolean; eager?: boolean; deferPhoto?: boolean; onOpen?: (route: string, scrollTop: number) => void; compare?: {selected:boolean; full:boolean; toggle:()=>void} }) {
   const session = useSession()
   const location = useLocation()
   const navigate = useNavigate()
@@ -35,6 +35,17 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen, comp
   const state = { from: location.pathname + location.search }
   const viewer = session.data?.viewer
   const id = 'card-' + listing.id
+  const photoSlot = useRef<HTMLDivElement>(null)
+  const [nearbyPhoto, setNearbyPhoto] = useState(false)
+  const showPhoto = !deferPhoto || nearbyPhoto || typeof IntersectionObserver === 'undefined'
+  useEffect(() => {
+    if (showPhoto || !photoSlot.current) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setNearbyPhoto(true); observer.disconnect() }
+    }, {rootMargin: '350px 0px'})
+    observer.observe(photoSlot.current)
+    return () => observer.disconnect()
+  }, [showPhoto])
 
   function openListing(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -64,8 +75,8 @@ export function ListingCard({ listing, demo = false, eager = false, onOpen, comp
   }
 
   return <article className="listing-card" aria-labelledby={id}>
-    <div className="card-image">
-      <Link to={link} state={state} tabIndex={-1} aria-hidden="true" onClick={openListing}><Photo src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} alt="" eager={eager} /></Link>
+    <div className="card-image" ref={photoSlot}>
+      <Link to={link} state={state} tabIndex={-1} aria-hidden="true" onClick={openListing}>{showPhoto && <Photo src={listing.photos[0]?.thumbnailUrl ?? listing.photos[0]?.url} alt="" eager={eager} />}</Link>
       <span className="condition-label">{titleCase(listing.condition)}</span>
       {!demo && viewer?.id !== listing.seller.id && (!viewer || listing.allowedActions.includes('favorite')) && <button type="button" className="icon-button card-save" aria-label={(favorite ? 'Remove saved listing ' : 'Save listing ') + listing.title} aria-pressed={favorite} disabled={pending} onClick={toggleFavorite}><Icon name={favorite ? 'filledHeart' : 'heart'} /></button>}
     </div>
@@ -248,7 +259,7 @@ export function Discovery({ scope }: { scope: Scope }) {
       {listingQuery.isFetching && !rows.length && <div className="card-grid" aria-hidden="true">{[1, 2, 3, 4].map((item) => <div className="skeleton-card" key={item} />)}</div>}
       {listingQuery.isSuccess && !rows.length && <div className="empty-panel"><Icon name="search" size="medium" /><h3>No listings match these filters</h3><p>Try another category, pickup area or price range.</p><div className="button-row"><button className="button" onClick={() => change({}, true)}>Clear filters</button>{scope !== 'explore' && <Link className="button" to="/">Browse Explore</Link>}</div></div>}
       <div className={'card-grid' + (layout === 'compact' ? ' compact-results' : '')}>
-        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} demo={demo} compare={{selected:compareIds.includes(listing.id), full:compareIds.length>=3,
+        {rows.map((listing, index) => <ListingCard key={identity + listing.id} listing={listing} eager={index === 0} deferPhoto={index >= 4} demo={demo} compare={{selected:compareIds.includes(listing.id), full:compareIds.length>=3,
           toggle:() => updateCompare(compareIds.includes(listing.id) ? compareIds.filter((id) => id!==listing.id) : [...compareIds,listing.id])}} onOpen={(from, scrollTop) => rememberBrowsePosition(from, listing.id, scrollTop)} />)}
       </div>
       {(listingQuery.data?.nextCursor || params.has('cursor')) && <nav className="pagination" aria-label="Listing pages">
