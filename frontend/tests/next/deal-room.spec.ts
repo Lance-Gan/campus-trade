@@ -365,7 +365,7 @@ test('room history persists across offline catch-up, retries, photo reads, pagin
       .then(() => true, (failure: Error) => { if (failure.name !== 'TimeoutError') throw failure; return false })
     expect(whileCovered).toBe(false)
     expect((await records<RoomMessagePage>(buyer, room + '/messages')).messages.find(entry => entry.id === sent!.id)?.readAt).toBeNull()
-    const observed = seller.waitForRequest((req) => req.url().endsWith(room + '/read') && req.method() === 'PUT')
+    const observed = seller.waitForRequest((req) => req.url().endsWith(room + '/read') && req.method() === 'PUT', { timeout: 3000 })
     await seller.keyboard.press('Escape')
     await inbound.scrollIntoViewIfNeeded()
     await expect(inbound).toBeInViewport()

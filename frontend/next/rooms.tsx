@@ -271,14 +271,19 @@ function MessageThread({ room, identity, viewerId, csrf }: { room: Room; identit
       for (const message of element!.querySelectorAll('[data-unread-inbound]')) observer.observe(message)
       if (pendingReads.current.size) setReadSignal((signal) => signal + 1)
     }
+    let observing = true
+    function dialogChanging(event: Event) {
+      if (event.target instanceof HTMLDialogElement) queueMicrotask(() => { if (observing) observeUnread() })
+    }
     observeUnread()
+    document.addEventListener('beforetoggle', dialogChanging, true)
     document.addEventListener('visibilitychange', observeUnread)
-    document.addEventListener('toggle', observeUnread, true)
     window.addEventListener('online', observeUnread)
     return () => {
+      observing = false
       observer.disconnect()
+      document.removeEventListener('beforetoggle', dialogChanging, true)
       document.removeEventListener('visibilitychange', observeUnread)
-      document.removeEventListener('toggle', observeUnread, true)
       window.removeEventListener('online', observeUnread)
     }
   }, [oldest, newest, loaded, messageQuery.dataUpdatedAt])

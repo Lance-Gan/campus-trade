@@ -164,11 +164,11 @@ export function Radar({ zones, counts, selected, select, bounds, searchView, lis
   const chosenArea = areas.find(area => area.id === selected)
   return <section className={'radar-layout' + (volume ? ' radar-volume' : '')} aria-label="Community Radar">
     <div className="radar-map-wrap">
-      <div ref={host} className="radar-map" aria-label="Interactive map of public pickup areas" />
+      <div ref={host} className="radar-map" role="group" aria-label="Interactive map of public pickup areas" />
       <div className="radar-map-title"><span className="radar-cross" aria-hidden="true">⌖</span> Community Radar</div>
       {failure ? <div className="radar-fallback"><Status>The map is unavailable. Choose a pickup area from the list.</Status>
         <button className="button" onClick={() => { setFailure(false); setAttempt(attempt + 1) }}>Retry map</button></div> :
-        <div className="radar-controls" aria-label="Map navigation">
+        <div className="radar-controls" role="group" aria-label="Map navigation">
           {([['Zoom in', '+', 0, 0], ['Zoom out', '−', 0, 0], ['Pan west', '←', -100, 0], ['Pan east', '→', 100, 0], ['Pan north', '↑', 0, -100], ['Pan south', '↓', 0, 100]] as const)
             .map(([name, symbol, x, y]) => <button key={name} aria-label={name} title={name} onClick={() => {
               const map = gl.current; if (!map) return
