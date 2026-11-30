@@ -1,0 +1,248 @@
+.seller-center {
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-bottom: 24px;
+}
+
+.seller-center-actions {
+  align-items: center;
+}
+
+.seller-center-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 24px;
+}
+
+.seller-center-navigation a {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.seller-center-navigation a:hover,
+.seller-center-navigation a[aria-current="page"] {
+  border-bottom-color: var(--action);
+  color: var(--action);
+}
+
+.seller-center-region,
+.seller-record-panel,
+.seller-evidence > div:last-child {
+  display: grid;
+  gap: 14px;
+}
+
+.seller-stages,
+.seller-analytics-controls,
+.seller-analytics-filters,
+.seller-report-window {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seller-stages a[aria-current="page"],
+.seller-cohort a[aria-current="true"] {
+  background: var(--selected);
+  border-color: var(--action);
+}
+
+.seller-records,
+.seller-metric-grid {
+  padding: 0;
+  list-style: none;
+}
+
+.seller-records {
+  border-top: 1px solid var(--divider);
+}
+
+.seller-record {
+  display: grid;
+  gap: 8px 16px;
+  align-items: center;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.seller-record:last-child {
+  border-bottom: 0;
+}
+
+.seller-record-title,
+.seller-record-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.seller-record-title a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.seller-record > span {
+  justify-self: start;
+}
+
+.seller-record-values,
+.seller-report-window dd,
+.seller-cohort-score strong,
+.seller-metric-tile strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.seller-empty {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 8px;
+  padding-block: 16px;
+  min-height: 100px;
+  color: var(--muted);
+}
+
+.seller-analytics-controls {
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.seller-analytics-controls p {
+  margin-top: 4px;
+}
+
+.seller-analytics-filters {
+  align-items: end;
+}
+
+.seller-analytics-filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.seller-report-window {
+  gap: 6px 24px;
+  padding: 10px 12px;
+  background: var(--subtle);
+  border-radius: 8px;
+  font-size: .86rem;
+}
+
+.seller-report-window div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+}
+
+.seller-report-window dt {
+  color: var(--muted);
+}
+
+.seller-report-window dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.seller-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 10px;
+}
+
+.seller-metric-tile {
+  display: grid;
+  height: 100%;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.seller-metric-tile:hover,
+.seller-metric-tile[aria-current="true"] {
+  border-color: var(--action);
+  background: var(--selected);
+}
+
+.seller-metric-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.seller-metric-tile strong,
+.seller-cohort-score strong {
+  color: var(--ink);
+  font-size: clamp(1.65rem, 4vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.seller-metric-caption {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.seller-cohort {
+  display: grid;
+  gap: 12px 24px;
+}
+
+.seller-cohort-score,
+.seller-cohort-detail {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.seller-cohort-detail p,
+.seller-cohort-score p {
+  max-width: 66ch;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.seller-evidence h2 {
+  scroll-margin-block: 96px 16px;
+}
+
+@media (min-width: 640px) {
+  .seller-record {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto;
+  }
+
+  .seller-record > span {
+    justify-self: end;
+  }
+
+  .seller-cohort {
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}

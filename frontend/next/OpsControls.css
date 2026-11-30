@@ -1,0 +1,8 @@
+.ops-controls { display: grid; gap: 1rem; min-width: 0; }
+.ops-control-rows { list-style: none; margin: 0; padding: 0; }
+.ops-control-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .65rem 0; border-block-end: 1px solid var(--outline); }
+.ops-control-rows li:last-child { border: 0; }
+.ops-control-rows li > div { min-width: 0; overflow-wrap: anywhere; }
+.ops-control-rows small { display: block; margin-block-start: .2rem; color: var(--muted); }
+.form-stack .ops-control-confirm { display: flex; align-items: baseline; gap: .5rem; }
+.ops-control-confirm input { flex: none; }

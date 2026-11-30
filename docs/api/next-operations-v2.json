@@ -1,0 +1,516 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade Operations Centre",
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v2"
+    }
+  ],
+  "paths": {
+    "/ops/center/scopes": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current scoped result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpsGrant"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scope unavailable"
+          }
+        }
+      }
+    },
+    "/ops/center/queue": {
+      "get": {
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current scoped result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsQueue"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scope unavailable"
+          }
+        }
+      }
+    },
+    "/ops/center/report": {
+      "get": {
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cutoff",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current scoped result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scope unavailable"
+          }
+        }
+      }
+    },
+    "/ops/center/audit": {
+      "get": {
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current scoped result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpsAudit"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scope unavailable"
+          }
+        }
+      }
+    },
+    "/ops/center/export": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "UTC daily reconciliation with a durable audit receipt",
+            "headers": {
+              "X-Export-Receipt": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-SHA256": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scope unavailable"
+          },
+          "409": {
+            "description": "The displayed report has changed. Read the current report before downloading."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "OpsGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "label",
+          "capability",
+          "demo"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "demo": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OpsWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "status",
+          "assignment",
+          "openedAt",
+          "dueAt",
+          "overdue",
+          "href",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "trade",
+              "trust"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "assignment": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OpsQueue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "mine",
+          "overdue",
+          "unassigned",
+          "matching",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "mine": {
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "integer"
+          },
+          "unassigned": {
+            "type": "integer"
+          },
+          "matching": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsWork"
+            }
+          }
+        }
+      },
+      "OpsAudit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receipt",
+          "actor",
+          "capability",
+          "action",
+          "reason",
+          "at",
+          "exportedRows",
+          "sha256"
+        ],
+        "properties": {
+          "receipt": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "exportedRows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OpsPeriod": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "through",
+          "cutoff"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "through": {
+            "type": "string"
+          },
+          "cutoff": {
+            "type": "string"
+          }
+        }
+      },
+      "OpsBucket": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start",
+          "published",
+          "accepted",
+          "completed"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "published": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          }
+        }
+      },
+      "OpsReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "days",
+          "hours",
+          "snapshotDigest"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/OpsPeriod"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsBucket"
+            }
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsBucket"
+            }
+          },
+          "snapshotDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "OpsExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "from",
+          "through",
+          "cutoff",
+          "purpose",
+          "snapshotDigest"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "through": {
+            "type": "string"
+          },
+          "cutoff": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "RECONCILIATION",
+              "SERVICE_REVIEW"
+            ]
+          },
+          "snapshotDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+.community-notices { margin-block: .6rem; border: 1px solid var(--outline); border-radius: .6rem; background: var(--surface); }
+.community-notices summary { display: flex; align-items: center; gap: .65rem; padding: .65rem .9rem; cursor: pointer; }
+.community-notices strong { min-width: 0; overflow-wrap: anywhere; }
+.community-notices summary span { flex-shrink: 0; margin-inline-start: auto; font-size: .875rem; color: var(--action); }
+.community-notices-body { padding: 0 1rem .8rem; overflow-wrap: anywhere; }
+.community-notices-body p { white-space: pre-line; }
+.community-notices-body time { color: var(--muted); font-size: .875rem; }
+.community-notices-body article { border-block-start: 1px solid var(--outline); margin-block-start: .8rem; }

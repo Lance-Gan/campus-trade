@@ -3,9 +3,12 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { api, ApiError, currentSessionGeneration, explain, invalidateViewer, queryClient, useSession } from './api'
 export type { OfferCard as Negotiation, TradeView as Trade, TradeEvent } from './trade-wire.generated'
 
-export const TRADE_KEYS = ['trade', 'trades', 'trade-history', 'offer', 'room-offers', 'offers', 'rooms', 'room', 'listing', 'listings', 'inbox']
+export const sellerRecordKeys = { inventory: 'seller-inventory', evidence: 'seller-evidence' } as const
+export const TRADE_KEYS = ['trade', 'trades', 'trade-history', 'offer', 'room-offers', 'offers', 'rooms', 'room', 'listing', 'listings', 'inbox',
+  ...Object.values(sellerRecordKeys)]
 
 export function refreshTradeData() {
+  for (const key of Object.values(sellerRecordKeys)) queryClient.removeQueries({ queryKey: [key], type: 'inactive' })
   return Promise.all(TRADE_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
 }
 

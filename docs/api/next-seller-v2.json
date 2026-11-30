@@ -1,0 +1,122 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade Next Seller Center API",
+    "version": "2.0.0",
+    "description": "Private member-only inventory and event reporting for the authenticated seller. All responses use private, no-store and the instance realm. Reporting windows are half-open UTC intervals ending at the observation cutoff. Drill-downs reuse the exact day count and cutoff returned with the report."
+  },
+  "servers": [{"url":"/api/v2"}],
+  "security": [{"SessionCookie":[]}],
+  "paths": {
+    "/me/seller/inventory": {
+      "get": {
+        "summary": "List the seller's current inventory by stage",
+        "parameters": [{"$ref":"#/components/parameters/Stage"},{"$ref":"#/components/parameters/Before"},{"$ref":"#/components/parameters/Limit"}],
+        "responses": {
+          "200": {"description":"A page of owned listings, most recently updated first","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SellerInventoryPage"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/me/seller/metrics": {
+      "get": {
+        "summary": "Read events and a closed acceptance cohort at a fixed observation cutoff",
+        "parameters": [{"$ref":"#/components/parameters/Days"},{"$ref":"#/components/parameters/OptionalObservationCutoff"}],
+        "responses": {
+          "200": {"description":"Owned event counts and the exact cutoff for the evidence paths","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SellerReport"}}}},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/me/seller/metrics/{metric}": {
+      "get": {
+        "summary": "Page through the canonical records behind a seller metric",
+        "parameters": [{"$ref":"#/components/parameters/Metric"},{"$ref":"#/components/parameters/Days"},{"$ref":"#/components/parameters/ObservationCutoff"},{"$ref":"#/components/parameters/Before"},{"$ref":"#/components/parameters/Limit"}],
+        "responses": {
+          "200": {"description":"Seller-owned records for the same reporting window, newest event first","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SellerEvidencePage"}}}},
+          "404": {"description":"Unknown metric or a cursor that is absent from the seller's metric and window"},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    },
+    "/me/seller/metrics/{metric}/{id}": {
+      "get": {
+        "summary": "Read one canonical record behind a seller metric",
+        "parameters": [{"$ref":"#/components/parameters/Metric"},{"$ref":"#/components/parameters/RecordId"},{"$ref":"#/components/parameters/Days"},{"$ref":"#/components/parameters/ObservationCutoff"}],
+        "responses": {
+          "200": {"description":"A record owned by the signed-in seller and included in the metric","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SellerEvidence"}}}},
+          "404": {"description":"Unknown metric or a record that is absent from the seller's metric and window"},
+          "default": {"$ref":"#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"SessionCookie":{"type":"apiKey","in":"cookie","name":"CTNEXT_SESSION"}},
+    "parameters": {
+      "Stage": {"name":"stage","in":"query","schema":{"$ref":"#/components/schemas/SellerInventoryStage"},"description":"Defaults to listed. Drafts include pending review and rejected listings. Inactive covers remaining unclaimed listings unavailable through current discovery policy."},
+      "Before": {"name":"before","in":"query","schema":{"type":"string","format":"uuid"},"description":"The nextCursor from the preceding page with the same stage or metric and window."},
+      "Days": {"name":"days","in":"query","schema":{"type":"integer","minimum":1,"maximum":366,"default":30},"description":"Length of the event window in 24-hour UTC days."},
+      "Limit": {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},
+      "Metric": {"name":"metric","in":"path","required":true,"schema":{"$ref":"#/components/schemas/SellerMetric"}},
+      "ObservationCutoff": {"name":"observationCutoff","in":"query","required":true,"schema":{"type":"string","format":"date-time"},"description":"Pass the report's exact observationCutoff without rounding it in the browser."},
+      "OptionalObservationCutoff": {"name":"observationCutoff","in":"query","schema":{"type":"string","format":"date-time"},"description":"An instant from 2000-01-01 UTC to the present inclusive. Defaults to the database's current time under the seller lock."},
+      "RecordId": {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"},"description":"Listing UUID for publications or source event UUID for trade metrics."}
+    },
+    "responses": {
+      "Error": {"description":"No session, forbidden member access, malformed or out-of-range argument, or unavailable record."}
+    },
+    "schemas": {
+      "SellerInventoryStage": {"type":"string","enum":["drafts","listed","reserved","sold","inactive"]},
+      "SellerMetric": {"type":"string","enum":["published-listings","accepted-reservations","completed-trades","cohort-accepted","cohort-completed","items-recirculated"]},
+      "SellerInventoryItem": {
+        "type":"object",
+        "required":["id","title","priceMinor","editorial","availability","availableUntil","updatedAt","tradeId"],
+        "properties": {
+          "id":{"type":"string","format":"uuid"}, "title":{"type":"string"},
+          "priceMinor":{"type":["integer","null"],"description":"Integer AUD cents."},
+          "editorial":{"type":"string","enum":["draft","pending","approved","rejected","hidden","removed"]},
+          "availability":{"type":"string","enum":["listed","off_shelf","archived"]},
+          "availableUntil":{"type":["string","null"],"format":"date-time"},
+          "updatedAt":{"type":"string","format":"date-time"}, "tradeId":{"type":["string","null"],"format":"uuid"}
+        }
+      },
+      "SellerInventoryPage": {
+        "type":"object", "required":["items","nextCursor"],
+        "properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SellerInventoryItem"}},"nextCursor":{"type":["string","null"],"format":"uuid"}}
+      },
+      "SellerReport": {
+        "type":"object",
+        "required":["demo","windowStart","observationCutoff","cohortEnd","minimumObservationDays","publishedListings","acceptedReservations","completedTrades","cohortAccepted","cohortCompleted","itemsRecirculated"],
+        "properties": {
+          "demo":{"type":"boolean"}, "windowStart":{"type":"string","format":"date-time"},
+          "observationCutoff":{"type":"string","format":"date-time","description":"Exclusive end for events and observed completions."},
+          "cohortEnd":{"type":"string","format":"date-time","description":"Exclusive acceptance end. It is clamped to windowStart for windows of seven days or fewer."},
+          "minimumObservationDays":{"type":"integer","const":7},
+          "publishedListings":{"type":"integer","minimum":0,"description":"Distinct listing IDs with an approved publication event in the window, irrespective of their current listing state. Evidence shows the earliest matching publication within the window."},
+          "acceptedReservations":{"type":"integer","minimum":0,"description":"Native TradeReserved.v1 events in the window, one per trade. A later cancellation or expiry does not remove the acceptance."},
+          "completedTrades":{"type":"integer","minimum":0,"description":"Native TradeCompleted.v1 events in the window, including recorded case decisions and trades accepted before the window."},
+          "cohortAccepted":{"type":"integer","minimum":0,"description":"Accepted reservations from windowStart up to cohortEnd. This includes cancellations, expiries and unresolved trades."},
+          "cohortCompleted":{"type":"integer","minimum":0,"description":"Trades in cohortAccepted that have a completion at or after acceptance and before observationCutoff. Completion rate is this number divided by cohortAccepted, undefined when cohortAccepted is zero."},
+          "itemsRecirculated":{"type":"integer","minimum":0,"description":"Number of items in native trades mutually confirmed in the window. A single listing contributes one and a bundle contributes its accepted item count. Administrative completions are excluded."}
+        }
+      },
+      "SellerEvidence": {
+        "type":"object", "required":["id","title","listingId","tradeId","materialRevision","occurredAt","acceptedAt","completedAt","quantity","hidden"],
+        "properties": {
+          "id":{"type":"string","format":"uuid"},
+          "title":{"type":["string","null"],"description":"Publication evidence shows the current seller-owned listing title for navigation. Trade evidence uses the title captured at acceptance when the current trade audience permits it, Trade record when the permitted snapshot lacks a title, or Reserved item when the snapshot audience is restricted. Hidden trades omit the title."},
+          "listingId":{"type":["string","null"],"format":"uuid"}, "tradeId":{"type":["string","null"],"format":"uuid"},
+          "materialRevision":{"type":["integer","null"]}, "occurredAt":{"type":"string","format":"date-time"},
+          "acceptedAt":{"type":["string","null"],"format":"date-time"}, "completedAt":{"type":["string","null"],"format":"date-time"},
+          "quantity":{"type":"integer","minimum":1,"description":"One per canonical record or an accepted inventory count for items recirculated."},
+          "hidden":{"type":"boolean","description":"A hidden trade still contributes its anonymous counting evidence. Its title and navigation IDs are omitted."}
+        }
+      },
+      "SellerEvidencePage": {
+        "type":"object", "required":["items","nextCursor"],
+        "properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SellerEvidence"}},"nextCursor":{"type":["string","null"],"format":"uuid"}}
+      }
+    }
+  }
+}

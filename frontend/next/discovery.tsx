@@ -11,6 +11,7 @@ import { Icon, Modal, Photo, SignInLink, Status } from './ui'
 import { pendingBrowseReturn, rememberBrowsePosition, restoreBrowsePosition } from './navigation'
 
 import { ListingComparison } from './comparison'
+import { CommunityNotices } from './CommunityNotices'
 import './radar.css'
 const Radar = lazy(() => import('./radar').then((m) => ({ default: m.Radar })))
 
@@ -196,6 +197,7 @@ export function Discovery({ scope }: { scope: Scope }) {
       <Radar zones={options.data?.zones ?? []} counts={!listingQuery.isError ? listingQuery.data?.radarZones ?? [] : []} selected={params.get('area')} select={(id) => change({area:id})}/>
     </Suspense>}
     <ListingComparison ids={compareIds} demo={demo} identity={identity} update={updateCompare}/>
+    <CommunityNotices scope={scope} communityId={community}/>
     <section className="listings-section" aria-labelledby="listing-heading" aria-busy={listingQuery.isPending && listingQuery.isFetching}>
       <div className="section-title">
         <div><h2 id="listing-heading" className="sr-only">Listing results</h2>

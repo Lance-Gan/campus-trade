@@ -413,7 +413,10 @@ function StudioEditor({ identity, original, options, optionError }: { identity: 
               <label>Item title<input required maxLength={120} value={form.title} onChange={(event) => change({ title: event.target.value })} /></label>
               <label>Description<textarea required maxLength={4000} rows={4} value={form.description} onChange={(event) => change({ description: event.target.value })} /></label>
               <div className="field-pair">
-                <label>Category<select required value={form.categoryId} onChange={(event) => change({ categoryId: event.target.value, attributes: {} })}><option value="">Choose a category</option>{options?.categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
+                <label>Category<select required value={form.categoryId} onChange={(event) => change({ categoryId: event.target.value, attributes: {} })}><option value="">Choose a category</option>
+                  {form.categoryId && options && !options.categories.some(entry => entry.id === form.categoryId) &&
+                    <option value={form.categoryId} disabled>{form.categoryId} (retired)</option>}
+                  {options?.categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
                 <label>Condition<select required value={form.condition} onChange={(event) => change({ condition: event.target.value })}><option value="">Choose a condition</option>{options?.conditions.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
               </div>
               <label>Reported defects<textarea required maxLength={1500} rows={3} value={form.defects} onChange={(event) => change({ defects: event.target.value })} aria-describedby="disclosure" /></label>

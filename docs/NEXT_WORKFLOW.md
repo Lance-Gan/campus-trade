@@ -87,3 +87,20 @@ python3 scripts/next/restore-smoke.py --require-room
 ```
 
 The fold journey uses a synthetic reservation anchored at the repeated Melbourne hour. Two participants propose, counter and confirm using the normal server time and unchanged reservation cap. See the [verification record](evidence/t09-t10/README.md).
+
+## T11–T12 checks
+
+Use the test realm and its own database and object bucket. The seller, operations and control suites have separate fresh GitHub jobs. Local runs may share the test realm. Its sign-in and registration rate windows also apply to automated browsers.
+
+```sh
+python3 scripts/next/check-resource-isolation.py
+python3 scripts/next/generate-api-types.py --check
+python3 scripts/next/seller-center-smoke.py
+python3 scripts/next/operations-center-smoke.py
+python3 scripts/next/ops-controls-smoke.py
+(cd frontend && npx playwright test -c playwright.next.config.ts seller-center.spec.ts operations-center.spec.ts ops-controls.spec.ts)
+python3 scripts/next/p2-evaluation.py --second-life --seller-http --ranking --photos --swap-model
+python3 scripts/next/restore-smoke.py --require-export
+```
+
+The operations restore requires at least one successful export. Add `--require-room` for a combined run after exercising the room attachment journey. The [optional evaluation](evidence/t11-t12/P2.md) explains how to check a preserved pre-migration fixture. Staff access, UTC event definitions and CSV reconciliation are documented in the [milestone evidence](evidence/t11-t12/README.md).

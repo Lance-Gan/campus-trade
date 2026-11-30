@@ -111,15 +111,19 @@ public class IdentityService {
     }
 
     public void auditStaffAction(UUID accountId, String scope, UUID communityId, UUID resourceId, String action) {
+        auditStaffAction(accountId, scope, communityId, resourceId, action, null);
+    }
+
+    public void auditStaffAction(UUID accountId, String scope, UUID communityId, UUID resourceId, String action, String reasonCode) {
         // Scope revocation and audited actions take the actor's account lock in the same transaction.
         lockAccounts(accountId);
         verifyActor(accountId);
         requireStaffScope(accountId, scope, communityId);
         jdbc.sql("""
-                INSERT INTO identity_staff_audit (staff_id, capability, community_id, resource_id, action)
-                VALUES (:account, :scope, :community, :resource, :action)
+                INSERT INTO identity_staff_audit (staff_id, capability, community_id, resource_id, action, reason_code)
+                VALUES (:account, :scope, :community, :resource, :action, :reason)
                 """).param("account", accountId).param("scope", scope).param("community", communityId)
-                .param("resource", resourceId).param("action", action).update();
+                .param("resource", resourceId).param("action", action).param("reason", reasonCode).update();
     }
 
     public void lockAccounts(UUID... accountIds) {

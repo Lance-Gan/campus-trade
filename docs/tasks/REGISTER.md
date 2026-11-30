@@ -15,8 +15,8 @@ For every new or resumed task, apply the [AI Development Protocol](../AI_DEVELOP
 | T08 | T07 | Participant-only Deal Rooms, private attachments, durable notifications and recipient sync. [Browser, restart and restore evidence](../evidence/t07-t08/README.md). |
 | T09 | T06–T08 | Scoped Radar/list, Want Board and matching, move-out deadlines, bundles, comparison and reminder races. [Evidence](../evidence/t09-t10/README.md). |
 | T10 | T05, T07, T08 | Role scores, verified blind reviews, scoped casework, privacy, rule activation and corrected replay. [Evidence](../evidence/t09-t10/README.md). |
-| T11 | T09, T10 | Scoped operations and reconciled metrics. |
-| T12 | Core verified | Measured optional experiments and explicit deferrals. |
+| T11 | T09, T10 | Seller inventory, closed-cohort reports, scoped operations, assigned casework, controls and CSV receipts. [Acceptance record](../evidence/t11-t12/README.md). |
+| T12 | Core verified | Private Second Life units, measured search, photo and swap experiments, and explicit deferrals. [Decision record](../evidence/t11-t12/P2.md). |
 | T13–T15 | Applicable core slices; then sequential | Real-stack regression, recovery and privacy, load/observability and release evidence. No implicit deployment authorization. |
 
 STATUS is the authoritative progress record. Each implementation gate needs its actual tests, permissions, fixtures and resource identifiers. Design-stage examples are not runtime acceptance for T04 or later.

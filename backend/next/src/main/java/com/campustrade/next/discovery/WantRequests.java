@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -60,7 +61,7 @@ class WantRequests {
     }
 
     Options options(UUID actor) {
-        List<Choice> categories = jdbc.query("SELECT id, name FROM category ORDER BY display_order", WantRequests::choice);
+        List<Choice> categories = jdbc.query("SELECT id, name FROM category WHERE active ORDER BY display_order", WantRequests::choice);
         List<Choice> campuses = jdbc.query("""
                 SELECT c.id::text, c.name FROM community c
                 WHERE c.kind = 'campus' AND catalog_active_member(?, c.id)
@@ -96,7 +97,7 @@ class WantRequests {
             return rows.getObject("id", UUID.class);
         }, actor, key);
         if (replay != null) return get(actor, replay);
-        validate(actor, input);
+        validate(actor, input, List.of());
         checkActiveLimit(actor);
         UUID id = sql.queryForObject("""
                 INSERT INTO want_request(buyer_id, title, keywords, category_ids, min_price_minor, max_price_minor,
@@ -118,7 +119,7 @@ class WantRequests {
         if (current.state().equals("closed")) throw conflict("This request has been closed.");
         if (current.criteria().equals(input)) return current;
         if (current.state().equals("expired")) checkActiveLimit(actor);
-        validate(actor, input);
+        validate(actor, input, current.state().equals("open") ? current.criteria().categoryIds() : List.of());
         sql.update("""
                 UPDATE want_request SET title = :title, keywords = :keywords, category_ids = :categories,
                     min_price_minor = :minimum, max_price_minor = :maximum, conditions = :conditions,
@@ -168,17 +169,21 @@ class WantRequests {
         if (open >= 30) throw conflict("You can have up to 30 open requests.");
     }
 
-    private void validate(UUID actor, WantInput input) {
+    private void validate(UUID actor, WantInput input, List<String> retainedCategories) {
         Validation valid = sql.queryForObject("""
                 WITH chosen_areas AS (
                     SELECT unnest(CAST(:zones AS uuid[])) AS id
                     UNION ALL SELECT CAST(:centre AS uuid) WHERE CAST(:centre AS uuid) IS NOT NULL
                 ), selected_campuses AS (
                     SELECT unnest(CAST(:campuses AS uuid[])) AS id
+                ), allowed_categories AS (
+                    SELECT id FROM category WHERE id=ANY(CAST(:categories AS text[]))
+                        AND (active OR id=ANY(CAST(:retained AS text[])))
+                    ORDER BY id FOR SHARE
                 )
                 SELECT CAST(:deadline AS timestamptz) > statement_timestamp(),
                     NOT EXISTS (SELECT 1 FROM unnest(CAST(:categories AS text[])) selected(id)
-                        WHERE NOT EXISTS (SELECT 1 FROM category c WHERE c.id = selected.id)),
+                        WHERE NOT EXISTS (SELECT 1 FROM allowed_categories c WHERE c.id = selected.id)),
                     NOT EXISTS (SELECT 1 FROM selected_campuses selected
                         WHERE NOT EXISTS (SELECT 1 FROM community c WHERE c.id = selected.id
                             AND c.kind = 'campus' AND catalog_active_member(:actor, c.id))),
@@ -188,7 +193,8 @@ class WantRequests {
                             (CAST(:centre AS uuid) IS NULL AND z.community_id IN (SELECT id FROM selected_campuses))))),
                     NOT :publicScope OR EXISTS (SELECT 1 FROM chosen_areas chosen
                         JOIN pickup_zone z ON z.id = chosen.id AND z.community_id IS NULL)
-                """, input.parameters(actor), (row, index) -> new Validation(row.getBoolean(1), row.getBoolean(2),
+                """, input.parameters(actor).addValue("retained", new SqlArrayValue("text", retainedCategories.toArray())),
+                (row, index) -> new Validation(row.getBoolean(1), row.getBoolean(2),
                 row.getBoolean(3), row.getBoolean(4), row.getBoolean(5)));
         if (!valid.deadline()) throw invalid("The request deadline must be in the future.");
         if (!valid.categories()) throw invalid("Choose an available category.");

@@ -66,6 +66,12 @@ class DemoIdentities implements ApplicationRunner {
         grant(moderator, "listing-review", null, null);
         grant(moderator, "listing-review", CAMPUS, null);
         grant(moderator, "membership-review", CAMPUS, null);
+        for (String capability : java.util.List.of("operations-metrics", "operations-export", "operations-audit", "notice-manage")) {
+            grant(moderator, capability, null, null);
+            grant(moderator, capability, CAMPUS, null);
+        }
+        grant(moderator, "taxonomy-manage", null, null);
+        grant(moderator, "account-contain", null, null);
         for (String capability : java.util.List.of("trade-dispute", "trade-dispute-duty", "trade-dispute-lead")) {
             grant(moderator, capability, null, null);
             grant(moderator, capability, CAMPUS, null);
@@ -114,11 +120,12 @@ class DemoIdentities implements ApplicationRunner {
         String scope = environment.getRequiredProperty("CTNEXT_OPERATOR_SCOPE");
         String communitySetting = environment.getRequiredProperty("CTNEXT_OPERATOR_COMMUNITY");
         if (!java.util.Set.of("listing-review", "membership-review", "trade-dispute",
-                "trade-dispute-duty", "trade-dispute-lead", "trust-case", "trust-appeal").contains(scope)) {
+                "trade-dispute-duty", "trade-dispute-lead", "trust-case", "trust-appeal",
+                "operations-metrics", "operations-export", "operations-audit", "notice-manage", "taxonomy-manage", "account-contain").contains(scope)) {
             throw new IllegalArgumentException("Unknown local operator capability");
         }
         UUID community = "public".equals(communitySetting) ? null : UUID.fromString(communitySetting);
-        if ((community == null && "membership-review".equals(scope)) || (community != null && !liveCommunity(community))) {
+        if ((community == null && "membership-review".equals(scope)) || (community != null && (java.util.Set.of("taxonomy-manage", "account-contain").contains(scope) || !liveCommunity(community)))) {
             throw new IllegalArgumentException("Operator capability requires an existing eligible scope");
         }
         OffsetDateTime expires = OffsetDateTime.parse(environment.getRequiredProperty("CTNEXT_OPERATOR_EXPIRES_AT"));

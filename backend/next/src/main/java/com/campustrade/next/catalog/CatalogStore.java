@@ -219,7 +219,7 @@ class CatalogStore {
     }
 
     Options options(UUID viewer, boolean demoPreview) {
-        List<Category> categories = sql.query("SELECT id, name, attribute_fields::text FROM category ORDER BY display_order",
+        List<Category> categories = sql.query("SELECT id, name, attribute_fields::text FROM category WHERE active ORDER BY display_order",
                 (row, number) -> {
                     List<Attribute> attributes = new ArrayList<>();
                     json.readTree(row.getString(3)).forEach(field -> attributes.add(new Attribute(field.get("key").asString(), field.get("label").asString())));

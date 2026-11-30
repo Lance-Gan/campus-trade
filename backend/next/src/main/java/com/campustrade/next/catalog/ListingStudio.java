@@ -53,7 +53,7 @@ class ListingStudio {
             }, actor, key);
             if (replay != null) return store.find(replay, actor, "studio", false);
         }
-        validateReferences(draft, actor, demo, true);
+        validateReferences(draft, actor, demo, true, null);
         UUID id = UUID.randomUUID();
         sql.update("""
                 INSERT INTO listing(id, owner_id, title, description, condition, defects, price_minor, category_id, scope,
@@ -77,7 +77,7 @@ class ListingStudio {
         if (audienceChanged && !current.photos().isEmpty()) {
             throw invalid("Remove the current photos before changing the listing audience. Upload photos again after saving it.");
         }
-        validateReferences(after, actor, current.demo(), audienceChanged);
+        validateReferences(after, actor, current.demo(), audienceChanged, before.categoryId());
         sql.update("""
                 UPDATE listing SET title = :title, description = :description, condition = :condition, defects = :defects,
                     price_minor = :price, category_id = :category, scope = :scope, community_id = :community,
@@ -183,6 +183,10 @@ class ListingStudio {
             throw invalid("Add a title, description, condition, defect disclosure, price, category, pickup zone and at least one photo.");
         }
         if (listing.scope().equals("campus") && listing.communityId() == null) throw invalid("Choose an eligible campus community.");
+        if (jdbc.queryForList("SELECT id FROM category WHERE id=? AND active FOR SHARE",
+                String.class, listing.categoryId()).isEmpty()) {
+            throw invalid("This category has been retired. Choose an active category before publishing.");
+        }
         if (listing.communityId() != null && !member(listing.seller().id(), listing.communityId())) {
             throw forbidden();
         }
@@ -222,14 +226,16 @@ class ListingStudio {
         }
     }
 
-    private void validateReferences(Draft draft, UUID actor, boolean demo, boolean audienceChanged) {
+    private void validateReferences(Draft draft, UUID actor, boolean demo, boolean audienceChanged, String previousCategory) {
         if (draft.categoryId() != null) {
-            List<List<String>> categories = jdbc.query("SELECT attribute_fields::text FROM category WHERE id = ?", (row, number) -> {
+            List<List<String>> categories = jdbc.query("""
+                    SELECT attribute_fields::text FROM category WHERE id=? AND (active OR id=?) FOR SHARE
+                    """, (row, number) -> {
                 var attributes = json.readTree(row.getString(1));
                 java.util.ArrayList<String> keys = new java.util.ArrayList<>();
                 attributes.forEach(field -> keys.add(field.get("key").asString()));
                 return keys;
-            }, draft.categoryId());
+            }, draft.categoryId(), previousCategory);
             if (categories.isEmpty() || !categories.getFirst().containsAll(draft.attributes().keySet())) {
                 throw invalid("Choose an available category and use its supported fields.");
             }

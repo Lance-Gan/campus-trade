@@ -2,7 +2,9 @@
 
 2026-11-30. Dedicated branch `redesign/campustrade-next` in the original checkout. Legacy `main` and `v1.0.0` remain at `fde37b9a4f0edef1999410f43368a8180f1524e2`. Owner-supplied brief, historical handoff and .Rhistory are private local inputs. The original release and its runtime data are preserved.
 
-**Verified through T10.** The verified T09–T10 product baseline is `12f1358b081246abb1266e962ec7980a20c186b8`. All six Next acceptance jobs and all six original compatibility jobs passed on that revision. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
+**Verified locally through T12.** The Seller and Operations Centres, ledger reconciliation, scoped controls, event-backed transfer counts and deterministic P2 comparisons passed on the V38 synthetic stack. The next milestone is T13. [T11–T12 acceptance](evidence/t11-t12/README.md) · [P2 decisions](evidence/t11-t12/P2.md) · [Next branch checks](https://github.com/Lance-Gan/campus-trade/actions/workflows/next.yml?query=branch%3Aredesign%2Fcampustrade-next) · [Compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/workflows/ci.yml?query=branch%3Aredesign%2Fcampustrade-next)
+
+The verified T09–T10 product baseline is `12f1358b081246abb1266e962ec7980a20c186b8`. All six Next acceptance jobs and all six original compatibility jobs passed on that revision. [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984180) · [Original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46306984212)
 
 [AI Development Protocol v1.1](AI_DEVELOPMENT_PROTOCOL.md) applies from T09 onward through the [root instructions](../AGENTS.md). The T07–T08 checkpoint `ee42a807351b4cc3dfe375124b46a0fb04343e98` passed both [Next acceptance](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559645) and [original compatibility checks](https://github.com/Lance-Gan/campus-trade/actions/runs/46296559612). The [task register](tasks/REGISTER.md) records the subsequent scope.
 
@@ -21,7 +23,9 @@ On 2026-11-30, Codex CLI `0.171.0-alpha.13` rendered the full root instructions 
 | T08 | VERIFIED | [Participant workflows, crash recovery and restoration](evidence/t07-t08/README.md). Two independent browser users, recipient-only delivery, offline catch-up, scoped photo access and 180-day retention were exercised on the isolated stack. |
 | T09 | VERIFIED | Scoped Radar and linked search, comparison, bidirectional Want Board matching, atomic bundle claims and safe meetup reminders. [Full-stack evidence](evidence/t09-t10/README.md) · [Search measurements](evidence/t09-t10/search-results.json). |
 | T10 | VERIFIED | Versioned buyer and seller scores, verified blind reviews, private casework, independent appeals, corrected replay and source-event idempotency. [Full-stack evidence](evidence/t09-t10/README.md) · [Architecture and steward procedure](adr/0002-discovery-and-reputation.md). |
-| T11–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
+| T11 | VERIFIED | [Seller and Operations Centres](evidence/t11-t12/README.md), source-to-CSV reconciliation, scope and assignment checks, content controls, two restorations and real browser journeys. |
+| T12 | VERIFIED | [Measured decisions](evidence/t11-t12/P2.md). Second Life counts confirmed private transfers. Ranked search, image retrieval and two-item claims retain their measured deferrals. |
+| T13–T15 | NOT_STARTED | [Prioritized task register](tasks/REGISTER.md). |
 
 ## T09–T10 checkpoints
 

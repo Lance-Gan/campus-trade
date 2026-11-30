@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [marketplace, deal-room, radar-trust, want-board, bundle-meetup, trust-casework]
+        suite: [marketplace, deal-room, radar-trust, want-board, bundle-meetup, trust-casework, seller-center, operations-center, ops-controls]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -74,9 +74,17 @@ jobs:
       - name: Verify scope revocation, saved filters and discovery fairness
         if: matrix.suite == 'radar-trust'
         run: python3 scripts/next/discovery-boundaries-smoke.py
+      - name: Reconcile seller and operations records through the edge
+        if: contains(fromJSON('["seller-center","operations-center","ops-controls"]'), matrix.suite)
+        run: python3 scripts/next/${{ matrix.suite }}-smoke.py
+      - name: Reproduce Second Life, search, image and exchange evaluations
+        if: matrix.suite == 'seller-center'
+        run: |
+          python3 scripts/next/p2-evaluation.py --second-life --seller-http --ranking --photos --swap-model --witness-file "$RUNNER_TEMP/reuse-cohort.json"
+          python3 scripts/next/p2-evaluation.py --event-proof "$RUNNER_TEMP/reuse-cohort.json"
       - name: Restore the synthetic marketplace and private media twice
-        if: matrix.suite == 'marketplace' || matrix.suite == 'deal-room' || matrix.suite == 'trust-casework'
-        run: python3 scripts/next/restore-smoke.py ${{ matrix.suite == 'deal-room' && '--require-room' || '' }}
+        if: contains(fromJSON('["marketplace","deal-room","trust-casework","ops-controls","operations-center"]'), matrix.suite)
+        run: python3 scripts/next/restore-smoke.py ${{ matrix.suite == 'deal-room' && '--require-room' || matrix.suite == 'operations-center' && '--require-export' || '' }}
       - name: Collect synthetic browser and test evidence
         if: always()
         uses: actions/upload-artifact@v7

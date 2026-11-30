@@ -52,7 +52,11 @@ TABLE_KEYS = {
     "trust_observation": "source, event_id, subject_id, role, dimension, operation",
     "trust_delivery_conflict": "source, event_id, received_hash", "trust_rule": "version", "trust_active_rule": "singleton",
     "trust_projection": "subject_id, role, cutoff_day, rule_version, watermark", "trust_dirty": "subject_id",
-    "trust_aging": "singleton",
+    "trust_aging": "singleton", "category": "id", "catalog_publication": "listing_id, material_revision",
+    "identity_staff_audit": "id", "operations_export": "id", "ops_notice": "id",
+    "ops_notice_revision": "notice_id, version", "ops_case_session_end": "finding_id",
+    "ops_control_receipt": "actor_id, command_key", "reporting_trade_fact": "trade_id",
+    "reporting_reuse_fact": "trade_id", "reporting_publication_fact": "listing_id, material_revision",
 }
 TABLE_ROWS = "\nUNION ALL\n".join(
     f"""SELECT '{table}' AS name, count(*) AS count,
@@ -353,6 +357,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-room", action="store_true",
                         help="Require a participant attachment, completed listing and timeline in the restored fixture.")
+    parser.add_argument("--require-export", action="store_true", help="Require a persisted staff export and audit receipt.")
     args = parser.parse_args()
     config = settings(SCOPE, demo=True)
     source = test_source(config)
@@ -360,6 +365,10 @@ def main():
     assert manifest["demo"] and manifest["tables"]["trade"]["count"] and manifest["tables"]["trade_event"]["count"], (
         "The synthetic test stack needs its seeded listings and at least one exercised reservation"
     )
+    if args.require_export:
+        assert manifest["tables"]["operations_export"]["count"] and manifest["tables"]["identity_staff_audit"]["count"], (
+            "Exercise a successful scoped operations export before checking receipt recovery"
+        )
     if args.require_room:
         assert manifest["buyerAttachment"] and manifest["buyerTimeline"], "Exercise the buyer attachment and timeline first"
         assert manifest["tables"]["consumed_listing"]["count"], "Exercise permanent completion before recovery"

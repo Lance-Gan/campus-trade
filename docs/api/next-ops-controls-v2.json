@@ -1,0 +1,856 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CampusTrade scoped operations controls",
+    "version": "2.0.0",
+    "description": "All reads are private, no-store. Mutation receipts bind the actor, selected audience, route, resource, version and body. Audit metadata records the scoped capability, resource UUID, action and bounded purpose; notice text and personal details are excluded."
+  },
+  "servers": [
+    {
+      "url": "/api/v2"
+    }
+  ],
+  "paths": {
+    "/community/notices": {
+      "get": {
+        "operationId": "discoverNotices",
+        "summary": "Read notices for the selected audience",
+        "description": "Returns up to five current publications in descending publication time. Guests read public notices. Campus text requires current membership of the exact campus, including in a demo realm. Drafts and withdrawn versions are excluded before limiting results.",
+        "security": [
+          {},
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedNotice"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        }
+      }
+    },
+    "/ops/controls": {
+      "get": {
+        "operationId": "readOperationsControls",
+        "summary": "Read controls available in the selected scope",
+        "description": "Requires a live, exact grant. Returns a page of up to 20 scoped notices, newest first, the shared public taxonomy for a taxonomy manager, and up to 50 assigned decided public cases for an account-contain officer. Every granted list read is audited. Case rows contain only reference, version, decision time and whether this finding already received an explicit session reset.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "name": "noticePage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Zero-based notice page within the selected scope."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsControls"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        }
+      }
+    },
+    "/ops/controls/notices": {
+      "post": {
+        "operationId": "createNotice",
+        "summary": "Create a scoped draft or publication",
+        "description": "The notice audience is fixed at creation. Titles and body are plain text. A published notice is immediately eligible for discovery. Receipt and audit reason NOTICE_EDITORIAL commit with the new revision.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "403": {
+            "description": "Origin or session-bound CSRF verification failed."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "409": {
+            "description": "Terms conflict, the key was reused, or the requested transition is no longer available."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ops/controls/notices/{id}": {
+      "patch": {
+        "operationId": "amendNotice",
+        "summary": "Revise, publish or withdraw a notice",
+        "description": "A published notice may be revised in place or withdrawn. A withdrawal is valid only for a published notice. Drafts and withdrawn notices may be published. Each accepted command appends a revision. Staff must hold notice-manage for the original scope.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          },
+          {
+            "$ref": "#/components/parameters/Match"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "403": {
+            "description": "Origin or session-bound CSRF verification failed."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "409": {
+            "description": "Terms conflict, the key was reused, or the requested transition is no longer available."
+          },
+          "412": {
+            "description": "The resource version changed."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ops/controls/categories": {
+      "post": {
+        "operationId": "createCategory",
+        "summary": "Append a category to the shared dictionary",
+        "description": "Requires taxonomy-manage in public scope. Creates a stable code at the last position. Existing label and code conflicts return 409. TAXONOMY_CHANGE is recorded on the category's stable UUID.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "403": {
+            "description": "Origin or session-bound CSRF verification failed."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "409": {
+            "description": "Terms conflict, the key was reused, or the requested transition is no longer available."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ops/controls/categories/{id}": {
+      "patch": {
+        "operationId": "amendCategory",
+        "summary": "Rename, move, retire or reactivate a category",
+        "description": "Position is one-based. Moving a category advances all displaced versions. Names must remain distinct. At least one active category is required. Retiring removes new selections and new publications, while historical references retain their original code.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          },
+          {
+            "$ref": "#/components/parameters/Match"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "403": {
+            "description": "Origin or session-bound CSRF verification failed."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "409": {
+            "description": "Terms conflict, the key was reused, or the requested transition is no longer available."
+          },
+          "412": {
+            "description": "The resource version changed."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ops/controls/cases/{id}/end-sessions": {
+      "post": {
+        "operationId": "endAssignedCaseSessions",
+        "summary": "End the subject’s current login sessions",
+        "description": "Requires a public account-contain grant, live independent case-review authority, an unexpired assignment to this decided public case and a surviving human finding. An explicitly confirmed reason is committed on the same audit transaction. One reset per effective finding. The subject may sign in again and appeal. Returns no account identifier or session detail.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/Community"
+          },
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Key"
+          },
+          {
+            "$ref": "#/components/parameters/Match"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized projection or metadata-only receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed field, UUID or required header."
+          },
+          "401": {
+            "description": "A current staff session is required."
+          },
+          "403": {
+            "description": "Origin or session-bound CSRF verification failed."
+          },
+          "404": {
+            "description": "Unknown or unavailable in the current realm, scope, grant or assignment."
+          },
+          "409": {
+            "description": "Terms conflict, the key was reused, or the requested transition is no longer available."
+          },
+          "412": {
+            "description": "The resource version changed."
+          },
+          "422": {
+            "description": "Invalid scope, fields, state, purpose or confirmation."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionEndInput"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "CTNEXT_SESSION"
+      }
+    },
+    "parameters": {
+      "Scope": {
+        "name": "scope",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "public",
+            "campus"
+          ]
+        },
+        "description": "Campus requires communityId. Public requires it to be absent."
+      },
+      "Community": {
+        "name": "communityId",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "ID of the selected campus. Never inferred from a notice or case ID."
+      },
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Opaque notice, category control or case ID."
+      },
+      "Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "One UUID per staff command. Exact retries return the existing receipt after authority is checked. Changed terms conflict."
+      },
+      "Match": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^(\"[1-9][0-9]{0,17}\"|[1-9][0-9]{0,17})$"
+        },
+        "description": "Expected current resource version. For session resets this is the assigned case version."
+      },
+      "Origin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Exact configured origin."
+      },
+      "Csrf": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Current session-bound token."
+      }
+    },
+    "schemas": {
+      "ControlReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "NoticeState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "WITHDRAWN"
+        ]
+      },
+      "NoticeInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "state": {
+            "$ref": "#/components/schemas/NoticeState"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "state"
+        ]
+      },
+      "ManagedNotice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "state": {
+            "$ref": "#/components/schemas/NoticeState"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "title",
+          "body",
+          "state",
+          "changedAt"
+        ]
+      },
+      "PublishedNotice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "publishedAt"
+        ]
+      },
+      "CategoryCreate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]{1,39}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "CategoryEdit": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name",
+          "active",
+          "position"
+        ]
+      },
+      "ManagedCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]{1,39}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "active",
+          "position",
+          "version"
+        ]
+      },
+      "ContainedCase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionsEnded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "decidedAt",
+          "sessionsEnded"
+        ]
+      },
+      "SessionEndReason": {
+        "type": "string",
+        "enum": [
+          "ACCOUNT_ACCESS_REVIEW",
+          "CASE_SAFEGUARD"
+        ]
+      },
+      "SessionEndInput": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "reasonCode": {
+            "$ref": "#/components/schemas/SessionEndReason"
+          }
+        },
+        "required": [
+          "confirmed",
+          "reasonCode"
+        ]
+      },
+      "OperationsControls": {
+        "type": "object",
+        "properties": {
+          "canManageNotices": {
+            "type": "boolean"
+          },
+          "canManageTaxonomy": {
+            "type": "boolean"
+          },
+          "canEndSessions": {
+            "type": "boolean"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedNotice"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagedCategory"
+            }
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainedCase"
+            }
+          },
+          "moreNotices": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canManageNotices",
+          "canManageTaxonomy",
+          "canEndSessions",
+          "notices",
+          "categories",
+          "cases",
+          "moreNotices"
+        ]
+      }
+    }
+  }
+}

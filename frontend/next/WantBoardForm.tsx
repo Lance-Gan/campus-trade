@@ -16,6 +16,8 @@ interface FormProps {
 
 export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormProps) {
   const before = current?.criteria
+  const retainedCategories = current?.state === 'open'
+    ? before!.categoryIds.filter(id => !options.categories.some(category => category.id === id)) : []
   const [campuses, setCampuses] = useState(() => before?.campusIds.filter((id) => options.campuses.some((campus) => campus.id === id)) ?? [])
   const [pickupMode, setPickupMode] = useState<'areas' | 'radius'>(before?.radiusZoneId ? 'radius' : 'areas')
   const [areas, setAreas] = useState(before?.pickupZoneIds ?? [])
@@ -111,6 +113,8 @@ export function WantBoardForm({ current, options, csrf, onClose, onSave }: FormP
         <fieldset><legend>Categories</legend>
           <div className="want-checks">{options.categories.map((category) => <label key={category.id}>
             <input type="checkbox" name="category" value={category.id} defaultChecked={before?.categoryIds.includes(category.id)} />{category.name}
+          </label>)}{retainedCategories.map(id => <label key={id}>
+            <input type="checkbox" name="category" value={id} defaultChecked />{id} (retired)
           </label>)}</div>
         </fieldset>
         <div className="want-form-pair">

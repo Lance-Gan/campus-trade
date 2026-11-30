@@ -6,12 +6,15 @@ import { Discovery } from './discovery'
 import { accessKey } from './catalogue'
 import { verifyScratchAuthority } from './draft-memory'
 import { Icon, Status, Unavailable } from './ui'
+import { forgetBrowsePosition, pendingBrowseReturn, restoreBrowsePosition } from './navigation'
 import { verifyRoomAuthority } from './room-domain'
 import { useRoomWakeup } from './room-sync'
 
 const SignIn = lazy(() => import('./account').then((module) => ({ default: module.SignIn })))
 const Account = lazy(() => import('./account').then((module) => ({ default: module.Account })))
 const PublicProfile = lazy(() => import('./account').then((module) => ({ default: module.PublicProfile })))
+const SellerCenter = lazy(() => import('./SellerCenter').then(module => ({ default: module.SellerCenter })))
+const OperationsCenter = lazy(() => import('./OperationsCenter').then(module => ({ default: module.OperationsCenter })))
 const Studio = lazy(() => import('./studio').then((module) => ({ default: module.Studio })))
 const EditStudio = lazy(() => import('./studio').then((module) => ({ default: module.EditStudio })))
 const DemoRoom = lazy(() => import('./trades').then((module) => ({ default: module.DemoRoom })))
@@ -52,6 +55,9 @@ export function App() {
   const previousPath = useRef(location.pathname)
   const recentViewer = useRef(viewerId)
   const authority = accessKey(viewer)
+  const operationsReturn = viewer?.staff && location.pathname.startsWith('/review') &&
+    location.state?.actor === authority && typeof location.state.operationsReturn === 'string'
+    ? '/operations' + (location.state.operationsReturn.startsWith('?') ? location.state.operationsReturn : '') : null
   const previousAuthority = useRef(authority)
   const recheckTimer = useRef<number | undefined>(undefined)
   const reconnectAttempt = useRef(0)
@@ -69,12 +75,43 @@ export function App() {
       content.current?.focus({ preventScroll: true })
       return
     }
-    if (!['/', '/nearby', '/campus'].includes(location.pathname)) content.current?.focus({ preventScroll: true })
+    if (!['/', '/nearby', '/campus', '/operations', '/seller'].includes(location.pathname)) content.current?.focus({ preventScroll: true })
   }, [location.pathname, navType])
+
+  useEffect(() => {
+    if (location.pathname !== '/operations' || !content.current) return
+    const saved = pendingBrowseReturn(location.pathname + location.search)
+    if (!saved) return
+    // A quick Back can reuse a suspended queue. Wait for the actual row to become visible.
+    let frame = 0
+    const restore = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const row = document.getElementById('card-' + saved.id)
+        if (row?.getClientRects().length) {
+          restoreBrowsePosition(saved)
+          if (!pendingBrowseReturn(saved.route)) observer.disconnect()
+        } else {
+          const heading = document.getElementById('ops-queue-heading')
+          if (heading?.dataset.queueRoute === saved.route && heading.getClientRects().length) {
+            heading.focus()
+            forgetBrowsePosition()
+            observer.disconnect()
+          }
+        }
+      })
+    }
+    const observer = new MutationObserver(restore)
+    observer.observe(content.current, {childList:true, subtree:true, attributes:true, attributeFilter:['style','hidden','data-queue-route']})
+    restore()
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+  }, [location.key, location.pathname, location.search])
 
   useEffect(() => {
     let title = 'CampusTrade'
     if (location.pathname.startsWith('/listings/')) title = 'Listing · CampusTrade'
+    else if (location.pathname === '/seller') title = 'Seller Centre · CampusTrade'
+    else if (location.pathname === '/operations') title = 'Operations Centre · CampusTrade'
     else if (location.pathname.startsWith('/studio')) title = 'Listing Studio · CampusTrade'
     else if (location.pathname.startsWith('/review')) title = 'Review · CampusTrade'
     else if (location.pathname.startsWith('/rooms')) title = 'Deal Rooms · CampusTrade'
@@ -211,7 +248,8 @@ export function App() {
           <NavLink to="/saved"><Icon name="heart" />Saved</NavLink>
           {!viewer?.staff && <NavLink to="/offers"><Icon name="chat" />Your offers</NavLink>}
           {viewer && <NavLink to="/inbox"><Icon name="notification" />Inbox<Suspense fallback={null}><InboxCount /></Suspense></NavLink>}
-          {viewer?.staff && <NavLink to="/review/trust-cases">Trust cases</NavLink>}
+          {viewer && !viewer.staff && <NavLink to="/seller"><Icon name="items" />Seller Centre</NavLink>}
+          {viewer?.staff && <NavLink to="/operations"><Icon name="items" />Operations Centre</NavLink>}
           {viewer?.staff && <NavLink to="/review"><Icon name="check" />Listing review</NavLink>}
           {viewer ? <><NavLink to="/account"><Icon name="account" />{viewer.displayName}</NavLink><button type="button" className="button minimal" disabled={busy} onClick={() => void logout()}>{busy ? 'Signing out…' : 'Sign out'}</button></> : <NavLink to={'/sign-in?returnTo=' + encodeURIComponent(location.pathname + location.search)}><Icon name="account" />Sign in</NavLink>}
           {session && !viewer?.staff && <NavLink to="/studio" className="button primary"><Icon name="plus" />List an item</NavLink>}
@@ -220,7 +258,9 @@ export function App() {
     </header>
     <main id="main" className={['/', '/campus', '/nearby'].includes(location.pathname) ? 'site-main discovery-main' : 'site-main'} tabIndex={-1} ref={content}>
       {error && <Status tone="danger">{error}</Status>}
-      {covered || sessionQuery.isPending || session?.revalidating ? <section className="empty-panel"><h1>{sessionQuery.isPending && !covered ? 'Opening CampusTrade' : 'Refreshing access'}</h1>{sessionQuery.isError ? <><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void invalidateViewer().finally(() => { delete document.body.dataset.accessCover; setCovered(false) })}>Retry access check</button></> : <p role="status">Checking your session and marketplace access.</p>}</section> : sessionQuery.isError ? <section className="empty-panel"><h1>CampusTrade is unavailable</h1><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void sessionQuery.refetch()}>Try again</button></section> : <div data-protected-content><Suspense fallback={<Status>Loading page</Status>}><Routes>
+      {covered || sessionQuery.isPending || session?.revalidating ? <section className="empty-panel"><h1>{sessionQuery.isPending && !covered ? 'Opening CampusTrade' : 'Refreshing access'}</h1>{sessionQuery.isError ? <><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void invalidateViewer().finally(() => { delete document.body.dataset.accessCover; setCovered(false) })}>Retry access check</button></> : <p role="status">Checking your session and marketplace access.</p>}</section> : sessionQuery.isError ? <section className="empty-panel"><h1>CampusTrade is unavailable</h1><Status tone="danger">{explain(sessionQuery.error)}</Status><button className="button" onClick={() => void sessionQuery.refetch()}>Try again</button></section> : <div data-protected-content>
+        {operationsReturn && <Link className="back-link" to={operationsReturn} replace>Back to Operations Centre</Link>}
+        <Suspense fallback={<Status>Loading page</Status>}><Routes>
         <Route path="/" element={<Discovery key="explore" scope="explore" />} />
         <Route path="/nearby" element={<Discovery key="nearby" scope="nearby" />} />
         <Route path="/campus" element={<Discovery key="campus" scope="campus" />} />
@@ -229,6 +269,8 @@ export function App() {
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/account" element={<Account />} />
         <Route path="/profiles/:id" element={<PublicProfile />} />
+        <Route path="/seller" element={<SellerCenter />} />
+        <Route path="/operations" element={<OperationsCenter />} />
         <Route path="/studio" element={viewer?.staff ? <Navigate to="/review" replace /> : <Studio />} />
         <Route path="/studio/:id" element={viewer?.staff ? <Navigate to="/review" replace /> : <EditStudio />} />
         <Route path="/want-board" element={<WantBoard />} />
