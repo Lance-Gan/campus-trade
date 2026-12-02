@@ -1,5 +1,7 @@
 # CampusTrade API Reference
 
+CampusTrade Next serves `/api/v2`. Start with the [trade and room contract](next-trade-v2.json), [Want Board](next-want-board-v2.json), [reputation](next-reputation-v2.json), [casework](next-casework.md), [seller reports](next-seller-v2.json), [operations reporting](next-operations-v2.json) and [scoped controls](next-ops-controls-v2.json). The reference below describes the original release.
+
 ## Overview
 
 CampusTrade exposes REST APIs under:

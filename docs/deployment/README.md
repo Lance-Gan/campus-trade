@@ -1,5 +1,7 @@
 # CampusTrade Deployment
 
+Run CampusTrade Next with its [local startup instructions](../../README.md#run-locally), [dedicated Compose definition](../../deploy/next/compose.yaml) and [resource isolation contract](../NEXT_WORKFLOW.md#local-resource-contract). The MySQL, Redis and MinIO deployment below belongs to the original release.
+
 This document describes the production-style local Docker Compose deployment
 used by CampusTrade.
 

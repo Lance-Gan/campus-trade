@@ -1,5 +1,7 @@
 # CampusTrade Database
 
+CampusTrade Next uses PostgreSQL. See the [actual Flyway migrations](../../backend/next/src/main/resources/db/migration), [claim and ledger boundaries](../showcase/engineering.md) and [migration and rollback plan](../MIGRATION_PLAN.md). The MySQL schema below belongs to the original release.
+
 ## Overview
 
 CampusTrade uses MySQL as the source of truth for durable business data,

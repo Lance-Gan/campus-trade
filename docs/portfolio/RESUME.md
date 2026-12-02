@@ -1,78 +1,15 @@
-# CampusTrade Resume Description
+# CampusTrade portfolio notes
 
-## One-line Version
+CampusTrade is a campus-first secondhand marketplace. Students can find a public pickup area, agree to a price privately, confirm that an item changed hands and inspect the evidence behind a trader's reputation. The [product tour and screenshots](../showcase/README.md) use real browser sessions against a synthetic marketplace.
 
-Built a full-stack campus second-hand marketplace using React, TypeScript, Spring Boot, MySQL, Redis, MinIO, WebSocket, Docker, and GitHub Actions.
+## Project summary
 
-## Resume Version — Full Stack
+- Built a React and TypeScript marketplace backed by a Java 21 modular application, PostgreSQL and private S3-compatible storage. Community Radar links a filtered listing set to coarse public pickup areas. [Architecture and discovery](../showcase/engineering.md)
+- Implemented structured offers, exclusive reservations and immutable accepted terms. In the real-stack race test, twenty concurrent accepts produced one trade, and retrying the winning command returned its original result. [Trade evidence](../evidence/t07-t08/README.md)
+- Built participant-only messaging with recipient-scoped delivery and catch-up, a versioned reputation ledger, and independently assigned appeals. Seller and staff reports reconcile the selected reporting cutoff against authorized records. [Trust and discovery](../evidence/t09-t10/README.md) · [Reporting and recovery](../evidence/t11-t12/README.md)
 
-**CampusTrade — Full-Stack Campus Marketplace**
+## A three-minute walkthrough
 
-* Developed a full-stack marketplace with React, TypeScript, Spring Boot, Spring Security, Spring Data JPA, MySQL, Redis, MinIO, and WebSocket.
-* Implemented role-based authentication, goods moderation, collections, delivery addresses, buyer and seller order workflows, realtime chat, in-site notifications, and an administration dashboard.
-* Designed explicit goods and order lifecycle state transitions to preserve transaction history and prevent invalid business operations.
-* Built Redis-backed online presence, multi-tab WebSocket session tracking, unread-message synchronisation, and Redis Pub/Sub realtime delivery.
-* Added automated backend, integration, frontend, and browser tests using JUnit, Mockito, MockMvc, Testcontainers, Vitest, React Testing Library, and Playwright.
-* Containerised the complete platform with multi-stage Docker builds, Nginx reverse proxying, Docker Compose secrets, health checks, and persistent volumes.
-* Created a GitHub Actions pipeline that validates backend tests, frontend checks, browser tests, Compose configuration, and Docker image builds.
+Start on the market, open Community Radar and select a public pickup area. Follow the Deal Room film through the counteroffer, reservation, handoff and receipt. Open the reputation sample and explain the difference between an observed outcome and a sample-adjusted estimate. Finish in the Operations Centre by selecting one day and opening its hourly record. [Film chapters](../showcase/README.md) · [Engineering walkthrough](../showcase/engineering.md)
 
-## Resume Version — Backend Focus
-
-**CampusTrade — Java Backend and Distributed Application Project**
-
-* Built a Spring Boot backend using Java 21, Spring Security, Spring Data JPA, Hibernate, Flyway, MySQL, Redis, MinIO, and WebSocket.
-* Implemented authentication, role-based authorisation, account invalidation, goods moderation, order state machines, chat history, and persistent notification workflows.
-* Used transaction-aware events and Redis Pub/Sub to deliver realtime notifications after successful database commits.
-* Added Redis-backed connection tracking to preserve correct online status across multiple browser tabs and application instances.
-* Created automated unit and integration tests with JUnit, Mockito, MockMvc, Flyway, MySQL Testcontainers, and Redis Testcontainers.
-* Packaged the backend in a non-root multi-stage Docker image with health checks and production environment configuration.
-
-## Resume Version — Software Engineering Focus
-
-**CampusTrade — Production-Style Software Engineering Project**
-
-* Delivered a complete full-stack marketplace covering authentication, marketplace operations, orders, realtime communication, notifications, administration, testing, and deployment.
-* Separated local, test, and production configurations while protecting credentials through environment variables and Docker Compose secrets.
-* Added CI validation for Java tests, TypeScript checks, Vitest coverage, Playwright E2E tests, Compose configuration, and Docker builds.
-* Documented architecture, API endpoints, database relationships, test procedures, deployment procedures, and operational safety requirements.
-* Used Git branches, Pull Requests, required status checks, and protected-branch rules to model a professional development workflow.
-
-## Interview Summary
-
-CampusTrade is a campus second-hand trading platform with separate user and administrator experiences. Users can publish and collect goods, manage addresses and orders, chat in realtime, and receive persistent in-site notifications. Administrators can moderate listings, manage accounts, inspect platform records, and view operational dashboards.
-
-The most technically challenging parts were designing consistent goods and order state transitions, keeping realtime unread and online states correct across multiple tabs, delivering notifications only after database transactions committed, and creating a repeatable deployment and CI workflow.
-
-## Skills Demonstrated
-
-```text
-Java
-Spring Boot
-Spring Security
-Spring Data JPA
-Hibernate
-Flyway
-MySQL
-Redis
-MinIO
-WebSocket
-React
-TypeScript
-TanStack Query
-MUI
-Docker
-Docker Compose
-Nginx
-GitHub Actions
-JUnit
-Mockito
-MockMvc
-Testcontainers
-Vitest
-React Testing Library
-Playwright
-REST API design
-State-machine modelling
-Environment and secret management
-CI and deployment documentation
-```
+The verified product milestone is T12.5. Synthetic race, retrieval and browser measurements have published workloads and limits. Wider assurance, operational hardening and release acceptance remain open. The [status record](../STATUS.md) tracks those gates. The [original portfolio at v1.0.0](https://github.com/Lance-Gan/campus-trade/blob/v1.0.0/docs/portfolio/RESUME.md) describes the earlier implementation.

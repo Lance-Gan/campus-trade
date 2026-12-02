@@ -1,5 +1,7 @@
 # CampusTrade Architecture
 
+For CampusTrade Next, see the [system, transaction, recovery and trust diagrams](../showcase/engineering.md). The architecture below describes the original release.
+
 ## Overview
 
 CampusTrade uses a frontend-backend separation architecture.

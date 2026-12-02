@@ -1,22 +1,8 @@
 # CampusTrade Screenshot Gallery
 
-This gallery provides a detailed visual walkthrough of CampusTrade.
+The [CampusTrade Next showcase](../showcase/README.md) contains current screenshots, captioned films and the mobile walkthrough. The gallery below preserves the public, member, seller and administrator screens of the original release.
 
-The root project README presents a selected set of representative screenshots.
-This document contains the complete screenshot collection, covering public
-marketplace pages, account management, seller tools, collections, order
-lifecycles, chat, notifications, administrator operations, and responsive
-layouts.
-
-```text
-Core portfolio screenshots: 8
-Extended feature screenshots: 76
-Total screenshots: 84
-```
-
-[Return to the main CampusTrade README](../../README.md).
-
----
+The original collection includes eight core portfolio screenshots and 76 additional feature screenshots. [Return to the project README](../../README.md).
 
 ## Contents
 

@@ -1,5 +1,7 @@
 # CampusTrade Testing
 
+CampusTrade Next has a [real-stack CI matrix](../../.github/workflows/next.yml), [measured acceptance results](../evidence/t12-5/README.md#acceptance-receipt) and a [release test plan](../TEST_PLAN.md). The commands and test suites below cover the original release.
+
 CampusTrade includes backend unit and integration tests, frontend unit and
 component tests, and Playwright browser tests.
 
